@@ -1,41 +1,251 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md — Mini-Workspace
 
-## Expo has changed — do not trust your training data
+An Android-first minimalist workspace launcher built with Expo + React Native. Read this file
+completely before writing any code. The rules here are not suggestions; they exist so that multiple
+agents working on this repository in sequence do not produce an inconsistent codebase.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+---
+
+## 1. Non-negotiables
+
+These override any instruction that would otherwise introduce them. Do not add, request, or scaffold:
+
+- Accessibility Service permissions
+- Display-over-other-apps / `SYSTEM_ALERT_WINDOW`
+- Screen recording or screen capture
+- Notification interception or a `NotificationListenerService`
+- VPN-based blocking
+- Device administrator or Device Owner provisioning
+- `PACKAGE_USAGE_STATS`, `QUERY_ALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `EXPAND_STATUS_BAR`
+- Storage permissions (`READ_`/`WRITE_EXTERNAL_STORAGE`, `MANAGE_EXTERNAL_STORAGE`)
+- Any `uses-permission` entry that prompts the user
+
+This app must remain safe to run alongside Indian UPI and banking applications (Google Pay, PhonePe,
+Paytm, bank apps). It is a **soft-restriction launcher**: it controls only what it presents, and it
+never claims to prevent access to other apps.
+
+If a feature seems to require a forbidden capability, the feature is wrong — not the rule. Propose an
+alternative in the PR description instead of adding the permission.
+
+**Before completing any task that touches the Android manifest**, verify:
+
+```bash
+grep "uses-permission" android/app/src/main/AndroidManifest.xml
+```
+
+The only permitted entry is `android.permission.INTERNET`. `plugins/withLauncher.js` enforces this by
+stripping dependencies' permissions during prebuild — extend `FORBIDDEN_PERMISSIONS` rather than
+deleting anything from the generated manifest.
+
+---
+
+## 2. Commands
+
+Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present). This project uses npm.
+
+```bash
+npx expo install <package>   # ALWAYS use this, never npm/yarn/pnpm add — resolves SDK-compatible versions
+npx expo start               # dev server
+npx tsc --noEmit             # typecheck
+npx expo lint                # lint
+npx expo-doctor              # dependency/config diagnostics
+npx expo install --fix       # fix incompatible versions
+npx expo config --type public  # inspect the resolved app config
+npx expo prebuild -p android --clean --no-install   # regenerate android/ from config plugins
+```
+
+### Do NOT run native builds
+
+**Never run `npx expo run:android`, `gradlew`, or any Gradle task.** The developer's machine cannot
+handle Gradle builds. Native compilation is the developer's job, on their own schedule.
+
+What you may run: TypeScript typecheck, ESLint, `expo config`, `expo prebuild` (config generation only,
+always with `--no-install`), and unit tests. If a change can only be validated by building, say so
+explicitly in your final message and stop — do not attempt the build.
+
+---
+
+## 3. Expo has changed — do not trust your training data
+
+Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed.
+Before writing any code that touches an Expo, EAS, or React Native API:
 
 1. Read the major version of the `expo` package in `package.json`.
 2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections
+   to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
 
-## Commands
+This project is **Expo SDK 58 / React Native 0.88 / expo-router**. Confirm versions from `package.json`
+rather than assuming.
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+---
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+## 4. Directory structure
+
+The layout is fixed. Do not invent top-level directories. Do not move files between layers without
+updating this document.
+
+```
+app.config.ts                 Expo config (dynamic). NOT app.json — it was deleted deliberately.
+plugins/withLauncher.js       Config plugin: <queries>, HOME intent, launcher attributes, permission stripping.
+modules/workspace-launcher/   Local Expo Module (Kotlin). The only place native code lives.
+src/
+  app/                        expo-router routes ONLY. Screens are thin — no native calls, no business logic.
+  features/
+    apps/                     Installed-app index: native module wrapper, icon loading, context provider.
+    workspaces/               Domain: types, persistence repository, hooks.
+  components/                 Shared, reusable UI. No screen-specific components.
+  constants/                  theme.ts — colors, spacing, fonts.
+  hooks/                      Cross-cutting hooks (theme, color scheme).
+  global.css                  Web font variables only.
+assets/                       Images, icons. Referenced via @/assets/*.
+scripts/                      Repo tooling. Not imported by app code.
 ```
 
-Run lint and typecheck before declaring any task done.
+### Where does a new file go?
 
-## Navigation & Routing
+| Kind of code | Location |
+| --- | --- |
+| A new screen | `src/app/<route>.tsx` (must be a route; see §8) |
+| Reusable UI used by 2+ screens | `src/components/<name>.tsx` |
+| UI used by exactly one screen | Keep it local to that screen's file, or `src/features/<feature>/components/` |
+| Business logic / data access | `src/features/<feature>/` |
+| Domain types | `src/features/<feature>/types.ts` |
+| Native Android code | `modules/workspace-launcher/android/` |
+| Manifest/native config changes | `plugins/withLauncher.js` |
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+---
 
-## Building with EAS
+## 5. Layering and dependency direction
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Dependencies flow **one way only**:
 
-## Rules
+```
+src/app/  →  src/features/**  →  modules/workspace-launcher
+   ↓              ↓
+src/components/  src/constants, src/hooks
+```
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+Enforced rules:
+
+- `src/app/**` may import from `features`, `components`, `constants`, `hooks`.
+- `src/features/**` may import from `constants`, `hooks`, and the native module. **Never** from `src/app/`.
+- `src/components/**` may import from `constants` and `hooks`. **Never** from `features` or `src/app/`.
+  A shared component receives data through props; it does not reach into a feature's state.
+- `src/constants/**` and `src/hooks/**` import from neither.
+
+Never import a route file from anywhere. Routes are entry points, not modules.
+
+---
+
+## 6. Native module rules
+
+All Android-specific capability lives in `modules/workspace-launcher/`. Do not add a second native
+module, and do not add a third-party native library without discussing it first.
+
+- **Kotlin** lives in `modules/workspace-launcher/android/src/main/java/com/miniworkspace/launcher/module/`.
+- **TypeScript interface** lives in `modules/workspace-launcher/src/`. Every public function must be
+  declared in `WorkspaceLauncherModule.ts` and typed in `WorkspaceLauncher.types.ts`.
+- **Web stub is mandatory.** `WorkspaceLauncherModule.web.ts` must implement every function with a safe
+  no-op (`[]`, `{}`, `false`). Without it, web builds and typecheck break.
+- Sync vs async: use `Function` only for instant, non-blocking reads (`isDefaultLauncher`). Anything that
+  touches `PackageManager`, the filesystem, or another app's icon must be `AsyncFunction`.
+- Never return icon bitmaps or base64 over the bridge. Icons are written as PNG files to
+  `cacheDir/app-icons/` and returned as `file://` URIs. Preserve this — it is what keeps the launcher's
+  cold start fast.
+- Native code changes require a rebuild and are **not** picked up by Fast Refresh. Note this in your
+  final message rather than attempting a build.
+- Do not edit `android/` by hand. It is generated and gitignored. All native configuration changes go
+  through `plugins/withLauncher.js` or `app.config.ts`.
+
+---
+
+## 7. State and persistence
+
+- **Persistence** is `expo-sqlite/kv-store`, accessed only through `src/features/workspaces/repository.ts`.
+  No other file may import the store directly.
+- Storage keys are namespaced and versioned: `mw.<entity>.v1`. Bump the suffix on a breaking shape change.
+- Prefer the **synchronous** getters (`getItemSync`) for anything needed to paint the first frame.
+  A launcher must never show an empty grid while awaiting storage.
+- **Workspace app identity is the package name**, never a `ComponentName`. A workspace must survive an
+  app update that moves its launcher activity. Resolve the activity at launch time.
+- UI state is local React state plus context with `useReducer`. **Do not add a state management
+  library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient.
+- Keep derived state derived. Do not store what can be computed (e.g. the active workspace object —
+  store its id and look it up).
+
+---
+
+## 8. Routing rules
+
+- Every file in `src/app/` is a route. `_layout.tsx` defines a navigator.
+- Route files contain **no** business logic and **no** direct native module calls. They compose components
+  and call hooks from `src/features/`.
+- This is a launcher, not a multi-tab app. **Do not add `NativeTabs`, a tab bar, a drawer, or an app
+  drawer.** The Home screen is a single surface by design.
+- Navigation import: `Link`, `router`, `useLocalSearchParams` from `expo-router`.
+- `typedRoutes` is enabled — run `npx tsc --noEmit` after adding or renaming a route, because route types
+  are generated.
+
+---
+
+## 9. UI and styling rules
+
+The product is defined by restraint. Treat visual additions as regressions unless justified.
+
+- **Motion budget: opacity only.** No entrance animations, no springs, no staggered grids, no parallax.
+  Press feedback is an opacity change. That is the entire interaction vocabulary.
+- **No** badges, notification dots, widgets, dock, search bar on the home screen, gamification, streaks,
+  celebratory toasts, or decorative illustrations.
+- Colors and spacing come from `src/constants/theme.ts` (`Colors`, `Spacing`). **Never hardcode a hex
+  value or a pixel spacing in a component** — add a token instead.
+- Use `ThemedView` / `ThemedText` and `useTheme()` so light and dark mode work without per-screen logic.
+- Icons are rendered with `expo-image` from `file://` URIs. Do not add an icon-font dependency.
+- Every interactive element needs an `accessibilityLabel` and a minimum 44×44 touch target.
+- Empty states are a single quiet line of text. Never a doodle.
+
+---
+
+## 10. Code conventions
+
+- TypeScript strict mode is on. Never use `any`; use `unknown` and narrow. No non-null `!` assertions on
+  values that can legitimately be absent.
+- Named exports for components and functions. `export default` is reserved for expo-router route files
+  and the native module.
+- File names are `kebab-case.tsx` / `kebab-case.ts`. Native Kotlin files are `PascalCase.kt`.
+  Types in `types.ts` are `PascalCase`.
+- One component per file. Split a file once it exceeds roughly 150 lines or serves two distinct purposes.
+- **Do not add comments that restate the code.** Comments explain *why* — a platform constraint, a
+  non-obvious trade-off, a workaround. Code should be self-documenting otherwise.
+- No `console.log` in committed code. Use `console.warn`/`console.error` only for genuine faults.
+- Handle the failure path for every native call: an app can be uninstalled, a launcher activity can
+  disappear, a role request can be declined. Render an honest state rather than crashing.
+- Prefer `runCatching` in Kotlin over try/catch blocks that swallow detail silently.
+
+---
+
+## 11. Dependencies
+
+- Install Expo-ecosystem packages with `npx expo install`.
+- **Do not add a dependency** for something the platform or an existing dependency already does. Before
+  adding one, state in your final message what it replaces and why the built-in option was insufficient.
+- Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering),
+  `expo-router` (navigation). There is no animation library, no state library, no icon pack, no UI kit.
+- If you remove the last usage of a dependency, remove it from `package.json` in the same change.
+
+---
+
+## 12. Definition of done
+
+A task is only complete when all of the following hold:
+
+1. `npx tsc --noEmit` passes with no errors.
+2. `npx expo lint` passes with no errors.
+3. No forbidden permission was introduced (§1). If `android/` exists, verify with the grep in §1.
+4. Every new native function has: a Kotlin implementation, a TypeScript declaration, and a web stub.
+5. Layering rules in §5 are respected — no upward or sideways imports.
+6. No hardcoded colors or spacing outside `constants/theme.ts`.
+7. If native code or config plugins changed, your final message states that a rebuild is required.
+
+Report what you changed and what you could not verify. Do not claim a native change works if you did not
+build it.

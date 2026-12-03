@@ -1,56 +1,62 @@
-# Welcome to your Expo app 👋
+# Mini Workspace
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An Android minimalist workspace launcher. Choose the apps that belong in each context — Work,
+Learning, Personal, Deep Focus — and press Home to land in a single, quiet grid instead of a home
+screen full of distractions.
 
-## Get started
+## What it does not do
 
-1. Install dependencies
+This is a **soft-restriction launcher**. It controls only what it presents. It does not block, monitor,
+or see inside other apps, and it requests no sensitive Android permissions — the shipped manifest asks
+for `INTERNET` only. It is safe to run alongside UPI and banking apps such as Google Pay, PhonePe,
+Paytm, and bank apps.
 
-   ```bash
-   npm install
-   ```
+There is no accessibility service, no draw-over-other-apps, no screen capture, no notification
+listener, no VPN, no usage stats, and no device admin provisioning. If a feature would need one of
+those, the feature is wrong — not the rule.
 
-2. Start the app
+## Requirements
 
-   ```bash
-   npx expo start
-   ```
+- Node 22+
+- JDK 17
+- Android SDK (for local builds)
 
-In the output, you'll find options to open the app in a
+Expo Go cannot load the local Kotlin module, so the app list renders as unavailable there. Use a
+development build.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Development
 
 ```bash
-npm run reset-project
+npm install
+npm start                # dev server
+npm run typecheck        # tsc --noEmit
+npm run lint             # eslint
+npm run prebuild         # regenerate android/ from config (no Gradle)
+npx expo run:android     # local native build
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Native code lives in `modules/workspace-launcher/`. Changing it requires a rebuild; Fast Refresh does
+not pick it up.
 
-### Other setup steps
+## Architecture
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```
+src/app/                     expo-router screens (thin)
+src/features/apps/           installed-app index and icon cache
+src/features/workspaces/     domain types, persistence, state
+src/components/              shared UI
+src/constants/               design tokens
+modules/workspace-launcher/  Kotlin module: app discovery, icons, launching, Home role
+plugins/withLauncher.js      manifest config: <queries>, HOME intent, permission stripping
+```
 
-## Learn more
+Persistence is `expo-sqlite/kv-store` behind `src/features/workspaces/repository.ts`. Workspaces store
+package names, never `ComponentName`, so they survive app updates that move a launcher activity.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Release
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+`.github/workflows/release-build.yml` builds a release APK on `main` and publishes it to the
+centralized Cloudflare R2 distribution platform. The build job has no access to storage credentials;
+only the publish job does.
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+See `AGENTS.md` for the rules this repository is built under.

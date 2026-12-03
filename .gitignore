@@ -2,7 +2,7 @@
 
 # dependencies
 node_modules/
-
+.commandcode
 # Expo
 .expo/
 dist/
@@ -31,7 +31,14 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env
+.env.*
+!.env.example
+
+# build artifacts — never commit binaries
+*.apk
+*.aab
+*.ipa
 
 # typescript
 *.tsbuildinfo

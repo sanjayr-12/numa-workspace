@@ -1,0 +1,178 @@
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Radii, Spacing } from '@/constants/theme';
+import {
+  addListener,
+  isDefaultLauncher,
+  isDefaultLauncherStale,
+  openHomeSettings as openSystemHomeSettings,
+  requestDefaultLauncher,
+} from '@/features/apps/launcher';
+import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useTheme } from '@/hooks/use-theme';
+
+type LauncherStatus = 'default' | 'not-default' | 'stale';
+
+function readStatus(): LauncherStatus {
+  if (isDefaultLauncher()) {
+    return 'default';
+  }
+  if (isDefaultLauncherStale()) {
+    return 'stale';
+  }
+  return 'not-default';
+}
+
+export default function OnboardingScreen() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const theme = useTheme();
+  const { completeOnboarding } = useWorkspaces();
+
+  const [status, setStatus] = useState<LauncherStatus>(readStatus);
+
+  useEffect(() => {
+    const subscription = addListener('onDefaultLauncherResult', () => {
+      setStatus(readStatus());
+    });
+
+    return () => subscription.remove();
+  }, []);
+
+  const finish = useCallback(() => {
+    completeOnboarding();
+    router.replace('/');
+  }, [completeOnboarding, router]);
+
+  const requestRole = useCallback(async () => {
+    await requestDefaultLauncher();
+    setStatus(readStatus());
+  }, []);
+
+  const openHomeSettings = useCallback(() => {
+    openSystemHomeSettings();
+  }, []);
+
+  return (
+    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.five }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
+        showsVerticalScrollIndicator={false}>
+        <ThemedText type="subtitle">A quieter home screen</ThemedText>
+
+        <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
+          Mini-Workspace shows only the apps you choose. Everything else stays on your phone, exactly
+          where it is.
+        </ThemedText>
+
+        <View style={styles.section}>
+          <ThemedText type="smallBold">What this app will not do</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
+            It does not request any permissions. It cannot block, monitor, or see inside other apps.
+            It never interferes with banking or UPI applications such as Google Pay, PhonePe, or
+            Paytm.
+          </ThemedText>
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText type="smallBold">Make it your home screen</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
+            {status === 'default'
+              ? 'This app is your default home screen. Pressing Home returns here.'
+              : status === 'stale'
+                ? 'Android still lists this app as your home screen, but Home does not open it. Re-select it in Home settings to fix that.'
+                : 'Set this app as your default home screen so pressing Home returns to your workspace.'}
+          </ThemedText>
+
+          {status === 'default' ? null : (
+            <Pressable
+              onPress={status === 'stale' ? openHomeSettings : requestRole}
+              accessibilityRole="button"
+              accessibilityLabel={
+                status === 'stale' ? 'Open Home settings' : 'Set as default home screen'
+              }
+              style={({ pressed }) => [
+                styles.primaryButton,
+                { backgroundColor: theme.accent },
+                pressed && styles.pressed,
+              ]}>
+              <ThemedText type="smallBold" style={styles.primaryLabel}>
+                {status === 'stale' ? 'Open Home settings' : 'Set as default'}
+              </ThemedText>
+            </Pressable>
+          )}
+
+          <Pressable
+            onPress={openHomeSettings}
+            accessibilityRole="button"
+            accessibilityLabel="Open Home settings"
+            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Open Home settings
+            </ThemedText>
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      <Pressable
+        onPress={finish}
+        accessibilityRole="button"
+        accessibilityLabel={status === 'default' ? 'Continue' : 'Skip for now'}
+        style={({ pressed }) => [
+          styles.footer,
+          { borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.three },
+          pressed && styles.pressed,
+        ]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {status === 'default' ? 'Continue' : 'Skip for now'}
+        </ThemedText>
+      </Pressable>
+    </ThemedView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: Spacing.four,
+    gap: Spacing.four,
+  },
+  paragraph: {
+    marginTop: Spacing.two,
+  },
+  section: {
+    marginTop: Spacing.three,
+  },
+  primaryButton: {
+    marginTop: Spacing.three,
+    minHeight: 48,
+    borderRadius: Radii.medium,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.four,
+  },
+  primaryLabel: {
+    color: '#FFFFFF',
+  },
+  secondaryButton: {
+    marginTop: Spacing.two,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  footer: {
+    minHeight: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  pressed: {
+    opacity: 0.55,
+  },
+});

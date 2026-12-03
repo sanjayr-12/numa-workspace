@@ -1,0 +1,184 @@
+package com.miniworkspace.launcher.module
+
+import android.app.Activity
+import android.app.role.RoleManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ResolveInfo
+import android.os.Build
+import android.os.Process
+import android.provider.Settings
+import expo.modules.kotlin.functions.Queues
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+class WorkspaceLauncherModule : Module() {
+  private val context
+    get() = requireNotNull(appContext.reactContext)
+
+  private val iconCache by lazy { IconCache(context) }
+
+  override fun definition() = ModuleDefinition {
+    Name("WorkspaceLauncher")
+
+    Events("onHomePressed", "onDefaultLauncherResult")
+
+    // PackageManager and Bitmap work is blocking, so it runs off the JS thread.
+    AsyncFunction("getInstalledApps") {
+      queryLauncherApps()
+    }.runOnQueue(Queues.DEFAULT)
+
+    AsyncFunction("getIcons") { packageNames: List<String>, greyscale: Boolean ->
+      packageNames.mapNotNull { pkg ->
+        iconCache.get(pkg, greyscale)?.let { pkg to it }
+      }.toMap()
+    }.runOnQueue(Queues.DEFAULT)
+
+    AsyncFunction("launchApp") { packageName: String, activityName: String ->
+      launchApp(packageName, activityName)
+    }
+
+    Function("isDefaultLauncher") {
+      isDefaultLauncher()
+    }
+
+    Function("isDefaultLauncherStale") {
+      isHomeRoleHeld() && !isDefaultLauncher()
+    }
+
+    AsyncFunction("requestDefaultLauncher") {
+      requestDefaultLauncher()
+    }
+
+    Function("openHomeSettings") {
+      openHomeSettings()
+    }
+
+    OnNewIntent {
+      sendEvent("onHomePressed")
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode == REQUEST_HOME_ROLE) {
+        sendEvent(
+          "onDefaultLauncherResult",
+          mapOf("granted" to isDefaultLauncher())
+        )
+      }
+    }
+  }
+
+  private fun queryLauncherApps(): List<InstalledAppRecord> {
+    val pm = context.packageManager
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val resolved: List<ResolveInfo> = pm.queryIntentActivities(intent, 0)
+
+    val self = context.packageName
+    val seen = HashSet<String>(resolved.size)
+
+    return resolved
+      .mapNotNull { info ->
+        val activityInfo = info.activityInfo ?: return@mapNotNull null
+        val packageName = activityInfo.packageName ?: return@mapNotNull null
+        if (packageName == self || !seen.add(packageName)) return@mapNotNull null
+
+        val appInfo = activityInfo.applicationInfo
+        val system = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
+          (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+
+        InstalledAppRecord().apply {
+          this.packageName = packageName
+          this.activityName = activityInfo.name
+          this.label = info.loadLabel(pm)?.toString()?.trim().orEmpty()
+            .ifEmpty { packageName }
+          this.isSystem = system
+        }
+      }
+      .sortedBy { it.label.lowercase() }
+  }
+
+  private fun launchApp(packageName: String, activityName: String): Boolean {
+    val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+    if (launcherApps != null && activityName.isNotEmpty()) {
+      val started = runCatching {
+        launcherApps.startMainActivity(
+          ComponentName(packageName, activityName),
+          Process.myUserHandle(),
+          null,
+          null
+        )
+      }.isSuccess
+      if (started) return true
+    }
+
+    val fallback = context.packageManager.getLaunchIntentForPackage(packageName)
+      ?: return false
+    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return runCatching { context.startActivity(fallback) }.isSuccess
+  }
+
+  private fun isDefaultLauncher(): Boolean {
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+    val resolved = context.packageManager
+      .resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    return resolved?.activityInfo?.packageName == context.packageName
+  }
+
+  private fun isHomeRoleHeld(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+    val roleManager = context.getSystemService(RoleManager::class.java) ?: return false
+    return roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+      roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+  }
+
+  private fun requestDefaultLauncher() {
+    val activity = appContext.currentActivity ?: run {
+      openHomeSettings()
+      return
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      val roleManager = activity.getSystemService(RoleManager::class.java)
+      if (roleManager != null &&
+        roleManager.isRoleAvailable(RoleManager.ROLE_HOME) &&
+        !roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+      ) {
+        val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
+        val started = runCatching {
+          activity.startActivityForResult(intent, REQUEST_HOME_ROLE)
+        }.isSuccess
+        if (started) return
+      }
+    }
+
+    openHomeSettingsIntent(activity)
+  }
+
+  private fun openHomeSettings() {
+    val activity: Activity? = appContext.currentActivity
+    if (activity != null) {
+      openHomeSettingsIntent(activity)
+    } else {
+      val intent = Intent(Settings.ACTION_HOME_SETTINGS)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      runCatching { context.startActivity(intent) }
+    }
+  }
+
+  private fun openHomeSettingsIntent(activity: Activity) {
+    val intent = Intent(Settings.ACTION_HOME_SETTINGS)
+    runCatching { activity.startActivity(intent) }
+      .onFailure {
+        runCatching {
+          activity.startActivity(
+            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        }
+      }
+  }
+
+  companion object {
+    private const val REQUEST_HOME_ROLE = 7281
+  }
+}

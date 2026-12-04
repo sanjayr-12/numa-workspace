@@ -47,9 +47,7 @@ export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
 export const Grid = {
-  columns: 4,
-  iconSize: 56,
-  tileLabelLines: 2,
+  listIconSize: 28,
 } as const;
 
 export const Radii = {

@@ -21,7 +21,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const { settings, toggleGreyscale, activeWorkspace } = useWorkspaces();
+  const { settings, toggleIcons, toggleGreyscale, activeWorkspace } = useWorkspaces();
   const [isDefault, setIsDefault] = useState(() => isDefaultLauncher());
   const [isStale, setIsStale] = useState(() => isDefaultLauncherStale());
 
@@ -94,17 +94,33 @@ export default function SettingsScreen() {
 
         <View style={styles.switchRow}>
           <View style={styles.switchLabel}>
-            <ThemedText type="small">Greyscale icons</ThemedText>
+            <ThemedText type="small">Show app icons</ThemedText>
             <ThemedText type="small" themeColor="textTertiary">
-              Desaturates app icons to reduce visual pull.
+              App names only by default. Icons cost a little load time per app.
             </ThemedText>
           </View>
           <Switch
-            value={settings.greyscaleIcons}
-            onValueChange={toggleGreyscale}
-            accessibilityLabel="Greyscale icons"
+            value={settings.showIcons}
+            onValueChange={toggleIcons}
+            accessibilityLabel="Show app icons"
           />
         </View>
+
+        {settings.showIcons ? (
+          <View style={styles.switchRow}>
+            <View style={styles.switchLabel}>
+              <ThemedText type="small">Greyscale icons</ThemedText>
+              <ThemedText type="small" themeColor="textTertiary">
+                Desaturates app icons to reduce visual pull.
+              </ThemedText>
+            </View>
+            <Switch
+              value={settings.greyscaleIcons}
+              onValueChange={toggleGreyscale}
+              accessibilityLabel="Greyscale icons"
+            />
+          </View>
+        ) : null}
 
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
           WORKSPACES
@@ -137,6 +153,27 @@ export default function SettingsScreen() {
             <ThemedText type="small">Edit {activeWorkspace.name}</ThemedText>
           </Pressable>
         ) : null}
+
+        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+          LEAVE WORKSPACE
+        </ThemedText>
+
+        <ThemedText type="small" themeColor="textSecondary">
+          Open Android&apos;s Home settings to choose a different home screen. Your workspaces stay
+          saved and come back if you return to this app.
+        </ThemedText>
+
+        <Pressable
+          onPress={openHomeSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Change home screen in Android settings"
+          style={({ pressed }) => [
+            styles.button,
+            { borderColor: theme.border },
+            pressed && styles.pressed,
+          ]}>
+          <ThemedText type="small">Change home screen</ThemedText>
+        </Pressable>
 
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
           PRIVACY

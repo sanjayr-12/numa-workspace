@@ -21,9 +21,10 @@ export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
-  const { workspaces, activeWorkspace, setActiveWorkspace, setWorkspaceApps, onboarded } =
+  const { workspaces, activeWorkspace, setActiveWorkspace, setWorkspaceApps, onboarded, settings } =
     useWorkspaces();
   const { appsByPackage } = useApps();
+  const showIcons = settings.showIcons;
 
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(() =>
@@ -164,9 +165,10 @@ export default function WorkspaceHomeScreen() {
         </View>
       ) : null}
 
-      <View style={styles.grid}>
+      <View style={styles.list}>
         <AppGrid
           items={items}
+          showIcons={showIcons}
           onPressItem={handleLaunch}
           onLongPressItem={handleLongPress}
           emptyMessage="No apps yet. Tap to add."
@@ -222,7 +224,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
   },
-  grid: {
+  list: {
     flex: 1,
   },
   pressed: {

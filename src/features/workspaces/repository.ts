@@ -8,11 +8,14 @@ const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
 const KEY_SETTINGS_VERSION = 'mw.settingsVersion.v1';
 
-// v2 made greyscale the default. Builds before it persisted `greyscaleIcons: false` for every
-// install, so the stored value alone cannot distinguish "user chose colour" from "never asked".
-const SETTINGS_VERSION = 2;
+// v2 made greyscale the default. v3 hides icons by default — the workspace is a list of names,
+// and icons only load when the user asks for them. Builds before each change persisted the old
+// default for every install, so the stored value alone cannot distinguish "user chose this" from
+// "never asked".
+const SETTINGS_VERSION = 3;
 
 const DEFAULT_SETTINGS: Settings = {
+  showIcons: false,
   greyscaleIcons: true,
 };
 
@@ -86,6 +89,10 @@ export function readSettings(): Settings {
     }
     const candidate = parsed as Partial<Settings>;
     return {
+      showIcons:
+        typeof candidate.showIcons === 'boolean'
+          ? candidate.showIcons
+          : DEFAULT_SETTINGS.showIcons,
       greyscaleIcons:
         typeof candidate.greyscaleIcons === 'boolean'
           ? candidate.greyscaleIcons

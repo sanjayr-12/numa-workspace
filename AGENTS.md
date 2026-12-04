@@ -176,6 +176,26 @@ module, and do not add a third-party native library without discussing it first.
   library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient.
 - Keep derived state derived. Do not store what can be computed (e.g. the active workspace object —
   store its id and look it up).
+- `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in
+  `repository.ts` so existing installs adopt it once; otherwise a persisted old default is
+  indistinguishable from a deliberate user choice.
+
+### Settings shape
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `showIcons` | `false` | Off means apps render as names only and **no** icon is requested over the bridge. |
+| `greyscaleIcons` | `true` | Only meaningful when `showIcons` is on. |
+
+Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show
+names — the picker is text-only for exactly this reason.
+
+### Leaving the workspace
+
+Settings must always offer a way out (`Change home screen` → `openHomeSettings`). A user who sets
+this app as their launcher and wants to switch back has no other route, so this section must not be
+removed or hidden behind a condition. The Kotlin side tries the Home picker, then Default apps, then
+all of Settings.
 
 ---
 

@@ -33,6 +33,7 @@ type Action =
   | { type: 'delete'; id: string }
   | { type: 'setActive'; id: string }
   | { type: 'setApps'; id: string; appPackages: string[] }
+  | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'setOnboarded'; value: boolean };
 
@@ -89,6 +90,16 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
             ? { ...workspace, appPackages: action.appPackages }
             : workspace
         ),
+      };
+      break;
+    }
+    case 'toggleIcons': {
+      next = {
+        ...state,
+        settings: {
+          ...state.settings,
+          showIcons: !state.settings.showIcons,
+        },
       };
       break;
     }
@@ -151,6 +162,7 @@ type WorkspaceContextValue = WorkspaceState & {
   deleteWorkspace: (id: string) => void;
   setActiveWorkspace: (id: string) => void;
   setWorkspaceApps: (id: string, appPackages: string[]) => void;
+  toggleIcons: () => void;
   toggleGreyscale: () => void;
   completeOnboarding: () => void;
 };
@@ -188,6 +200,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'setApps', id, appPackages });
   }, []);
 
+  const toggleIcons = useCallback(() => {
+    dispatch({ type: 'toggleIcons' });
+  }, []);
+
   const toggleGreyscale = useCallback(() => {
     dispatch({ type: 'toggleGreyscale' });
   }, []);
@@ -205,6 +221,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       deleteWorkspace,
       setActiveWorkspace,
       setWorkspaceApps,
+      toggleIcons,
       toggleGreyscale,
       completeOnboarding,
     }),
@@ -216,6 +233,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       deleteWorkspace,
       setActiveWorkspace,
       setWorkspaceApps,
+      toggleIcons,
       toggleGreyscale,
       completeOnboarding,
     ]

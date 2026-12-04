@@ -160,22 +160,32 @@ class WorkspaceLauncherModule : Module() {
     if (activity != null) {
       openHomeSettingsIntent(activity)
     } else {
-      val intent = Intent(Settings.ACTION_HOME_SETTINGS)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      runCatching { context.startActivity(intent) }
+      for (intent in homeSettingsIntents().map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) {
+        if (runCatching { context.startActivity(intent) }.isSuccess) {
+          return
+        }
+      }
     }
   }
 
+  /**
+   * This is the user's escape hatch out of the launcher, so try progressively broader targets:
+   * the Home picker first, then Default apps, then all of Settings.
+   */
+  private fun homeSettingsIntents(): List<Intent> = buildList {
+    add(Intent(Settings.ACTION_HOME_SETTINGS))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      add(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    }
+    add(Intent(Settings.ACTION_SETTINGS))
+  }
+
   private fun openHomeSettingsIntent(activity: Activity) {
-    val intent = Intent(Settings.ACTION_HOME_SETTINGS)
-    runCatching { activity.startActivity(intent) }
-      .onFailure {
-        runCatching {
-          activity.startActivity(
-            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-          )
-        }
+    for (intent in homeSettingsIntents()) {
+      if (runCatching { activity.startActivity(intent) }.isSuccess) {
+        return
       }
+    }
   }
 
   companion object {

@@ -14,20 +14,26 @@ export type AppGridItem = {
 
 type AppGridProps = {
   items: AppGridItem[];
+  showIcons: boolean;
   onPressItem: (item: AppGridItem) => void;
   onLongPressItem: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
 };
 
-type TileProps = {
+type ItemProps = {
   item: AppGridItem;
+  showIcons: boolean;
   onPress: (item: AppGridItem) => void;
   onLongPress: (item: AppGridItem) => void;
 };
 
-const Tile = memo(function Tile({ item, onPress, onLongPress }: TileProps) {
-  const icon = useIconUri(item.packageName);
+/**
+ * A name is enough to recognise an app. Icons are opt-in because loading them costs a native
+ * round trip per package and a colourful grid works against the point of the launcher.
+ */
+const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: ItemProps) {
+  const icon = useIconUri(showIcons ? item.packageName : null);
 
   return (
     <Pressable
@@ -35,12 +41,12 @@ const Tile = memo(function Tile({ item, onPress, onLongPress }: TileProps) {
       onLongPress={() => onLongPress(item)}
       accessibilityRole="button"
       accessibilityLabel={`${item.label}${item.unavailable ? ', unavailable' : ''}`}
-      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-      <View style={styles.iconFrame}>
-        {icon ? (
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      {showIcons ? (
+        icon ? (
           <Image
             source={{ uri: icon }}
-            style={[styles.icon, item.unavailable && styles.unavailableIcon]}
+            style={[styles.icon, item.unavailable && styles.unavailable]}
             contentFit="contain"
             cachePolicy="memory-disk"
             transition={0}
@@ -48,12 +54,13 @@ const Tile = memo(function Tile({ item, onPress, onLongPress }: TileProps) {
           />
         ) : (
           <View style={styles.iconPlaceholder} />
-        )}
-      </View>
+        )
+      ) : null}
+
       <ThemedText
-        type="small"
-        themeColor={item.unavailable ? 'textTertiary' : 'textSecondary'}
-        numberOfLines={Grid.tileLabelLines}
+        type="default"
+        themeColor={item.unavailable ? 'textTertiary' : 'text'}
+        numberOfLines={1}
         style={styles.label}>
         {item.label}
       </ThemedText>
@@ -67,6 +74,7 @@ function keyExtractor(item: AppGridItem): string {
 
 export function AppGrid({
   items,
+  showIcons,
   onPressItem,
   onLongPressItem,
   emptyMessage,
@@ -90,16 +98,18 @@ export function AppGrid({
     <FlatList
       data={items}
       keyExtractor={keyExtractor}
-      numColumns={Grid.columns}
       contentContainerStyle={styles.content}
-      columnWrapperStyle={styles.row}
       showsVerticalScrollIndicator={false}
-      removeClippedSubviews
       initialNumToRender={16}
       maxToRenderPerBatch={16}
       windowSize={5}
       renderItem={({ item }) => (
-        <Tile item={item} onPress={onPressItem} onLongPress={onLongPressItem} />
+        <AppRow
+          item={item}
+          showIcons={showIcons}
+          onPress={onPressItem}
+          onLongPress={onLongPressItem}
+        />
       )}
     />
   );
@@ -109,40 +119,28 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.five,
-    gap: Spacing.four,
+    paddingTop: Spacing.one,
   },
   row: {
-    justifyContent: 'flex-start',
-    gap: Spacing.two,
-  },
-  tile: {
-    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.two,
-    minHeight: 96,
-  },
-  iconFrame: {
-    width: Grid.iconSize,
-    height: Grid.iconSize,
-    borderRadius: Radii.large,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: Spacing.three,
+    minHeight: 56,
   },
   icon: {
-    width: Grid.iconSize,
-    height: Grid.iconSize,
-    borderRadius: Radii.medium,
-  },
-  unavailableIcon: {
-    opacity: 0.3,
+    width: Grid.listIconSize,
+    height: Grid.listIconSize,
+    borderRadius: Radii.small,
   },
   iconPlaceholder: {
-    width: Grid.iconSize,
-    height: Grid.iconSize,
+    width: Grid.listIconSize,
+    height: Grid.listIconSize,
+  },
+  unavailable: {
+    opacity: 0.3,
   },
   label: {
-    textAlign: 'center',
+    flexShrink: 1,
   },
   empty: {
     flex: 1,

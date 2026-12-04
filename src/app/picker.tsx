@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -9,7 +8,6 @@ import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { InstalledApp } from '@/features/apps/launcher';
-import { useIconUri } from '@/features/apps/use-icon';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -21,7 +19,6 @@ type PickerRowProps = {
 
 const PickerRow = memo(function PickerRow({ app, selected, onToggle }: PickerRowProps) {
   const theme = useTheme();
-  const icon = useIconUri(app.packageName);
 
   return (
     <Pressable
@@ -30,21 +27,6 @@ const PickerRow = memo(function PickerRow({ app, selected, onToggle }: PickerRow
       accessibilityState={{ checked: selected }}
       accessibilityLabel={app.label}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <View style={styles.rowIcon}>
-        {icon ? (
-          <Image
-            source={{ uri: icon }}
-            style={styles.icon}
-            contentFit="contain"
-            cachePolicy="memory-disk"
-            transition={0}
-            recyclingKey={app.packageName}
-          />
-        ) : (
-          <View style={styles.iconPlaceholder} />
-        )}
-      </View>
-
       <View style={styles.rowLabel}>
         <ThemedText type="small" numberOfLines={1}>
           {app.label}
@@ -252,19 +234,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     minHeight: 56,
-  },
-  rowIcon: {
-    width: 32,
-    height: 32,
-  },
-  icon: {
-    width: 32,
-    height: 32,
-    borderRadius: Radii.small,
-  },
-  iconPlaceholder: {
-    width: 32,
-    height: 32,
   },
   rowLabel: {
     flex: 1,

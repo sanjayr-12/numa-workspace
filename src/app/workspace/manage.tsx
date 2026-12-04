@@ -196,7 +196,8 @@ export default function ManageWorkspaceScreen() {
           styles.submit,
           {
             backgroundColor: canSave ? theme.accent : theme.backgroundElement,
-            paddingBottom: insets.bottom + Spacing.three,
+            height: 56 + insets.bottom,
+            paddingBottom: insets.bottom,
           },
           pressed && canSave && styles.pressed,
         ]}>
@@ -263,8 +264,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
   },
   submit: {
-    minHeight: 56,
-    paddingTop: Spacing.three,
     alignItems: 'center',
     justifyContent: 'center',
   },

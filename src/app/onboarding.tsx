@@ -125,7 +125,11 @@ export default function OnboardingScreen() {
         accessibilityLabel={status === 'default' ? 'Continue' : 'Skip for now'}
         style={({ pressed }) => [
           styles.footer,
-          { borderTopColor: theme.border, paddingBottom: insets.bottom + Spacing.three },
+          {
+            borderTopColor: theme.border,
+            height: 56 + insets.bottom,
+            paddingBottom: insets.bottom,
+          },
           pressed && styles.pressed,
         ]}>
         <ThemedText type="small" themeColor="textSecondary">
@@ -167,7 +171,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   footer: {
-    minHeight: 56,
     alignItems: 'center',
     justifyContent: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,

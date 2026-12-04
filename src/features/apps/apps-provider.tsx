@@ -5,24 +5,19 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
-import { getIcons, loadInstalledApps, type InstalledApp } from './launcher';
-
-const ICON_BATCH_SIZE = 40;
-const EMPTY_ICONS: Record<string, string> = {};
+import { clearIconCache, configureIconStore, setIconVariant } from './icon-store';
+import { getIcons, invalidateInstalledApps, loadInstalledApps, type InstalledApp } from './launcher';
 
 type AppsContextValue = {
   apps: InstalledApp[];
   appsByPackage: Map<string, InstalledApp>;
   loading: boolean;
   ready: boolean;
-  getIcon: (packageName: string) => string | undefined;
-  ensureIcons: (packageNames: string[]) => void;
   refresh: () => void;
 };
 
@@ -36,19 +31,15 @@ export function AppsProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
 
-  // Keyed by greyscale variant so switching appearance drops the old cache without an effect.
-  const [iconCache, setIconCache] = useState<Record<string, Record<string, string>>>({});
-
-  const requested = useRef(new Map<string, Set<string>>());
-
-  const requestedForVariant = useCallback((key: string) => {
-    let set = requested.current.get(key);
-    if (!set) {
-      set = new Set<string>();
-      requested.current.set(key, set);
-    }
-    return set;
+  // Icons live in an external store keyed per package, so a batch arriving only repaints the
+  // rows that were waiting on it instead of re-rendering every consumer of this context.
+  useEffect(() => {
+    configureIconStore(getIcons);
   }, []);
+
+  useEffect(() => {
+    setIconVariant(greyscale);
+  }, [greyscale]);
 
   useEffect(() => {
     let active = true;
@@ -72,50 +63,9 @@ export function AppsProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const variant = greyscale ? 'g' : 'c';
-  const icons = iconCache[variant] ?? EMPTY_ICONS;
-
-  const ensureIcons = useCallback(
-    (packageNames: string[]) => {
-      const pending = requestedForVariant(variant);
-
-      const missing = packageNames.filter((name) => !pending.has(name));
-      if (missing.length === 0) {
-        return;
-      }
-
-      for (const name of missing) {
-        pending.add(name);
-      }
-
-      for (let index = 0; index < missing.length; index += ICON_BATCH_SIZE) {
-        const batch = missing.slice(index, index + ICON_BATCH_SIZE);
-        getIcons(batch, greyscale)
-          .then((result) => {
-            setIconCache((current) => ({
-              ...current,
-              [variant]: { ...(current[variant] ?? {}), ...result },
-            }));
-          })
-          .catch((error) => {
-            console.warn('Unable to load app icons', error);
-            for (const name of batch) {
-              pending.delete(name);
-            }
-          });
-      }
-    },
-    [greyscale, requestedForVariant, variant]
-  );
-
-  const getIcon = useCallback(
-    (packageName: string) => icons[packageName],
-    [icons]
-  );
-
   const refresh = useCallback(() => {
-    requested.current.clear();
-    setIconCache({});
+    clearIconCache();
+    invalidateInstalledApps();
     setLoading(true);
     loadInstalledApps()
       .then(setApps)
@@ -128,8 +78,8 @@ export function AppsProvider({ children }: PropsWithChildren) {
   );
 
   const value = useMemo<AppsContextValue>(
-    () => ({ apps, appsByPackage, loading, ready, getIcon, ensureIcons, refresh }),
-    [apps, appsByPackage, loading, ready, getIcon, ensureIcons, refresh]
+    () => ({ apps, appsByPackage, loading, ready, refresh }),
+    [apps, appsByPackage, loading, ready, refresh]
   );
 
   return <AppsContext.Provider value={value}>{children}</AppsContext.Provider>;

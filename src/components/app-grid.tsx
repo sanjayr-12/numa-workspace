@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
+import { memo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
+import { useIconUri } from '@/features/apps/use-icon';
 
 export type AppGridItem = {
   packageName: string;
   label: string;
-  icon?: string;
   unavailable?: boolean;
 };
 
@@ -18,6 +19,51 @@ type AppGridProps = {
   emptyMessage: string;
   onPressEmpty: () => void;
 };
+
+type TileProps = {
+  item: AppGridItem;
+  onPress: (item: AppGridItem) => void;
+  onLongPress: (item: AppGridItem) => void;
+};
+
+const Tile = memo(function Tile({ item, onPress, onLongPress }: TileProps) {
+  const icon = useIconUri(item.packageName);
+
+  return (
+    <Pressable
+      onPress={() => onPress(item)}
+      onLongPress={() => onLongPress(item)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.label}${item.unavailable ? ', unavailable' : ''}`}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+      <View style={styles.iconFrame}>
+        {icon ? (
+          <Image
+            source={{ uri: icon }}
+            style={[styles.icon, item.unavailable && styles.unavailableIcon]}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+            transition={0}
+            recyclingKey={item.packageName}
+          />
+        ) : (
+          <View style={styles.iconPlaceholder} />
+        )}
+      </View>
+      <ThemedText
+        type="small"
+        themeColor={item.unavailable ? 'textTertiary' : 'textSecondary'}
+        numberOfLines={Grid.tileLabelLines}
+        style={styles.label}>
+        {item.label}
+      </ThemedText>
+    </Pressable>
+  );
+});
+
+function keyExtractor(item: AppGridItem): string {
+  return item.packageName;
+}
 
 export function AppGrid({
   items,
@@ -43,38 +89,17 @@ export function AppGrid({
   return (
     <FlatList
       data={items}
-      keyExtractor={(item) => item.packageName}
+      keyExtractor={keyExtractor}
       numColumns={Grid.columns}
       contentContainerStyle={styles.content}
       columnWrapperStyle={styles.row}
       showsVerticalScrollIndicator={false}
+      removeClippedSubviews
+      initialNumToRender={16}
+      maxToRenderPerBatch={16}
+      windowSize={5}
       renderItem={({ item }) => (
-        <Pressable
-          onPress={() => onPressItem(item)}
-          onLongPress={() => onLongPressItem(item)}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.label}${item.unavailable ? ', unavailable' : ''}`}
-          style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
-          <View style={styles.iconFrame}>
-            {item.icon ? (
-              <Image
-                source={{ uri: item.icon }}
-                style={[styles.icon, item.unavailable && styles.unavailableIcon]}
-                contentFit="contain"
-                cachePolicy="memory-disk"
-              />
-            ) : (
-              <View style={styles.iconPlaceholder} />
-            )}
-          </View>
-          <ThemedText
-            type="small"
-            themeColor={item.unavailable ? 'textTertiary' : 'textSecondary'}
-            numberOfLines={Grid.tileLabelLines}
-            style={styles.label}>
-            {item.label}
-          </ThemedText>
-        </Pressable>
+        <Tile item={item} onPress={onPressItem} onLongPress={onLongPressItem} />
       )}
     />
   );
@@ -115,8 +140,6 @@ const styles = StyleSheet.create({
   iconPlaceholder: {
     width: Grid.iconSize,
     height: Grid.iconSize,
-    borderRadius: Radii.medium,
-    backgroundColor: 'transparent',
   },
   label: {
     textAlign: 'center',

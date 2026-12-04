@@ -23,7 +23,7 @@ export default function WorkspaceHomeScreen() {
 
   const { workspaces, activeWorkspace, setActiveWorkspace, setWorkspaceApps, onboarded } =
     useWorkspaces();
-  const { appsByPackage, getIcon, ensureIcons } = useApps();
+  const { appsByPackage } = useApps();
 
   const [switcherVisible, setSwitcherVisible] = useState(false);
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(() =>
@@ -70,18 +70,10 @@ export default function WorkspaceHomeScreen() {
       return {
         packageName,
         label: app?.label ?? packageName,
-        icon: getIcon(packageName),
         unavailable: !app,
       };
     });
-  }, [activeWorkspace, appsByPackage, getIcon]);
-
-  useEffect(() => {
-    if (!activeWorkspace) {
-      return;
-    }
-    ensureIcons(activeWorkspace.appPackages);
-  }, [activeWorkspace, ensureIcons]);
+  }, [activeWorkspace, appsByPackage]);
 
   const handleLaunch = useCallback(
     async (item: AppGridItem) => {

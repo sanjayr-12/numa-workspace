@@ -18,6 +18,7 @@ those, the feature is wrong — not the rule.
 ## Requirements
 
 - Node 22+
+- pnpm 12+
 - JDK 17
 - Android SDK (for local builds)
 
@@ -27,12 +28,12 @@ development build.
 ## Development
 
 ```bash
-npm install
-npm start                # dev server
-npm run typecheck        # tsc --noEmit
-npm run lint             # eslint
-npm run prebuild         # regenerate android/ from config (no Gradle)
-npx expo run:android     # local native build
+pnpm install
+pnpm start               # dev server
+pnpm typecheck           # tsc --noEmit
+pnpm lint                # eslint
+pnpm prebuild            # regenerate android/ from config (no Gradle)
+pnpm android             # local native build (expo run:android)
 ```
 
 Native code lives in `modules/workspace-launcher/`. Changing it requires a rebuild; Fast Refresh does

@@ -6,10 +6,14 @@ const KEY_WORKSPACES = 'mw.workspaces.v1';
 const KEY_ACTIVE_WORKSPACE = 'mw.activeWorkspaceId.v1';
 const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
+const KEY_SETTINGS_VERSION = 'mw.settingsVersion.v1';
+
+// v2 made greyscale the default. Builds before it persisted `greyscaleIcons: false` for every
+// install, so the stored value alone cannot distinguish "user chose colour" from "never asked".
+const SETTINGS_VERSION = 2;
 
 const DEFAULT_SETTINGS: Settings = {
-  greyscaleIcons: false,
-  holdToLaunchPackages: [],
+  greyscaleIcons: true,
 };
 
 function createId(): string {
@@ -59,6 +63,17 @@ export function writeActiveWorkspaceId(id: string | null): void {
 }
 
 export function readSettings(): Settings {
+  const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
+  const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
+
+  if (!Number.isFinite(version) || version < SETTINGS_VERSION) {
+    // One-time migration: adopt the new default and record the version so a later explicit
+    // choice to use colour is respected.
+    writeSettings(DEFAULT_SETTINGS);
+    Storage.setItemSync(KEY_SETTINGS_VERSION, String(SETTINGS_VERSION));
+    return DEFAULT_SETTINGS;
+  }
+
   const raw = Storage.getItemSync(KEY_SETTINGS);
   if (!raw) {
     return DEFAULT_SETTINGS;
@@ -75,11 +90,6 @@ export function readSettings(): Settings {
         typeof candidate.greyscaleIcons === 'boolean'
           ? candidate.greyscaleIcons
           : DEFAULT_SETTINGS.greyscaleIcons,
-      holdToLaunchPackages: Array.isArray(candidate.holdToLaunchPackages)
-        ? candidate.holdToLaunchPackages.filter(
-            (value): value is string => typeof value === 'string'
-          )
-        : DEFAULT_SETTINGS.holdToLaunchPackages,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -88,6 +98,7 @@ export function readSettings(): Settings {
 
 export function writeSettings(settings: Settings): void {
   Storage.setItemSync(KEY_SETTINGS, JSON.stringify(settings));
+  Storage.setItemSync(KEY_SETTINGS_VERSION, String(SETTINGS_VERSION));
 }
 
 export function readOnboarded(): boolean {

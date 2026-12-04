@@ -7,5 +7,4 @@ export type Workspace = {
 
 export type Settings = {
   greyscaleIcons: boolean;
-  holdToLaunchPackages: string[];
 };

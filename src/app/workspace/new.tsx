@@ -90,7 +90,8 @@ export default function NewWorkspaceScreen() {
           styles.submit,
           {
             backgroundColor: canCreate ? theme.accent : theme.backgroundElement,
-            paddingBottom: insets.bottom + Spacing.three,
+            height: 56 + insets.bottom,
+            paddingBottom: insets.bottom,
           },
           pressed && canCreate && styles.pressed,
         ]}>
@@ -143,8 +144,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   submit: {
-    minHeight: 56,
-    paddingTop: Spacing.three,
     alignItems: 'center',
     justifyContent: 'center',
   },

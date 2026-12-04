@@ -41,22 +41,25 @@ deleting anything from the generated manifest.
 
 ## 2. Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present). This project uses npm.
+This project uses **pnpm** (`pnpm-lock.yaml`, `packageManager` pinned in `package.json`). Do not run
+`npm install` or `yarn add` — they will create a second lockfile and break CI.
 
 ```bash
-npx expo install <package>   # ALWAYS use this, never npm/yarn/pnpm add — resolves SDK-compatible versions
-npx expo start               # dev server
-npx tsc --noEmit             # typecheck
-npx expo lint                # lint
-npx expo-doctor              # dependency/config diagnostics
-npx expo install --fix       # fix incompatible versions
-npx expo config --type public  # inspect the resolved app config
-npx expo prebuild -p android --clean --no-install   # regenerate android/ from config plugins
+pnpm install                 # install from the lockfile
+pnpm exec expo install <pkg>   # ALWAYS use this, never `pnpm add` for Expo packages —
+                               # it resolves the SDK-compatible version
+pnpm exec expo start           # dev server
+pnpm exec tsc --noEmit         # typecheck
+pnpm exec expo lint            # lint
+pnpm dlx expo-doctor            # dependency/config diagnostics (not a local binary)
+pnpm exec expo install --fix   # fix incompatible versions
+pnpm exec expo config --type public  # inspect the resolved app config
+pnpm exec expo prebuild -p android --clean --no-install  # regenerate android/ from config plugins
 ```
 
 ### Do NOT run native builds
 
-**Never run `npx expo run:android`, `gradlew`, or any Gradle task.** The developer's machine cannot
+**Never run `expo run:android`, `gradlew`, or any Gradle task.** The developer's machine cannot
 handle Gradle builds. Native compilation is the developer's job, on their own schedule.
 
 What you may run: TypeScript typecheck, ESLint, `expo config`, `expo prebuild` (config generation only,
@@ -184,7 +187,7 @@ module, and do not add a third-party native library without discussing it first.
 - This is a launcher, not a multi-tab app. **Do not add `NativeTabs`, a tab bar, a drawer, or an app
   drawer.** The Home screen is a single surface by design.
 - Navigation import: `Link`, `router`, `useLocalSearchParams` from `expo-router`.
-- `typedRoutes` is enabled — run `npx tsc --noEmit` after adding or renaming a route, because route types
+- `typedRoutes` is enabled — run `pnpm exec tsc --noEmit` after adding or renaming a route, because route types
   are generated.
 
 ---
@@ -226,7 +229,7 @@ The product is defined by restraint. Treat visual additions as regressions unles
 
 ## 11. Dependencies
 
-- Install Expo-ecosystem packages with `npx expo install`.
+- Install Expo-ecosystem packages with `pnpm exec expo install`.
 - **Do not add a dependency** for something the platform or an existing dependency already does. Before
   adding one, state in your final message what it replaces and why the built-in option was insufficient.
 - Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering),
@@ -239,8 +242,8 @@ The product is defined by restraint. Treat visual additions as regressions unles
 
 A task is only complete when all of the following hold:
 
-1. `npx tsc --noEmit` passes with no errors.
-2. `npx expo lint` passes with no errors.
+1. `pnpm exec tsc --noEmit` passes with no errors.
+2. `pnpm exec expo lint` passes with no errors.
 3. No forbidden permission was introduced (§1). If `android/` exists, verify with the grep in §1.
 4. Every new native function has: a Kotlin implementation, a TypeScript declaration, and a web stub.
 5. Layering rules in §5 are respected — no upward or sideways imports.

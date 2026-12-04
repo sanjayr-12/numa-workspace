@@ -127,8 +127,8 @@ export default function OnboardingScreen() {
           styles.footer,
           {
             borderTopColor: theme.border,
-            height: 56 + insets.bottom,
-            paddingBottom: insets.bottom,
+            height: 56,
+            marginBottom: insets.bottom,
           },
           pressed && styles.pressed,
         ]}>

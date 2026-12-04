@@ -90,8 +90,8 @@ export default function NewWorkspaceScreen() {
           styles.submit,
           {
             backgroundColor: canCreate ? theme.accent : theme.backgroundElement,
-            height: 56 + insets.bottom,
-            paddingBottom: insets.bottom,
+            height: 56,
+            marginBottom: insets.bottom,
           },
           pressed && canCreate && styles.pressed,
         ]}>

@@ -196,8 +196,8 @@ export default function ManageWorkspaceScreen() {
           styles.submit,
           {
             backgroundColor: canSave ? theme.accent : theme.backgroundElement,
-            height: 56 + insets.bottom,
-            paddingBottom: insets.bottom,
+            height: 56,
+            marginBottom: insets.bottom,
           },
           pressed && canSave && styles.pressed,
         ]}>

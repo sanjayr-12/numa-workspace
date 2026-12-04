@@ -200,8 +200,8 @@ export default function PickerScreen() {
           styles.confirm,
           {
             backgroundColor: theme.accent,
-            height: 56 + insets.bottom,
-            paddingBottom: insets.bottom,
+            height: 56,
+            marginBottom: insets.bottom,
           },
           pressed && styles.pressed,
         ]}>

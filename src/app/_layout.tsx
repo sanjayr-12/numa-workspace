@@ -1,11 +1,12 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { PropsWithChildren, useEffect, useRef } from 'react';
+import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
 import { useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { isNativeAvailable } from '@/features/apps/launcher';
+import { Colors } from '@/constants/theme';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-provider';
 
 SplashScreen.preventAutoHideAsync();
@@ -44,19 +45,42 @@ function SplashGate({ children }: PropsWithChildren) {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+
+  // React Navigation paints its own container. Left at the library default it is white, which is
+  // what showed as a flash. Pin it to the app background so a screen swap is invisible.
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    const background = isDark ? Colors.dark.background : Colors.light.background;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background,
+        card: background,
+        border: isDark ? Colors.dark.border : Colors.light.border,
+      },
+    };
+  }, [isDark]);
+
+  const contentStyle = useMemo(
+    () => ({ backgroundColor: isDark ? Colors.dark.background : Colors.light.background }),
+    [isDark]
+  );
 
   return (
     <SafeAreaProvider>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={navigationTheme}>
         <WorkspaceProvider>
           <AppsProvider>
             <SplashGate>
               <Stack
                 screenOptions={{
                   headerShown: false,
-                  // Pushed screens always enter from the right, matching the direction of the
-                  // home pager so every surface change reads the same way.
-                  animation: 'slide_from_right',
+                  // No animation at all. These screens are reached by tapping and should simply
+                  // appear; any transition here reads as lag on a launcher.
+                  animation: 'none',
+                  contentStyle,
                 }}
               />
             </SplashGate>

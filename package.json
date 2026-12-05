@@ -1,6 +1,6 @@
 {
   "name": "mini-workspace",
-  "version": "1.2.2",
+  "version": "1.2.4",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.1",

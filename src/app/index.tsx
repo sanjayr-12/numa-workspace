@@ -86,8 +86,7 @@ export default function WorkspaceHomeScreen() {
   useFocusEffect(
     useCallback(() => {
       setIsDefaultLauncher(getLauncherStatus().isDefault);
-      goToWorkspace();
-    }, [goToWorkspace])
+    }, [])
   );
 
   const items = useMemo<AppGridItem[]>(() => {
@@ -143,8 +142,9 @@ export default function WorkspaceHomeScreen() {
     router.push('/all-apps');
   }, [router]);
 
-  // Jumping without animation matters here: the pushed screen slides in at the same time, and
-  // animating both at once makes the outgoing pager visible through the incoming screen.
+  // Snap the pager home in the same frame as the push. Both are instant now that the stack has
+  // no animation, so this never shows the options page on the way in, and pressing back lands on
+  // the workspace rather than on the options page.
   const openSettings = useCallback(() => {
     pagerRef.current?.scrollTo({ x: 0, animated: false });
     router.push('/settings');

@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -55,22 +55,12 @@ export function OptionsPanel({ onOpenSettings, onCreateWorkspace, onClose }: Opt
   const insets = useSafeAreaInsets();
 
   return (
-    <ThemedView style={[styles.container, { paddingBottom: insets.bottom + Spacing.four }]}>
-      <View style={styles.header}>
-        <ThemedText type="subtitle">Options</ThemedText>
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Close options"
-          hitSlop={Spacing.two}
-          style={styles.closeAction}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Close
-          </ThemedText>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="Options" actionLabel="Close" onAction={onClose} />
 
-      <View style={styles.list}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
+        showsVerticalScrollIndicator={false}>
         <OptionRow
           label="New workspace"
           description="Group apps for a different context"
@@ -82,28 +72,13 @@ export function OptionsPanel({ onOpenSettings, onCreateWorkspace, onClose }: Opt
           description="Workspaces, icons, home screen"
           onPress={onOpenSettings}
         />
-      </View>
-    </ThemedView>
+      </ScrollView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.three,
-  },
-  closeAction: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  list: {
+  content: {
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,
   },

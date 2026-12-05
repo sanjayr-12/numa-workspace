@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
@@ -35,13 +35,14 @@ export default function ManageWorkspaceScreen() {
 
   if (!workspace) {
     return (
-      <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.three }]}>
+      <Screen>
+        <ScreenHeader title="Edit workspace" actionLabel="Cancel" onAction={() => router.back()} />
         <View style={styles.content}>
           <ThemedText type="small" themeColor="textTertiary">
             This workspace no longer exists.
           </ThemedText>
         </View>
-      </ThemedView>
+      </Screen>
     );
   }
 
@@ -68,22 +69,8 @@ export default function ManageWorkspaceScreen() {
   };
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.three }]}>
-      <View style={styles.header}>
-        <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-          Edit workspace
-        </ThemedText>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel"
-          hitSlop={Spacing.two}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="Edit workspace" actionLabel="Cancel" onAction={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -208,29 +195,11 @@ export default function ManageWorkspaceScreen() {
           Save
         </ThemedText>
       </Pressable>
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.four,
-  },
-  title: {
-    flexShrink: 1,
-  },
-  action: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   content: {
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.five,

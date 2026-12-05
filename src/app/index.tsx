@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppGrid, AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { OptionsPanel } from '@/components/options-panel';
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
@@ -160,32 +161,17 @@ export default function WorkspaceHomeScreen() {
         decelerationRate="fast"
         style={styles.pager}>
         <View style={{ width }}>
-          <View style={[styles.page, { paddingTop: insets.top }]}>
-            <View style={styles.header}>
-              <Pressable
-                onPress={() => setSwitcherVisible(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`Current workspace: ${
-                  activeWorkspace?.name ?? 'none'
-                }. Open workspace switcher`}
-                hitSlop={Spacing.two}
-                style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}>
-                <ThemedText type="subtitle" numberOfLines={1}>
-                  {activeWorkspace?.name ?? 'Workspace'}
-                </ThemedText>
-              </Pressable>
-
-              <Pressable
-                onPress={goToOptions}
-                accessibilityRole="button"
-                accessibilityLabel="Open options"
-                hitSlop={Spacing.two}
-                style={({ pressed }) => [styles.headerAction, pressed && styles.pressed]}>
-                <ThemedText type="small" themeColor="textTertiary">
-                  Options
-                </ThemedText>
-              </Pressable>
-            </View>
+          <Screen>
+            <ScreenHeader
+              title={activeWorkspace?.name ?? 'Workspace'}
+              onPressTitle={() => setSwitcherVisible(true)}
+              titleAccessibilityLabel={`Current workspace: ${
+                activeWorkspace?.name ?? 'none'
+              }. Open workspace switcher`}
+              actionLabel="Options"
+              onAction={goToOptions}
+              actionAccessibilityLabel="Open options"
+            />
 
             {isNativeAvailable && !isDefaultLauncher ? (
               <Pressable
@@ -232,7 +218,7 @@ export default function WorkspaceHomeScreen() {
                 <ThemedText type="small">Phone</ThemedText>
               </Pressable>
             </View>
-          </View>
+          </Screen>
         </View>
 
         <View style={{ width }}>
@@ -275,22 +261,6 @@ const styles = StyleSheet.create({
   },
   page: {
     flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.five,
-    paddingBottom: Spacing.four,
-  },
-  titleButton: {
-    flexShrink: 1,
-  },
-  headerAction: {
-    minHeight: 44,
-    justifyContent: 'center',
   },
   banner: {
     marginHorizontal: Spacing.four,

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useTheme } from '@/hooks/use-theme';
@@ -31,20 +31,8 @@ export default function NewWorkspaceScreen() {
   };
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.three }]}>
-      <View style={styles.header}>
-        <ThemedText type="subtitle">New workspace</ThemedText>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel"
-          hitSlop={Spacing.two}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="New workspace" actionLabel="Cancel" onAction={() => router.back()} />
 
       <View style={styles.content}>
         <TextInput
@@ -102,25 +90,11 @@ export default function NewWorkspaceScreen() {
           Create
         </ThemedText>
       </Pressable>
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.four,
-  },
-  action: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   content: {
     flex: 1,
     paddingHorizontal: Spacing.four,

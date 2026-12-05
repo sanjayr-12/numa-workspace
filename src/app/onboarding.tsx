@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import {
   addListener,
@@ -59,12 +59,11 @@ export default function OnboardingScreen() {
   }, []);
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.five }]}>
+    <Screen>
+      <ScreenHeader title="Welcome" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
         showsVerticalScrollIndicator={false}>
-        <ThemedText type="subtitle">A quieter home screen</ThemedText>
-
         <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
           Mini-Workspace shows only the apps you choose. Everything else stays on your phone, exactly
           where it is.
@@ -136,14 +135,11 @@ export default function OnboardingScreen() {
           {status === 'default' ? 'Continue' : 'Skip for now'}
         </ThemedText>
       </Pressable>
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   content: {
     paddingHorizontal: Spacing.four,
     gap: Spacing.four,

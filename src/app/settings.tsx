@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import {
   addListener,
@@ -36,20 +36,8 @@ export default function SettingsScreen() {
   }, [readStatus]);
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.three }]}>
-      <View style={styles.header}>
-        <ThemedText type="subtitle">Settings</ThemedText>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Close settings"
-          hitSlop={Spacing.two}
-          style={({ pressed }) => [styles.closeButton, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Done
-          </ThemedText>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="Settings" actionLabel="Done" onAction={() => router.back()} />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
@@ -184,25 +172,11 @@ export default function SettingsScreen() {
           transmitted anywhere.
         </ThemedText>
       </ScrollView>
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.four,
-  },
-  closeButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   content: {
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,

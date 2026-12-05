@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { launchApp } from '@/features/apps/launcher';
@@ -72,20 +72,8 @@ export default function AllAppsScreen() {
   );
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.three }]}>
-      <View style={styles.header}>
-        <ThemedText type="subtitle">All apps</ThemedText>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Back to workspace"
-          hitSlop={Spacing.two}
-          style={styles.headerAction}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Done
-          </ThemedText>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="All apps" actionLabel="Done" onAction={() => router.back()} />
 
       <TextInput
         value={query}
@@ -117,25 +105,11 @@ export default function AllAppsScreen() {
           </ThemedText>
         }
       />
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.three,
-  },
-  headerAction: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   search: {
     marginHorizontal: Spacing.four,
     borderRadius: Radii.medium,

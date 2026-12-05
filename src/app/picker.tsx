@@ -3,8 +3,8 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { InstalledApp } from '@/features/apps/launcher';
@@ -115,22 +115,8 @@ export default function PickerScreen() {
   );
 
   return (
-    <ThemedView style={[styles.container, { paddingTop: insets.top + Spacing.three }]}>
-      <View style={styles.header}>
-        <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-          Add apps
-        </ThemedText>
-        <Pressable
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel"
-          hitSlop={Spacing.two}
-          style={styles.headerAction}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
-      </View>
+    <Screen>
+      <ScreenHeader title="Add apps" actionLabel="Cancel" onAction={() => router.back()} />
 
       <TextInput
         value={query}
@@ -191,29 +177,11 @@ export default function PickerScreen() {
           {selected.size === 0 ? 'Done' : `Add ${selected.size}`}
         </ThemedText>
       </Pressable>
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.three,
-  },
-  title: {
-    flexShrink: 1,
-  },
-  headerAction: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   search: {
     marginHorizontal: Spacing.four,
     borderRadius: Radii.medium,

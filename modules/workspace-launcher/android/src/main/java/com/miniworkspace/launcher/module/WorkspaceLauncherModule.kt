@@ -39,6 +39,12 @@ class WorkspaceLauncherModule : Module() {
       launchApp(packageName, activityName)
     }
 
+    // The phone is the one app that must always remain reachable, so it is exposed separately
+    // from the workspace grid instead of being subject to the user's app selection.
+    AsyncFunction("openDialer") {
+      openDialer()
+    }
+
     Function("isDefaultLauncher") {
       isDefaultLauncher()
     }
@@ -116,6 +122,39 @@ class WorkspaceLauncherModule : Module() {
       ?: return false
     fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return runCatching { context.startActivity(fallback) }.isSuccess
+  }
+
+  /**
+   * Opens whatever the user has set as their dialer. ACTION_DIAL only fills the number pad, which
+   * is exactly the "just let me make a call" behaviour a launcher needs — it never places a call
+   * on its own and needs no permission.
+   */
+  private fun openDialer(): Boolean {
+    val withNumberPad = Intent(Intent.ACTION_DIAL)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { context.startActivity(withNumberPad) }.isSuccess) {
+      return true
+    }
+
+    // Some OEM skins expose only the main entry point of the phone app.
+    val resolved = context.packageManager
+      .queryIntentActivities(Intent(Intent.ACTION_DIAL), PackageManager.MATCH_DEFAULT_ONLY)
+      .firstOrNull()
+      ?.activityInfo
+      ?.packageName
+
+    if (resolved != null) {
+      val launch = context.packageManager.getLaunchIntentForPackage(resolved)
+      if (launch != null) {
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(launch) }.isSuccess
+      }
+    }
+
+    val mainIntent = Intent(Intent.ACTION_MAIN)
+      .addCategory(Intent.CATEGORY_APP_MESSAGING)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return runCatching { context.startActivity(mainIntent) }.isSuccess
   }
 
   private fun isDefaultLauncher(): Boolean {

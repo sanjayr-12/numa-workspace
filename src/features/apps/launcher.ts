@@ -70,6 +70,19 @@ export async function launchApp(packageName: string, activityName: string): Prom
   }
 }
 
+export async function openDialer(): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.openDialer();
+  } catch (error) {
+    console.warn('Unable to open the dialer', error);
+    return false;
+  }
+}
+
 export function isDefaultLauncher(): boolean {
   if (!module) {
     return false;

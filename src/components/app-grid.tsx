@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { memo } from 'react';
+import { memo, type ReactElement } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +19,8 @@ type AppGridProps = {
   onLongPressItem: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
+  /** Rendered after the last row — used to reveal the all-apps gate by scrolling. */
+  footer?: ReactElement;
 };
 
 type ItemProps = {
@@ -79,6 +81,7 @@ export function AppGrid({
   onLongPressItem,
   emptyMessage,
   onPressEmpty,
+  footer,
 }: AppGridProps) {
   if (items.length === 0) {
     return (
@@ -111,6 +114,7 @@ export function AppGrid({
           onLongPress={onLongPressItem}
         />
       )}
+      ListFooterComponent={footer}
     />
   );
 }

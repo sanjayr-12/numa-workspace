@@ -15,6 +15,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
+  async openDialer(): Promise<boolean> {
+    return false;
+  }
+
   isDefaultLauncher(): boolean {
     return false;
   }

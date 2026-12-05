@@ -95,14 +95,13 @@ modules/workspace-launcher/   Local Expo Module (Kotlin). The only place native 
 src/
   app/                        expo-router routes ONLY. Screens are thin — no native calls, no business logic.
   features/
-    apps/                     Installed-app index: native module wrapper, icon loading, context provider.
+    apps/                     Installed-app index: native module wrapper, icon store, context provider.
     workspaces/               Domain: types, persistence repository, hooks.
+    challenge/                Generated arithmetic gate for the all-apps drawer.
   components/                 Shared, reusable UI. No screen-specific components.
   constants/                  theme.ts — colors, spacing, fonts.
   hooks/                      Cross-cutting hooks (theme, color scheme).
-  global.css                  Web font variables only.
 assets/                       Images, icons. Referenced via @/assets/*.
-scripts/                      Repo tooling. Not imported by app code.
 ```
 
 ### Where does a new file go?
@@ -196,6 +195,34 @@ Settings must always offer a way out (`Change home screen` → `openHomeSettings
 this app as their launcher and wants to switch back has no other route, so this section must not be
 removed or hidden behind a condition. The Kotlin side tries the Home picker, then Default apps, then
 all of Settings.
+
+---
+
+## 7a. Home screen gestures and the all-apps gate
+
+The workspace is not a full launcher. Two deliberate paths leave it:
+
+| Gesture | Result |
+| --- | --- |
+| Scroll the workspace list to the end | `ChallengeGate` footer becomes visible |
+| Swipe left | `OptionsPanel` (Settings live; New workspace is intentionally disabled) |
+| Phone button, bottom right | `openDialer()` — always available, never gated |
+
+**The gate is the whole point of the app's friction model.** Reaching the full app list requires
+answering a generated arithmetic question. Rules that must not regress:
+
+- The workspace list scrolls **vertically** inside a **horizontal** pager. Keeping the axes
+  independent is what stops the two gestures from fighting; do not make the pager vertical.
+- Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong
+  answer issues a *new* question rather than locking the user out — this is a speed bump, not a
+  security control.
+- To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the
+  screen; it consumes `Challenge` only.
+- The gate renders as the list footer, not as a separate screen, so it cannot be linked to directly.
+
+The phone shortcut is exempt from every gate on purpose: emergency access must never require
+solving a puzzle. `openDialer` uses `ACTION_DIAL`, which only opens the number pad and therefore
+needs no permission — do not "upgrade" it to `ACTION_CALL`.
 
 ---
 

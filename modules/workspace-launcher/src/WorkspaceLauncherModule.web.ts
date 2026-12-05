@@ -27,6 +27,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
+  getLauncherStatus() {
+    return { isDefault: false, isStale: false };
+  }
+
   async requestDefaultLauncher(): Promise<void> {}
 
   openHomeSettings(): void {}

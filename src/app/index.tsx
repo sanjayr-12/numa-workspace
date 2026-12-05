@@ -21,7 +21,7 @@ import { Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import {
   addListener,
-  isDefaultLauncher as readIsDefaultLauncher,
+  getLauncherStatus,
   isNativeAvailable,
   launchApp,
   openDialer,
@@ -46,7 +46,7 @@ export default function WorkspaceHomeScreen() {
   const { appsByPackage } = useApps();
 
   const [switcherVisible, setSwitcherVisible] = useState(false);
-  const [isDefaultLauncher, setIsDefaultLauncher] = useState(() => readIsDefaultLauncher());
+  const [isDefaultLauncher, setIsDefaultLauncher] = useState(true);
 
   const pagerRef = useRef<ScrollViewInstance>(null);
 
@@ -68,7 +68,7 @@ export default function WorkspaceHomeScreen() {
 
   useEffect(() => {
     const subscription = addListener('onDefaultLauncherResult', () => {
-      setIsDefaultLauncher(readIsDefaultLauncher());
+      setIsDefaultLauncher(getLauncherStatus().isDefault);
     });
     return () => subscription.remove();
   }, []);
@@ -85,7 +85,7 @@ export default function WorkspaceHomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setIsDefaultLauncher(readIsDefaultLauncher());
+      setIsDefaultLauncher(getLauncherStatus().isDefault);
       goToWorkspace();
     }, [goToWorkspace])
   );
@@ -143,10 +143,12 @@ export default function WorkspaceHomeScreen() {
     router.push('/all-apps');
   }, [router]);
 
+  // Jumping without animation matters here: the pushed screen slides in at the same time, and
+  // animating both at once makes the outgoing pager visible through the incoming screen.
   const openSettings = useCallback(() => {
-    goToWorkspace();
+    pagerRef.current?.scrollTo({ x: 0, animated: false });
     router.push('/settings');
-  }, [goToWorkspace, router]);
+  }, [router]);
 
   const gate = useMemo(() => <ChallengeGate onSolved={enterAllApps} />, [enterAllApps]);
 

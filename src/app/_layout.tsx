@@ -54,8 +54,9 @@ export default function RootLayout() {
               <Stack
                 screenOptions={{
                   headerShown: false,
-                  // A launcher should switch surfaces instantly; transitions read as lag.
-                  animation: 'none',
+                  // Pushed screens always enter from the right, matching the direction of the
+                  // home pager so every surface change reads the same way.
+                  animation: 'slide_from_right',
                 }}
               />
             </SplashGate>

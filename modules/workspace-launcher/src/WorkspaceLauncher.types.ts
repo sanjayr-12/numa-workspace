@@ -9,6 +9,11 @@ export type DefaultLauncherResultEvent = {
   granted: boolean;
 };
 
+export type LauncherStatus = {
+  isDefault: boolean;
+  isStale: boolean;
+};
+
 export type WorkspaceLauncherModuleEvents = {
   onHomePressed: () => void;
   onDefaultLauncherResult: (params: DefaultLauncherResultEvent) => void;
@@ -21,6 +26,7 @@ export type WorkspaceLauncherNativeModule = {
   openDialer(): Promise<boolean>;
   isDefaultLauncher(): boolean;
   isDefaultLauncherStale(): boolean;
+  getLauncherStatus(): LauncherStatus;
   requestDefaultLauncher(): Promise<void>;
   openHomeSettings(): void;
   addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(

@@ -150,8 +150,11 @@ module, and do not add a third-party native library without discussing it first.
   declared in `WorkspaceLauncherModule.ts` and typed in `WorkspaceLauncher.types.ts`.
 - **Web stub is mandatory.** `WorkspaceLauncherModule.web.ts` must implement every function with a safe
   no-op (`[]`, `{}`, `false`). Without it, web builds and typecheck break.
-- Sync vs async: use `Function` only for instant, non-blocking reads (`isDefaultLauncher`). Anything that
-  touches `PackageManager`, the filesystem, or another app's icon must be `AsyncFunction`.
+- Sync vs async: use `Function` only for instant, non-blocking reads (`getLauncherStatus`). Anything
+  that touches `PackageManager`, the filesystem, or another app's icon must be `AsyncFunction`.
+- A sync `Function` blocks the JS thread. Never call several in a row for one screen — expose a single
+  call returning a record (`getLauncherStatus`) instead, and read it after the first frame rather than
+  in a `useState` initializer, so it cannot delay a navigation transition.
 - Never return icon bitmaps or base64 over the bridge. Icons are written as PNG files to
   `cacheDir/app-icons/` and returned as `file://` URIs. Preserve this — it is what keeps the launcher's
   cold start fast.

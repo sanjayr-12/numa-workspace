@@ -53,6 +53,16 @@ class WorkspaceLauncherModule : Module() {
       isHomeRoleHeld() && !isDefaultLauncher()
     }
 
+    // One resolution instead of two: the settings screen needs both values at once, and each
+    // sync call is a blocking JSI hop on the JS thread.
+    Function("getLauncherStatus") {
+      val isDefault = isDefaultLauncher()
+      LauncherStatusRecord().apply {
+        this.isDefault = isDefault
+        this.isStale = isHomeRoleHeld() && !isDefault
+      }
+    }
+
     AsyncFunction("requestDefaultLauncher") {
       requestDefaultLauncher()
     }

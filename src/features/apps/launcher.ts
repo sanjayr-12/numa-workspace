@@ -83,27 +83,15 @@ export async function openDialer(): Promise<boolean> {
   }
 }
 
-export function isDefaultLauncher(): boolean {
+export function getLauncherStatus(): { isDefault: boolean; isStale: boolean } {
   if (!module) {
-    return false;
+    return { isDefault: false, isStale: false };
   }
 
   try {
-    return module.isDefaultLauncher();
+    return module.getLauncherStatus();
   } catch {
-    return false;
-  }
-}
-
-export function isDefaultLauncherStale(): boolean {
-  if (!module) {
-    return false;
-  }
-
-  try {
-    return module.isDefaultLauncherStale();
-  } catch {
-    return false;
+    return { isDefault: false, isStale: false };
   }
 }
 

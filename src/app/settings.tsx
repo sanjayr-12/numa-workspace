@@ -8,8 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
   addListener,
-  isDefaultLauncher,
-  isDefaultLauncherStale,
+  getLauncherStatus,
   openHomeSettings,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
@@ -22,13 +21,22 @@ export default function SettingsScreen() {
   const theme = useTheme();
 
   const { settings, toggleIcons, toggleGreyscale, activeWorkspace } = useWorkspaces();
-  const [isDefault, setIsDefault] = useState(() => isDefaultLauncher());
-  const [isStale, setIsStale] = useState(() => isDefaultLauncherStale());
+
+  // Seeded optimistically and read after the first frame: querying the launcher role resolves a
+  // HOME intent, which must not block the push transition.
+  const [isDefault, setIsDefault] = useState(true);
+  const [isStale, setIsStale] = useState(false);
 
   const readStatus = useCallback(() => {
-    setIsDefault(isDefaultLauncher());
-    setIsStale(isDefaultLauncherStale());
+    const status = getLauncherStatus();
+    setIsDefault(status.isDefault);
+    setIsStale(status.isStale);
   }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(readStatus);
+    return () => cancelAnimationFrame(frame);
+  }, [readStatus]);
 
   useEffect(() => {
     const subscription = addListener('onDefaultLauncherResult', readStatus);

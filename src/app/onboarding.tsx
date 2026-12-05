@@ -8,8 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
   addListener,
-  isDefaultLauncher,
-  isDefaultLauncherStale,
+  getLauncherStatus,
   openHomeSettings as openSystemHomeSettings,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
@@ -19,13 +18,11 @@ import { useTheme } from '@/hooks/use-theme';
 type LauncherStatus = 'default' | 'not-default' | 'stale';
 
 function readStatus(): LauncherStatus {
-  if (isDefaultLauncher()) {
+  const { isDefault, isStale } = getLauncherStatus();
+  if (isDefault) {
     return 'default';
   }
-  if (isDefaultLauncherStale()) {
-    return 'stale';
-  }
-  return 'not-default';
+  return isStale ? 'stale' : 'not-default';
 }
 
 export default function OnboardingScreen() {

@@ -6,6 +6,8 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,11 +24,12 @@ import { Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import {
   addListener,
-  getLauncherStatus,
+  getCachedLauncherStatus,
   isNativeAvailable,
   launchApp,
   openCamera,
   openDialer,
+  refreshLauncherStatus,
 } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
@@ -35,21 +38,19 @@ export default function WorkspaceHomeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
 
-  const {
-    workspaces,
-    activeWorkspace,
-    setActiveWorkspace,
-    setWorkspaceApps,
-    onboarded,
-    settings,
-  } = useWorkspaces();
-  const { appsByPackage } = useApps();
+  const { workspaces, activeWorkspace, setActiveWorkspace, setWorkspaceApps, onboarded, settings } =
+    useWorkspaces();
+  const { appsByPackage, ready } = useApps();
 
   const [switcherVisible, setSwitcherVisible] = useState(false);
-  const [isDefaultLauncher, setIsDefaultLauncher] = useState(true);
+  const [isDefaultLauncher, setIsDefaultLauncher] = useState(
+    () => getCachedLauncherStatus().isDefault
+  );
 
   const pagerRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
+
+  const pageStyle = useMemo(() => ({ width }), [width]);
 
   // The workspace list scrolls vertically inside a horizontal pager: the axes are independent,
   // so scrolling the list to its end no longer fights the page gesture.
@@ -69,12 +70,14 @@ export default function WorkspaceHomeScreen() {
     }
   }, [onboarded, router]);
 
-  useEffect(() => {
-    const subscription = addListener('onDefaultLauncherResult', () => {
-      setIsDefaultLauncher(getLauncherStatus().isDefault);
-    });
-    return () => subscription.remove();
+  const syncStatus = useCallback(() => {
+    void refreshLauncherStatus().then((status) => setIsDefaultLauncher(status.isDefault));
   }, []);
+
+  useEffect(() => {
+    const subscription = addListener('onDefaultLauncherResult', syncStatus);
+    return () => subscription.remove();
+  }, [syncStatus]);
 
   // With launchMode="singleTask", pressing Home while already here delivers onNewIntent
   // instead of recreating the activity. Treat that as "return to a clean workspace".
@@ -88,18 +91,19 @@ export default function WorkspaceHomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setIsDefaultLauncher(getLauncherStatus().isDefault);
+      // Refresh after the first frame: the call crosses the bridge, and the banner already has a
+      // cached value to render, so it must not stall the screen becoming visible.
+      const frame = requestAnimationFrame(syncStatus);
 
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
-      // before that screen has painted — so scrolling there burned a frame showing the workspace,
-      // which is the flash seen when opening settings from options. On focus the stack animation
-      // is 'none', so this lands in the same frame the screen becomes visible and no frame shows
-      // the old page. Guarded so a normal focus costs no native scroll.
+      // before that screen has painted — so scrolling there burned a frame showing the workspace.
       if (pageRef.current !== 0) {
         pageRef.current = 0;
         pagerRef.current?.scrollTo({ x: 0, animated: false });
       }
-    }, [])
+
+      return () => cancelAnimationFrame(frame);
+    }, [syncStatus])
   );
 
   const items = useMemo<AppGridItem[]>(() => {
@@ -108,13 +112,16 @@ export default function WorkspaceHomeScreen() {
     }
     return activeWorkspace.appPackages.map((packageName) => {
       const app = appsByPackage.get(packageName);
+      // Before the list resolves, render no text at all: showing the package name here is what
+      // made `com.whatsapp` flash before "WhatsApp".
+      const label = app ? app.label : ready ? packageName : null;
       return {
         packageName,
-        label: app?.label ?? packageName,
-        unavailable: !app,
+        label,
+        unavailable: ready && !app,
       };
     });
-  }, [activeWorkspace, appsByPackage]);
+  }, [activeWorkspace, appsByPackage, ready]);
 
   const handleLaunch = useCallback(
     async (item: AppGridItem) => {
@@ -155,11 +162,37 @@ export default function WorkspaceHomeScreen() {
     router.push('/all-apps');
   }, [router]);
 
-  // Push straight away. The pager is reset on blur instead, so nothing repaints underneath the
-  // screen that is about to cover it.
   const openSettings = useCallback(() => {
     router.push('/settings');
   }, [router]);
+
+  const openSwitcher = useCallback(() => setSwitcherVisible(true), []);
+  const closeSwitcher = useCallback(() => setSwitcherVisible(false), []);
+
+  const handleSelectWorkspace = useCallback(
+    (id: string) => {
+      setActiveWorkspace(id);
+      setSwitcherVisible(false);
+    },
+    [setActiveWorkspace]
+  );
+
+  const handleCreateWorkspace = useCallback(() => {
+    setSwitcherVisible(false);
+    router.push('/workspace/new');
+  }, [router]);
+
+  const handleManageWorkspace = useCallback(() => {
+    setSwitcherVisible(false);
+    router.push('/settings');
+  }, [router]);
+
+  const handlePageSettled = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      pageRef.current = Math.round(event.nativeEvent.contentOffset.x / width);
+    },
+    [width]
+  );
 
   const gate = useMemo(() => <ChallengeGate onSolved={enterAllApps} />, [enterAllApps]);
 
@@ -172,15 +205,13 @@ export default function WorkspaceHomeScreen() {
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
-        onMomentumScrollEnd={(event) => {
-          pageRef.current = Math.round(event.nativeEvent.contentOffset.x / width);
-        }}
+        onMomentumScrollEnd={handlePageSettled}
         style={styles.pager}>
-        <View style={{ width }}>
+        <View style={pageStyle}>
           <Screen>
             <ScreenHeader
               title={activeWorkspace?.name ?? 'Workspace'}
-              onPressTitle={() => setSwitcherVisible(true)}
+              onPressTitle={openSwitcher}
               titleAccessibilityLabel={`Current workspace: ${
                 activeWorkspace?.name ?? 'none'
               }. Open workspace switcher`}
@@ -232,8 +263,9 @@ export default function WorkspaceHomeScreen() {
           </Screen>
         </View>
 
-        <View style={{ width }}>
+        <View style={pageStyle}>
           <OptionsPanel
+            onAddApps={openPicker}
             onOpenSettings={openSettings}
             onCreateWorkspace={goToWorkspace}
             onClose={goToWorkspace}
@@ -241,24 +273,17 @@ export default function WorkspaceHomeScreen() {
         </View>
       </ScrollView>
 
-      <WorkspaceSwitcher
-        visible={switcherVisible}
-        workspaces={workspaces}
-        activeWorkspaceId={activeWorkspace?.id ?? null}
-        onSelect={(id) => {
-          setActiveWorkspace(id);
-          setSwitcherVisible(false);
-        }}
-        onCreate={() => {
-          setSwitcherVisible(false);
-          router.push('/workspace/new');
-        }}
-        onManage={() => {
-          setSwitcherVisible(false);
-          router.push('/settings');
-        }}
-        onClose={() => setSwitcherVisible(false)}
-      />
+      {switcherVisible ? (
+        <WorkspaceSwitcher
+          visible
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspace?.id ?? null}
+          onSelect={handleSelectWorkspace}
+          onCreate={handleCreateWorkspace}
+          onManage={handleManageWorkspace}
+          onClose={closeSwitcher}
+        />
+      ) : null}
     </ThemedView>
   );
 }
@@ -268,9 +293,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   pager: {
-    flex: 1,
-  },
-  page: {
     flex: 1,
   },
   banner: {

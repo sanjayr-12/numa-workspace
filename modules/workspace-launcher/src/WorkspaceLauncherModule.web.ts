@@ -1,6 +1,10 @@
 import { NativeModule, registerWebModule } from 'expo';
 
-import { InstalledApp, WorkspaceLauncherModuleEvents } from './WorkspaceLauncher.types';
+import {
+  InstalledApp,
+  LauncherStatus,
+  WorkspaceLauncherModuleEvents,
+} from './WorkspaceLauncher.types';
 
 class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEvents> {
   async getInstalledApps(): Promise<InstalledApp[]> {
@@ -10,6 +14,8 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
   async getIcons(): Promise<Record<string, string>> {
     return {};
   }
+
+  async clearIconCache(): Promise<void> {}
 
   async launchApp(): Promise<boolean> {
     return false;
@@ -23,21 +29,13 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
-  isDefaultLauncher(): boolean {
-    return false;
-  }
-
-  isDefaultLauncherStale(): boolean {
-    return false;
-  }
-
-  getLauncherStatus() {
+  async getLauncherStatus(): Promise<LauncherStatus> {
     return { isDefault: false, isStale: false };
   }
 
   async requestDefaultLauncher(): Promise<void> {}
 
-  openHomeSettings(): void {}
+  async openHomeSettings(): Promise<void> {}
 }
 
 export default registerWebModule(WorkspaceLauncherModuleWeb, 'WorkspaceLauncher');

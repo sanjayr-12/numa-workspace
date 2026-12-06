@@ -1,5 +1,10 @@
 type Loader = (packageNames: string[], greyscale: boolean) => Promise<Record<string, string>>;
 
+const MAX_CACHE_ENTRIES = 400;
+// A scroll flurry mounts rows continuously; coalescing over a short window turns those into a
+// single native call. The delay is invisible next to the decode time it saves.
+const FLUSH_DELAY_MS = 100;
+
 const cache = new Map<string, string>();
 const pending = new Set<string>();
 const queue = new Set<string>();
@@ -10,9 +15,23 @@ const listeners = new Map<string, Set<() => void>>();
 let loader: Loader | null = null;
 let greyscaleVariant = true;
 let scheduled = false;
+let timer: ReturnType<typeof setTimeout> | null = null;
 
 function keyFor(packageName: string, greyscale: boolean): string {
   return `${greyscale ? 'g' : 'c'}:${packageName}`;
+}
+
+function remember(key: string, uri: string): void {
+  cache.set(key, uri);
+
+  // Insertion-order eviction. Icons are re-derivable from the native cache, so dropping the
+  // oldest entries is safe and keeps memory bounded on devices with many apps.
+  if (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) {
+      cache.delete(oldest.value);
+    }
+  }
 }
 
 function notify(packageName: string): void {
@@ -25,18 +44,15 @@ function notify(packageName: string): void {
   }
 }
 
-/**
- * Requests are coalesced onto the next tick: mounting a screen with many rows produces a single
- * native call rather than one per row.
- */
 function scheduleFlush(): void {
   if (scheduled) {
     return;
   }
   scheduled = true;
 
-  setTimeout(async () => {
+  timer = setTimeout(async () => {
     scheduled = false;
+    timer = null;
 
     const activeLoader = loader;
     if (!activeLoader) {
@@ -56,7 +72,7 @@ function scheduleFlush(): void {
     try {
       const result = await activeLoader(batch, requestedGreyscale);
       for (const [packageName, uri] of Object.entries(result)) {
-        cache.set(keyFor(packageName, requestedGreyscale), uri);
+        remember(keyFor(packageName, requestedGreyscale), uri);
       }
     } catch (error) {
       console.warn('Unable to load app icons', error);
@@ -66,7 +82,7 @@ function scheduleFlush(): void {
       pending.delete(keyFor(packageName, requestedGreyscale));
       notify(packageName);
     }
-  }, 0);
+  }, FLUSH_DELAY_MS);
 }
 
 export function configureIconStore(next: Loader): void {
@@ -79,7 +95,10 @@ export function setIconVariant(greyscale: boolean): void {
     return;
   }
   greyscaleVariant = greyscale;
+  // Clearing the queue without clearing `pending` stranded those keys, so the affected rows
+  // never requested again and stayed iconless until a full cache clear.
   queue.clear();
+  pending.clear();
 
   for (const packageName of listeners.keys()) {
     notify(packageName);
@@ -127,6 +146,11 @@ export function clearIconCache(): void {
   cache.clear();
   pending.clear();
   queue.clear();
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+    scheduled = false;
+  }
   for (const packageName of listeners.keys()) {
     notify(packageName);
   }

@@ -55,7 +55,15 @@ pnpm dlx expo-doctor            # dependency/config diagnostics (not a local bin
 pnpm exec expo install --fix   # fix incompatible versions
 pnpm exec expo config --type public  # inspect the resolved app config
 pnpm exec expo prebuild -p android --clean --no-install  # regenerate android/ from config plugins
+pnpm exec prettier --write .   # format
+pnpm exec prettier --check .   # verify formatting
 ```
+
+### Pre-commit hook
+
+Husky runs on every commit (`.husky/pre-commit`): `lint-staged` formats and auto-fixes the staged
+files, then `tsc --noEmit` typechecks the whole project. Never add Gradle, `expo run:android`, or a
+bundle export to the hook — they take far longer than a commit should.
 
 ### Do NOT run native builds
 
@@ -106,15 +114,15 @@ assets/                       Images, icons. Referenced via @/assets/*.
 
 ### Where does a new file go?
 
-| Kind of code | Location |
-| --- | --- |
-| A new screen | `src/app/<route>.tsx` (must be a route; see §8) |
-| Reusable UI used by 2+ screens | `src/components/<name>.tsx` |
-| UI used by exactly one screen | Keep it local to that screen's file, or `src/features/<feature>/components/` |
-| Business logic / data access | `src/features/<feature>/` |
-| Domain types | `src/features/<feature>/types.ts` |
-| Native Android code | `modules/workspace-launcher/android/` |
-| Manifest/native config changes | `plugins/withLauncher.js` |
+| Kind of code                   | Location                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| A new screen                   | `src/app/<route>.tsx` (must be a route; see §8)                              |
+| Reusable UI used by 2+ screens | `src/components/<name>.tsx`                                                  |
+| UI used by exactly one screen  | Keep it local to that screen's file, or `src/features/<feature>/components/` |
+| Business logic / data access   | `src/features/<feature>/`                                                    |
+| Domain types                   | `src/features/<feature>/types.ts`                                            |
+| Native Android code            | `modules/workspace-launcher/android/`                                        |
+| Manifest/native config changes | `plugins/withLauncher.js`                                                    |
 
 ---
 
@@ -184,10 +192,10 @@ module, and do not add a third-party native library without discussing it first.
 
 ### Settings shape
 
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `showIcons` | `false` | Off means apps render as names only and **no** icon is requested over the bridge. |
-| `greyscaleIcons` | `true` | Only meaningful when `showIcons` is on. |
+| Field            | Default | Meaning                                                                           |
+| ---------------- | ------- | --------------------------------------------------------------------------------- |
+| `showIcons`      | `false` | Off means apps render as names only and **no** icon is requested over the bridge. |
+| `greyscaleIcons` | `true`  | Only meaningful when `showIcons` is on.                                           |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show
 names — the picker is text-only for exactly this reason.
@@ -205,11 +213,11 @@ all of Settings.
 
 The workspace is not a full launcher. Two deliberate paths leave it:
 
-| Gesture | Result |
-| --- | --- |
-| Scroll the workspace list to the end | `ChallengeGate` footer becomes visible |
-| Swipe left | `OptionsPanel` (Settings live; New workspace is intentionally disabled) |
-| Phone button, bottom right | `openDialer()` — always available, never gated |
+| Gesture                              | Result                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| Scroll the workspace list to the end | `ChallengeGate` footer becomes visible                                  |
+| Swipe left                           | `OptionsPanel` (Settings live; New workspace is intentionally disabled) |
+| Phone button, bottom right           | `openDialer()` — always available, never gated                          |
 
 **The gate is the whole point of the app's friction model.** Reaching the full app list requires
 answering a generated arithmetic question. Rules that must not regress:
@@ -217,7 +225,7 @@ answering a generated arithmetic question. Rules that must not regress:
 - The workspace list scrolls **vertically** inside a **horizontal** pager. Keeping the axes
   independent is what stops the two gestures from fighting; do not make the pager vertical.
 - Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong
-  answer issues a *new* question rather than locking the user out — this is a speed bump, not a
+  answer issues a _new_ question rather than locking the user out — this is a speed bump, not a
   security control.
 - To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the
   screen; it consumes `Challenge` only.
@@ -273,7 +281,7 @@ The product is defined by restraint. Treat visual additions as regressions unles
 - File names are `kebab-case.tsx` / `kebab-case.ts`. Native Kotlin files are `PascalCase.kt`.
   Types in `types.ts` are `PascalCase`.
 - One component per file. Split a file once it exceeds roughly 150 lines or serves two distinct purposes.
-- **Do not add comments that restate the code.** Comments explain *why* — a platform constraint, a
+- **Do not add comments that restate the code.** Comments explain _why_ — a platform constraint, a
   non-obvious trade-off, a workaround. Code should be self-documenting otherwise.
 - No `console.log` in committed code. Use `console.warn`/`console.error` only for genuine faults.
 - Handle the failure path for every native call: an app can be uninstalled, a launcher activity can
@@ -299,11 +307,63 @@ A task is only complete when all of the following hold:
 
 1. `pnpm exec tsc --noEmit` passes with no errors.
 2. `pnpm exec expo lint` passes with no errors.
-3. No forbidden permission was introduced (§1). If `android/` exists, verify with the grep in §1.
-4. Every new native function has: a Kotlin implementation, a TypeScript declaration, and a web stub.
-5. Layering rules in §5 are respected — no upward or sideways imports.
-6. No hardcoded colors or spacing outside `constants/theme.ts`.
-7. If native code or config plugins changed, your final message states that a rebuild is required.
+3. `pnpm exec prettier --check .` passes.
+4. No forbidden permission was introduced (§1). If `android/` exists, verify with the grep in §1.
+5. Every new native function has: a Kotlin implementation, a TypeScript declaration, and a web stub.
+6. Layering rules in §5 are respected — no upward or sideways imports.
+7. No hardcoded colors or spacing outside `constants/theme.ts`.
+8. If native code or config plugins changed, your final message states that a rebuild is required.
 
 Report what you changed and what you could not verify. Do not claim a native change works if you did not
 build it.
+
+---
+
+## 13. Performance rules
+
+This is a launcher. It runs as the user's home screen, so a dropped frame is felt constantly, and a
+wasted wake-up costs battery on every charge cycle. These rules exist because each one was measurably
+broken at least once.
+
+**Persistence and state**
+
+- The reducer in `workspace-provider.tsx` must stay **pure**. React invokes reducers more than once per
+  dispatch (eagerly for bail-out, again in the render phase, twice in dev), so any I/O there multiplies.
+  Persist in an effect, and only write the slices that changed.
+- Dispatch actions must return the **same state object** when nothing changed, so React bails without a
+  render, a write, or a context broadcast.
+- Context `useMemo` deps are **slices**, never the whole state object. Depending on `state` guarantees
+  the memo never hits, because the reducer replaces it on every action.
+- Never do I/O in a `useState` initializer, a reducer, or a component body. Read after the first frame
+  with `requestAnimationFrame`.
+
+**Native**
+
+- A sync `Function` is only for instant reads. Anything touching `PackageManager`, the filesystem, or a
+  role is `AsyncFunction`.
+- Never call several sync natives in a row for one screen. Expose one call returning a record
+  (`getLauncherStatus`) and cache the result in JS so the UI can paint before the bridge answers.
+- Bulk work (icon encode, package scan) runs on `appContext.backgroundCoroutineScope`. **Never** on
+  `Queues.DEFAULT` — that is a single serial thread shared with launching, so bulk work there delays
+  `startMainActivity`.
+- Icons: `ICON_SIZE` stays 96, one bitmap per icon, no per-icon `mkdirs`, buffered output streams.
+  Never return bitmaps or base64 over the bridge.
+
+**Lists and components**
+
+- Any `FlatList` with fixed-height rows needs `getItemLayout` and `removeClippedSubviews`. Use an exact
+  `height`, not `minHeight`, or the layout cannot be predicted.
+- `renderItem` is a `useCallback`. Inline arrows defeat cell identity for every visible row.
+- `memo` shared leaf components that take primitives (`ScreenHeader`, `QuickAction`, `OptionRow`).
+- Pass stable callbacks. An inline arrow to a memoized child makes the memo useless.
+- A hook's subscribe function passed to `useSyncExternalStore` must have a stable identity, or React
+  tears down and re-subscribes on every render.
+- Do not mount a component that renders `null` when hidden. Gate it at the call site.
+
+**Battery**
+
+- Never add polling, `setInterval`, a repeating `setTimeout`, a foreground service, a wake lock, or a
+  `UsageStats` listener. Package changes come from `LauncherApps.Callback`, which is a push.
+- One-shot timers must be cleared on unmount, and must not arm when there is no work to wait for.
+- `expo-image` icons use `cachePolicy="memory"`. The file already lives in `cacheDir`; a disk policy
+  makes Glide keep a second copy of every icon.

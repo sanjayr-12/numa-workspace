@@ -1,16 +1,10 @@
-import { PropsWithChildren } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { memo, PropsWithChildren } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 type ScreenProps = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
@@ -19,12 +13,17 @@ type ScreenProps = PropsWithChildren<{
 /**
  * The only place the status-bar inset is applied. Every screen wraps in this so a header can never
  * collide with the system UI, whatever the device cutout or navigation mode.
+ *
+ * Content is also capped at `MaxContentWidth` and centred, which keeps the layout readable on
+ * tablets and in landscape without every screen repeating the rule.
  */
 export function Screen({ children, style }: ScreenProps) {
   const insets = useSafeAreaInsets();
 
   return (
-    <ThemedView style={[styles.screen, { paddingTop: insets.top }, style]}>{children}</ThemedView>
+    <ThemedView style={[styles.screen, { paddingTop: insets.top }, style]}>
+      <View style={styles.content}>{children}</View>
+    </ThemedView>
   );
 }
 
@@ -41,7 +40,7 @@ type ScreenHeaderProps = {
  * One header for every screen: same height, same spacing, same title weight. Screens that need no
  * action simply omit it; the title stays aligned so switching screens never shifts the layout.
  */
-export function ScreenHeader({
+export const ScreenHeader = memo(function ScreenHeader({
   title,
   onPressTitle,
   titleAccessibilityLabel,
@@ -49,12 +48,6 @@ export function ScreenHeader({
   onAction,
   actionAccessibilityLabel,
 }: ScreenHeaderProps) {
-  const titleNode = (
-    <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-      {title}
-    </ThemedText>
-  );
-
   return (
     <View style={styles.header}>
       {onPressTitle ? (
@@ -64,10 +57,16 @@ export function ScreenHeader({
           accessibilityLabel={titleAccessibilityLabel ?? title}
           hitSlop={Spacing.two}
           style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}>
-          {titleNode}
+          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+            {title}
+          </ThemedText>
         </Pressable>
       ) : (
-        <View style={styles.titleButton}>{titleNode}</View>
+        <View style={styles.titleButton}>
+          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+            {title}
+          </ThemedText>
+        </View>
       )}
 
       {actionLabel && onAction ? (
@@ -84,11 +83,17 @@ export function ScreenHeader({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
   header: {
     flexDirection: 'row',

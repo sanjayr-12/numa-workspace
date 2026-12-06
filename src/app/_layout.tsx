@@ -2,16 +2,18 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
 import { useColorScheme } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
+import { Colors } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { isNativeAvailable } from '@/features/apps/launcher';
-import { Colors } from '@/constants/theme';
 import { WorkspaceProvider } from '@/features/workspaces/workspace-provider';
 
 SplashScreen.preventAutoHideAsync();
 
-/** Hides the splash only once the first grid can be painted, so labels and icons never pop in. */
+const SPLASH_WATCHDOG_MS = 1500;
+
+/** Hides the splash only once the first grid can be painted, so labels never pop in. */
 function SplashGate({ children }: PropsWithChildren) {
   const { ready } = useApps();
   const hidden = useRef(false);
@@ -21,8 +23,8 @@ function SplashGate({ children }: PropsWithChildren) {
       return;
     }
 
-    // `ready` flips after the installed-app query resolves. The timeout guarantees the splash
-    // can never wedge if that call fails or the native module is absent.
+    // `ready` flips after the installed-app query resolves. Without the native module there is
+    // nothing to wait for, so release immediately rather than sitting on the splash.
     if (ready || !isNativeAvailable) {
       hidden.current = true;
       SplashScreen.hideAsync().catch(() => {});
@@ -30,12 +32,17 @@ function SplashGate({ children }: PropsWithChildren) {
   }, [ready]);
 
   useEffect(() => {
+    // Only arm the watchdog when there is actually native work to wait on.
+    if (!isNativeAvailable) {
+      return;
+    }
+
     const timeout = setTimeout(() => {
       if (!hidden.current) {
         hidden.current = true;
         SplashScreen.hideAsync().catch(() => {});
       }
-    }, 1500);
+    }, SPLASH_WATCHDOG_MS);
 
     return () => clearTimeout(timeout);
   }, []);
@@ -69,7 +76,9 @@ export default function RootLayout() {
   );
 
   return (
-    <SafeAreaProvider>
+    // initialMetrics skips the native insets round trip. Without it the whole navigator subtree
+    // renders nothing until that event arrives, on every cold start and every Home press.
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ThemeProvider value={navigationTheme}>
         <WorkspaceProvider>
           <AppsProvider>
@@ -77,8 +86,8 @@ export default function RootLayout() {
               <Stack
                 screenOptions={{
                   headerShown: false,
-                  // No animation at all. These screens are reached by tapping and should simply
-                  // appear; any transition here reads as lag on a launcher.
+                  // No animation. These screens are reached by tapping and should simply appear;
+                  // any transition here reads as lag on a launcher.
                   animation: 'none',
                   contentStyle,
                 }}

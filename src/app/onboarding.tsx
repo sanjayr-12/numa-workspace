@@ -8,8 +8,9 @@ import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
   addListener,
-  getLauncherStatus,
+  getCachedLauncherStatus,
   openHomeSettings as openSystemHomeSettings,
+  refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
@@ -17,12 +18,16 @@ import { useTheme } from '@/hooks/use-theme';
 
 type LauncherStatus = 'default' | 'not-default' | 'stale';
 
-function readStatus(): LauncherStatus {
-  const { isDefault, isStale } = getLauncherStatus();
+function toStatus(isDefault: boolean, isStale: boolean): LauncherStatus {
   if (isDefault) {
     return 'default';
   }
   return isStale ? 'stale' : 'not-default';
+}
+
+function readCachedStatus(): LauncherStatus {
+  const { isDefault, isStale } = getCachedLauncherStatus();
+  return toStatus(isDefault, isStale);
 }
 
 export default function OnboardingScreen() {
@@ -31,15 +36,24 @@ export default function OnboardingScreen() {
   const theme = useTheme();
   const { completeOnboarding } = useWorkspaces();
 
-  const [status, setStatus] = useState<LauncherStatus>(readStatus);
+  const [status, setStatus] = useState<LauncherStatus>(readCachedStatus);
+
+  const syncStatus = useCallback(() => {
+    // Deferred past the first frame so the bridge call cannot delay the screen appearing.
+    void refreshLauncherStatus().then((result) =>
+      setStatus(toStatus(result.isDefault, result.isStale))
+    );
+  }, []);
 
   useEffect(() => {
-    const subscription = addListener('onDefaultLauncherResult', () => {
-      setStatus(readStatus());
-    });
+    const frame = requestAnimationFrame(syncStatus);
+    const subscription = addListener('onDefaultLauncherResult', syncStatus);
 
-    return () => subscription.remove();
-  }, []);
+    return () => {
+      cancelAnimationFrame(frame);
+      subscription.remove();
+    };
+  }, [syncStatus]);
 
   const finish = useCallback(() => {
     completeOnboarding();
@@ -48,11 +62,11 @@ export default function OnboardingScreen() {
 
   const requestRole = useCallback(async () => {
     await requestDefaultLauncher();
-    setStatus(readStatus());
-  }, []);
+    syncStatus();
+  }, [syncStatus]);
 
   const openHomeSettings = useCallback(() => {
-    openSystemHomeSettings();
+    void openSystemHomeSettings();
   }, []);
 
   return (
@@ -62,8 +76,8 @@ export default function OnboardingScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
         showsVerticalScrollIndicator={false}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
-          Mini-Workspace shows only the apps you choose. Everything else stays on your phone, exactly
-          where it is.
+          Mini-Workspace shows only the apps you choose. Everything else stays on your phone,
+          exactly where it is.
         </ThemedText>
 
         <View style={styles.section}>

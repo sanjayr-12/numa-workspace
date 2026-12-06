@@ -1,14 +1,18 @@
 import { Image } from 'expo-image';
-import { memo, type ReactElement } from 'react';
+import { memo, useCallback, type ReactElement } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
 import { useIconUri } from '@/features/apps/use-icon';
 
+export const APP_ROW_HEIGHT = 56;
+
 export type AppGridItem = {
   packageName: string;
-  label: string;
+  /** `null` until the installed-app list resolves; the row renders no text rather than the
+   *  raw package name, which used to flash before the real label arrived. */
+  label: string | null;
   unavailable?: boolean;
 };
 
@@ -23,7 +27,7 @@ type AppGridProps = {
   footer?: ReactElement;
 };
 
-type ItemProps = {
+type AppRowProps = {
   item: AppGridItem;
   showIcons: boolean;
   onPress: (item: AppGridItem) => void;
@@ -34,7 +38,7 @@ type ItemProps = {
  * A name is enough to recognise an app. Icons are opt-in because loading them costs a native
  * round trip per package and a colourful grid works against the point of the launcher.
  */
-const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: ItemProps) {
+const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: AppRowProps) {
   const icon = useIconUri(showIcons ? item.packageName : null);
 
   return (
@@ -42,7 +46,9 @@ const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: I
       onPress={() => onPress(item)}
       onLongPress={() => onLongPress(item)}
       accessibilityRole="button"
-      accessibilityLabel={`${item.label}${item.unavailable ? ', unavailable' : ''}`}
+      accessibilityLabel={
+        item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : item.packageName
+      }
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {showIcons ? (
         icon ? (
@@ -50,7 +56,9 @@ const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: I
             source={{ uri: icon }}
             style={[styles.icon, item.unavailable && styles.unavailable]}
             contentFit="contain"
-            cachePolicy="memory-disk"
+            // Memory only: the file already lives in cacheDir, and a disk policy made Glide
+            // keep a second copy of every icon.
+            cachePolicy="memory"
             transition={0}
             recyclingKey={item.packageName}
           />
@@ -59,19 +67,25 @@ const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: I
         )
       ) : null}
 
-      <ThemedText
-        type="default"
-        themeColor={item.unavailable ? 'textTertiary' : 'text'}
-        numberOfLines={1}
-        style={styles.label}>
-        {item.label}
-      </ThemedText>
+      {item.label ? (
+        <ThemedText
+          type="default"
+          themeColor={item.unavailable ? 'textTertiary' : 'text'}
+          numberOfLines={1}
+          style={styles.label}>
+          {item.label}
+        </ThemedText>
+      ) : null}
     </Pressable>
   );
 });
 
 function keyExtractor(item: AppGridItem): string {
   return item.packageName;
+}
+
+function getItemLayout(_: ArrayLike<AppGridItem> | null | undefined, index: number) {
+  return { length: APP_ROW_HEIGHT, offset: APP_ROW_HEIGHT * index, index };
 }
 
 export function AppGrid({
@@ -83,6 +97,18 @@ export function AppGrid({
   onPressEmpty,
   footer,
 }: AppGridProps) {
+  const renderItem = useCallback(
+    ({ item }: { item: AppGridItem }) => (
+      <AppRow
+        item={item}
+        showIcons={showIcons}
+        onPress={onPressItem}
+        onLongPress={onLongPressItem}
+      />
+    ),
+    [showIcons, onPressItem, onLongPressItem]
+  );
+
   if (items.length === 0) {
     return (
       <Pressable
@@ -101,19 +127,14 @@ export function AppGrid({
     <FlatList
       data={items}
       keyExtractor={keyExtractor}
+      renderItem={renderItem}
+      getItemLayout={getItemLayout}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      removeClippedSubviews
       initialNumToRender={16}
       maxToRenderPerBatch={16}
       windowSize={5}
-      renderItem={({ item }) => (
-        <AppRow
-          item={item}
-          showIcons={showIcons}
-          onPress={onPressItem}
-          onLongPress={onLongPressItem}
-        />
-      )}
       ListFooterComponent={footer}
     />
   );
@@ -129,7 +150,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    minHeight: 56,
+    // Exact height (not minHeight) so getItemLayout can predict row positions.
+    height: APP_ROW_HEIGHT,
   },
   icon: {
     width: Grid.listIconSize,

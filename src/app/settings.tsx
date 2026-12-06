@@ -8,8 +8,9 @@ import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
   addListener,
-  getLauncherStatus,
+  getCachedLauncherStatus,
   openHomeSettings,
+  refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
@@ -22,25 +23,26 @@ export default function SettingsScreen() {
 
   const { settings, toggleIcons, toggleGreyscale } = useWorkspaces();
 
-  // Seeded optimistically and read after the first frame: querying the launcher role resolves a
-  // HOME intent, which must not block the push transition.
-  const [isDefault, setIsDefault] = useState(true);
-  const [isStale, setIsStale] = useState(false);
+  // Seeded from the cached status so the section paints immediately, then refreshed after the
+  // first frame: resolving the HOME intent must not block the push transition.
+  const [isDefault, setIsDefault] = useState(() => getCachedLauncherStatus().isDefault);
+  const [isStale, setIsStale] = useState(() => getCachedLauncherStatus().isStale);
 
   const readStatus = useCallback(() => {
-    const status = getLauncherStatus();
-    setIsDefault(status.isDefault);
-    setIsStale(status.isStale);
+    void refreshLauncherStatus().then((status) => {
+      setIsDefault(status.isDefault);
+      setIsStale(status.isStale);
+    });
   }, []);
 
   useEffect(() => {
     const frame = requestAnimationFrame(readStatus);
-    return () => cancelAnimationFrame(frame);
-  }, [readStatus]);
-
-  useEffect(() => {
     const subscription = addListener('onDefaultLauncherResult', readStatus);
-    return () => subscription.remove();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      subscription.remove();
+    };
   }, [readStatus]);
 
   return (
@@ -66,7 +68,7 @@ export default function SettingsScreen() {
           <Pressable
             onPress={() => {
               if (isStale) {
-                openHomeSettings();
+                void openHomeSettings();
               } else {
                 requestDefaultLauncher().then(readStatus);
               }
@@ -144,8 +146,8 @@ export default function SettingsScreen() {
         </ThemedText>
 
         <ThemedText type="small" themeColor="textSecondary">
-          Everything stays on this device. Workspaces and settings are stored locally, and nothing is
-          transmitted anywhere.
+          Everything stays on this device. Workspaces and settings are stored locally, and nothing
+          is transmitted anywhere.
         </ThemedText>
       </ScrollView>
     </Screen>

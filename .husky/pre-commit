@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+
+# Format and auto-fix only the staged files, then typecheck the whole project. A type error in an
+# unstaged file still ships, so the typecheck cannot be scoped to the diff.
+#
+# Deliberately no Gradle, no `expo run:android`, and no bundle export: those take far too long to
+# run on every commit. See AGENTS.md §2.
+
+pnpm exec lint-staged || exit 1
+pnpm exec tsc --noEmit || exit 1

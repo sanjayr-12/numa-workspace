@@ -58,7 +58,7 @@ jobs:
       - name: Generate native project
         run: pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
         env:
-          CI: "1"
+          CI: '1'
 
       - name: Build release APK
         working-directory: android

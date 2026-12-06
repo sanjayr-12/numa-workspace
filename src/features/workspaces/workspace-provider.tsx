@@ -3,8 +3,10 @@ import {
   PropsWithChildren,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useReducer,
+  useRef,
 } from 'react';
 
 import {
@@ -37,38 +39,55 @@ type Action =
   | { type: 'toggleGreyscale' }
   | { type: 'setOnboarded'; value: boolean };
 
-function persist(state: WorkspaceState): void {
-  writeWorkspaces(state.workspaces);
-  writeActiveWorkspaceId(state.activeWorkspaceId);
-  writeSettings(state.settings);
-  writeOnboarded(state.onboarded);
+/**
+ * Persists only the slices that actually changed. React may invoke a reducer more than once per
+ * dispatch, so this must never live in the reducer — doing so turned a single tap into many
+ * blocking SQLite writes before the screen could paint.
+ */
+function persist(next: WorkspaceState, previous: WorkspaceState | null): void {
+  if (!previous || next.workspaces !== previous.workspaces) {
+    writeWorkspaces(next.workspaces);
+  }
+  if (!previous || next.activeWorkspaceId !== previous.activeWorkspaceId) {
+    writeActiveWorkspaceId(next.activeWorkspaceId);
+  }
+  if (!previous || next.settings !== previous.settings) {
+    writeSettings(next.settings);
+  }
+  if (!previous || next.onboarded !== previous.onboarded) {
+    writeOnboarded(next.onboarded);
+  }
 }
 
-function reducer(state: WorkspaceState, action: Action): WorkspaceState {
-  let next = state;
-
+const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
   switch (action.type) {
     case 'create': {
       const workspace = buildWorkspace(action.name);
-      next = {
+      return {
         ...state,
         workspaces: [...state.workspaces, workspace],
         activeWorkspaceId: state.activeWorkspaceId ?? workspace.id,
       };
-      break;
     }
     case 'rename': {
-      next = {
+      const name = action.name.trim();
+      const target = state.workspaces.find((workspace) => workspace.id === action.id);
+      if (!target || target.name === name) {
+        return state;
+      }
+      return {
         ...state,
         workspaces: state.workspaces.map((workspace) =>
-          workspace.id === action.id ? { ...workspace, name: action.name.trim() } : workspace
+          workspace.id === action.id ? { ...workspace, name } : workspace
         ),
       };
-      break;
     }
     case 'delete': {
+      if (!state.workspaces.some((workspace) => workspace.id === action.id)) {
+        return state;
+      }
       const remaining = state.workspaces.filter((workspace) => workspace.id !== action.id);
-      next = {
+      return {
         ...state,
         workspaces: remaining,
         activeWorkspaceId:
@@ -76,70 +95,64 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
             ? (remaining[0]?.id ?? null)
             : state.activeWorkspaceId,
       };
-      break;
     }
     case 'setActive': {
-      next = { ...state, activeWorkspaceId: action.id };
-      break;
+      if (state.activeWorkspaceId === action.id) {
+        return state;
+      }
+      return { ...state, activeWorkspaceId: action.id };
     }
     case 'setApps': {
-      next = {
+      const target = state.workspaces.find((workspace) => workspace.id === action.id);
+      if (!target || samePackages(target.appPackages, action.appPackages)) {
+        return state;
+      }
+      return {
         ...state,
         workspaces: state.workspaces.map((workspace) =>
-          workspace.id === action.id
-            ? { ...workspace, appPackages: action.appPackages }
-            : workspace
+          workspace.id === action.id ? { ...workspace, appPackages: action.appPackages } : workspace
         ),
       };
-      break;
     }
     case 'toggleIcons': {
-      next = {
+      return {
         ...state,
-        settings: {
-          ...state.settings,
-          showIcons: !state.settings.showIcons,
-        },
+        settings: { ...state.settings, showIcons: !state.settings.showIcons },
       };
-      break;
     }
     case 'toggleGreyscale': {
-      next = {
+      return {
         ...state,
-        settings: {
-          ...state.settings,
-          greyscaleIcons: !state.settings.greyscaleIcons,
-        },
+        settings: { ...state.settings, greyscaleIcons: !state.settings.greyscaleIcons },
       };
-      break;
     }
     case 'setOnboarded': {
-      next = { ...state, onboarded: action.value };
-      break;
+      if (state.onboarded === action.value) {
+        return state;
+      }
+      return { ...state, onboarded: action.value };
     }
   }
+};
 
-  if (next !== state) {
-    persist(next);
-  }
-
-  return next;
+function samePackages(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 function createInitialState(): WorkspaceState {
   const workspaces = readWorkspaces();
   const storedActiveId = readActiveWorkspaceId();
+  const settings = readSettings();
+  const onboarded = readOnboarded();
 
   if (workspaces.length === 0) {
     const seed = buildWorkspace('Home');
-    const state: WorkspaceState = {
+    return {
       workspaces: [seed],
       activeWorkspaceId: seed.id,
-      settings: readSettings(),
-      onboarded: readOnboarded(),
+      settings,
+      onboarded,
     };
-    persist(state);
-    return state;
   }
 
   const activeWorkspaceId =
@@ -147,12 +160,7 @@ function createInitialState(): WorkspaceState {
       ? storedActiveId
       : workspaces[0].id;
 
-  return {
-    workspaces,
-    activeWorkspaceId,
-    settings: readSettings(),
-    onboarded: readOnboarded(),
-  };
+  return { workspaces, activeWorkspaceId, settings, onboarded };
 }
 
 type WorkspaceContextValue = WorkspaceState & {
@@ -171,6 +179,15 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: PropsWithChildren) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
+
+  // Last state written to storage, so the effect below only touches changed slices. `null`
+  // means nothing has been persisted yet, which is the case on a fresh install's seed.
+  const persisted = useRef<WorkspaceState | null>(null);
+
+  useEffect(() => {
+    persist(state, persisted.current);
+    persisted.current = state;
+  }, [state]);
 
   const activeWorkspace = useMemo(
     () =>
@@ -212,9 +229,14 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'setOnboarded', value: true });
   }, []);
 
+  // Slice-level dependencies: depending on the whole `state` object meant the memo could never
+  // bail, so every dispatch re-rendered all consumers.
   const value = useMemo<WorkspaceContextValue>(
     () => ({
-      ...state,
+      workspaces: state.workspaces,
+      activeWorkspaceId: state.activeWorkspaceId,
+      settings: state.settings,
+      onboarded: state.onboarded,
       activeWorkspace,
       createWorkspace,
       renameWorkspace,
@@ -226,7 +248,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       completeOnboarding,
     }),
     [
-      state,
+      state.workspaces,
+      state.activeWorkspaceId,
+      state.settings,
+      state.onboarded,
       activeWorkspace,
       createWorkspace,
       renameWorkspace,

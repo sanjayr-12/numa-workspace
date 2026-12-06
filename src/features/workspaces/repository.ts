@@ -70,10 +70,8 @@ export function readSettings(): Settings {
   const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
 
   if (!Number.isFinite(version) || version < SETTINGS_VERSION) {
-    // One-time migration: adopt the new default and record the version so a later explicit
-    // choice to use colour is respected.
-    writeSettings(DEFAULT_SETTINGS);
-    Storage.setItemSync(KEY_SETTINGS_VERSION, String(SETTINGS_VERSION));
+    // A getter must not write: this runs during the first render. The provider's persistence
+    // effect writes the migrated defaults once the first frame is up.
     return DEFAULT_SETTINGS;
   }
 
@@ -90,9 +88,7 @@ export function readSettings(): Settings {
     const candidate = parsed as Partial<Settings>;
     return {
       showIcons:
-        typeof candidate.showIcons === 'boolean'
-          ? candidate.showIcons
-          : DEFAULT_SETTINGS.showIcons,
+        typeof candidate.showIcons === 'boolean' ? candidate.showIcons : DEFAULT_SETTINGS.showIcons,
       greyscaleIcons:
         typeof candidate.greyscaleIcons === 'boolean'
           ? candidate.greyscaleIcons

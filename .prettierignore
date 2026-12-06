@@ -1,0 +1,13 @@
+node_modules/
+android/
+ios/
+.expo/
+dist/
+web-build/
+pnpm-lock.yaml
+assets/
+*.png
+*.webp
+*.svg
+*.ttf
+LICENSE

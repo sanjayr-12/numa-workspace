@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,6 +8,7 @@ import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 type OptionsPanelProps = {
+  onAddApps: () => void;
   onOpenSettings: () => void;
   onCreateWorkspace: () => void;
   onClose: () => void;
@@ -19,7 +21,12 @@ type OptionRowProps = {
   onPress?: () => void;
 };
 
-function OptionRow({ label, description, disabled, onPress }: OptionRowProps) {
+const OptionRow = memo(function OptionRow({
+  label,
+  description,
+  disabled,
+  onPress,
+}: OptionRowProps) {
   const theme = useTheme();
 
   return (
@@ -49,9 +56,14 @@ function OptionRow({ label, description, disabled, onPress }: OptionRowProps) {
       ) : null}
     </Pressable>
   );
-}
+});
 
-export function OptionsPanel({ onOpenSettings, onCreateWorkspace, onClose }: OptionsPanelProps) {
+export function OptionsPanel({
+  onAddApps,
+  onOpenSettings,
+  onCreateWorkspace,
+  onClose,
+}: OptionsPanelProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -62,6 +74,11 @@ export function OptionsPanel({ onOpenSettings, onCreateWorkspace, onClose }: Opt
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
         showsVerticalScrollIndicator={false}>
         <OptionRow
+          label="Add apps"
+          description="Choose what belongs in this workspace"
+          onPress={onAddApps}
+        />
+        <OptionRow
           label="New workspace"
           description="Group apps for a different context"
           disabled
@@ -69,7 +86,7 @@ export function OptionsPanel({ onOpenSettings, onCreateWorkspace, onClose }: Opt
         />
         <OptionRow
           label="Settings"
-          description="Workspaces, icons, home screen"
+          description="Icons, home screen, privacy"
           onPress={onOpenSettings}
         />
       </ScrollView>

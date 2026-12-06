@@ -33,9 +33,7 @@ function hasAction(intentFilter, name) {
 }
 
 function hasCategory(intentFilter, name) {
-  return (intentFilter.category ?? []).some(
-    (category) => category.$?.['android:name'] === name
-  );
+  return (intentFilter.category ?? []).some((category) => category.$?.['android:name'] === name);
 }
 
 function findMainActivity(manifest) {
@@ -47,8 +45,7 @@ function findMainActivity(manifest) {
   const activity = (application.activity ?? []).find((candidate) =>
     (candidate['intent-filter'] ?? []).some(
       (intentFilter) =>
-        hasAction(intentFilter, MAIN_ACTION) &&
-        hasCategory(intentFilter, LAUNCHER_CATEGORY)
+        hasAction(intentFilter, MAIN_ACTION) && hasCategory(intentFilter, LAUNCHER_CATEGORY)
     )
   );
 
@@ -68,8 +65,7 @@ function addLauncherQueries(manifest) {
 
   const alreadyDeclared = manifest.queries.some((query) =>
     (query.intent ?? []).some(
-      (intent) =>
-        hasAction(intent, MAIN_ACTION) && hasCategory(intent, LAUNCHER_CATEGORY)
+      (intent) => hasAction(intent, MAIN_ACTION) && hasCategory(intent, LAUNCHER_CATEGORY)
     )
   );
 
@@ -144,11 +140,7 @@ function stripForbiddenPermissionsFromVariantManifests(config) {
   return withDangerousMod(config, [
     'android',
     async (configWithMod) => {
-      const manifestDir = path.join(
-        configWithMod.modRequest.platformProjectRoot,
-        'app',
-        'src'
-      );
+      const manifestDir = path.join(configWithMod.modRequest.platformProjectRoot, 'app', 'src');
 
       const variants = ['debug', 'debugOptimized'];
 
@@ -164,10 +156,7 @@ function stripForbiddenPermissionsFromVariantManifests(config) {
         for (const permission of FORBIDDEN_PERMISSIONS) {
           const escaped = permission.replace(/\./g, '\\.');
           next = next.replace(
-            new RegExp(
-              `[ \\t]*<uses-permission[^>]*android:name="${escaped}"[^>]*/>\\r?\\n?`,
-              'g'
-            ),
+            new RegExp(`[ \\t]*<uses-permission[^>]*android:name="${escaped}"[^>]*/>\\r?\\n?`, 'g'),
             ''
           );
         }

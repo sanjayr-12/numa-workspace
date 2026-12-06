@@ -1,11 +1,12 @@
 import WorkspaceLauncherModule from '@modules/workspace-launcher/src/WorkspaceLauncherModule';
 import type {
   InstalledApp,
+  LauncherStatus,
   WorkspaceLauncherModuleEvents,
   WorkspaceLauncherNativeModule,
 } from '@modules/workspace-launcher/src/WorkspaceLauncher.types';
 
-export type { InstalledApp };
+export type { InstalledApp, LauncherStatus };
 
 /**
  * The Kotlin module only exists in a development or release build. In Expo Go `module` is null,
@@ -15,6 +16,28 @@ export type { InstalledApp };
 const module: WorkspaceLauncherNativeModule | null = WorkspaceLauncherModule;
 
 export const isNativeAvailable = module !== null;
+
+// Read on every Home press. Serving the last known value synchronously lets the banner paint
+// immediately; the async refresh catches up a frame later.
+let cachedStatus: LauncherStatus = { isDefault: true, isStale: false };
+
+export function getCachedLauncherStatus(): LauncherStatus {
+  return cachedStatus;
+}
+
+export async function refreshLauncherStatus(): Promise<LauncherStatus> {
+  if (!module) {
+    return cachedStatus;
+  }
+
+  try {
+    cachedStatus = await module.getLauncherStatus();
+  } catch (error) {
+    console.warn('Unable to read the launcher status', error);
+  }
+
+  return cachedStatus;
+}
 
 let cache: InstalledApp[] | null = null;
 
@@ -57,6 +80,18 @@ export async function getIcons(
   }
 }
 
+export async function clearNativeIconCache(): Promise<void> {
+  if (!module) {
+    return;
+  }
+
+  try {
+    await module.clearIconCache();
+  } catch (error) {
+    console.warn('Unable to clear the icon cache', error);
+  }
+}
+
 export async function launchApp(packageName: string, activityName: string): Promise<boolean> {
   if (!module) {
     return false;
@@ -96,18 +131,6 @@ export async function openCamera(): Promise<boolean> {
   }
 }
 
-export function getLauncherStatus(): { isDefault: boolean; isStale: boolean } {
-  if (!module) {
-    return { isDefault: false, isStale: false };
-  }
-
-  try {
-    return module.getLauncherStatus();
-  } catch {
-    return { isDefault: false, isStale: false };
-  }
-}
-
 export async function requestDefaultLauncher(): Promise<void> {
   if (!module) {
     return;
@@ -120,13 +143,13 @@ export async function requestDefaultLauncher(): Promise<void> {
   }
 }
 
-export function openHomeSettings(): void {
+export async function openHomeSettings(): Promise<void> {
   if (!module) {
     return;
   }
 
   try {
-    module.openHomeSettings();
+    await module.openHomeSettings();
   } catch (error) {
     console.warn('Unable to open Home settings', error);
   }

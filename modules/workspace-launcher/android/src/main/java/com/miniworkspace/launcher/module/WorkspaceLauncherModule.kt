@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
-import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -20,21 +19,25 @@ class WorkspaceLauncherModule : Module() {
 
   private val iconCache by lazy { IconCache(context) }
 
+  private var appsCallback: android.content.pm.LauncherApps.Callback? = null
+
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
 
-    Events("onHomePressed", "onDefaultLauncherResult")
+    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged")
 
-    // PackageManager and Bitmap work is blocking, so it runs off the JS thread.
+    // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
+    // HandlerThread shared with launching, so decoding icons there would delay startMainActivity
+    // behind every pending bitmap. Launching keeps the default queue so it stays prioritised.
     AsyncFunction("getInstalledApps") {
       queryLauncherApps()
-    }.runOnQueue(Queues.DEFAULT)
+    }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("getIcons") { packageNames: List<String>, greyscale: Boolean ->
       packageNames.mapNotNull { pkg ->
         iconCache.get(pkg, greyscale)?.let { pkg to it }
       }.toMap()
-    }.runOnQueue(Queues.DEFAULT)
+    }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("launchApp") { packageName: String, activityName: String ->
       launchApp(packageName, activityName)
@@ -52,17 +55,9 @@ class WorkspaceLauncherModule : Module() {
       openCamera()
     }
 
-    Function("isDefaultLauncher") {
-      isDefaultLauncher()
-    }
-
-    Function("isDefaultLauncherStale") {
-      isHomeRoleHeld() && !isDefaultLauncher()
-    }
-
-    // One resolution instead of two: the settings screen needs both values at once, and each
-    // sync call is a blocking JSI hop on the JS thread.
-    Function("getLauncherStatus") {
+    // Async: resolving the HOME intent plus two role queries is three Binder round trips, and
+    // this is read on every Home press. Blocking the JS thread there stutters the launcher.
+    AsyncFunction("getLauncherStatus") {
       val isDefault = isDefaultLauncher()
       LauncherStatusRecord().apply {
         this.isDefault = isDefault
@@ -74,8 +69,58 @@ class WorkspaceLauncherModule : Module() {
       requestDefaultLauncher()
     }
 
-    Function("openHomeSettings") {
+    AsyncFunction("openHomeSettings") {
       openHomeSettings()
+    }
+
+    AsyncFunction("clearIconCache") {
+      iconCache.clear()
+    }.runOnQueue(appContext.backgroundCoroutineScope)
+
+    // A push, not a poll: installing or uninstalling an app refreshes the grid without any
+    // timer, which keeps the battery profile clean.
+    OnCreate {
+      val callbacks = context.getSystemService(android.content.pm.LauncherApps::class.java)
+
+      if (callbacks != null) {
+        val callback = object : android.content.pm.LauncherApps.Callback() {
+          override fun onPackageAdded(packageName: String?, user: android.os.UserHandle?) {
+            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+          }
+
+          override fun onPackageRemoved(packageName: String?, user: android.os.UserHandle?) {
+            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+          }
+
+          override fun onPackageChanged(packageName: String?, user: android.os.UserHandle?) {
+            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+          }
+
+          override fun onPackagesAvailable(
+            packageNames: Array<out String>?,
+            user: android.os.UserHandle?,
+            replacing: Boolean
+          ) {
+            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+          }
+
+          override fun onPackagesUnavailable(
+            packageNames: Array<out String>?,
+            user: android.os.UserHandle?,
+            replacing: Boolean
+          ) {
+            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+          }
+        }
+        callbacks.registerCallback(callback)
+        appsCallback = callback
+      }
+    }
+
+    OnDestroy {
+      val callbacks = context.getSystemService(android.content.pm.LauncherApps::class.java)
+      appsCallback?.let { callbacks?.unregisterCallback(it) }
+      appsCallback = null
     }
 
     OnNewIntent {
@@ -118,7 +163,7 @@ class WorkspaceLauncherModule : Module() {
           this.isSystem = system
         }
       }
-      .sortedBy { it.label.lowercase() }
+      .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
   }
 
   private fun launchApp(packageName: String, activityName: String): Boolean {

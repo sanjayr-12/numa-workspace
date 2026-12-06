@@ -1,22 +1,24 @@
 package com.miniworkspace.launcher.module
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
 class IconCache(private val context: Context) {
-  private val dir: File
-    get() = File(context.cacheDir, "app-icons").apply { mkdirs() }
+  // Resolved once. As a custom getter this rebuilt the File and ran mkdirs() on every access,
+  // i.e. twice per generated icon.
+  private val dir: File = File(context.cacheDir, "app-icons").apply { mkdirs() }
 
   fun get(packageName: String, greyscale: Boolean): String? {
     val file = fileFor(packageName, greyscale)
-    if (file.exists() && file.length() > 0) {
+    // length() alone is enough: a missing file reports 0.
+    if (file.length() > 0) {
       return "file://${file.absolutePath}"
     }
     return write(packageName, greyscale)?.let { "file://${it.absolutePath}" }
@@ -41,18 +43,11 @@ class IconCache(private val context: Context) {
       paint.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
     }
 
-    // setBounds + draw with the paint applies the filter to the drawable itself; drawing the
-    // bitmap back onto its own canvas would be a no-op at best.
+    // The filter is on the paint, so this single draw already produces the desaturated result.
+    // A previous version drew a second bitmap through the same filter, which was a no-op that
+    // doubled peak memory on the default path.
     drawable.setBounds(0, 0, canvas.width, canvas.height)
     drawable.draw(canvas)
-
-    if (greyscale) {
-      val saturated = bitmap.copy(Bitmap.Config.ARGB_8888, true)
-      val desaturating = Canvas(saturated)
-      desaturating.drawBitmap(bitmap, 0f, 0f, paint)
-      bitmap.recycle()
-      return persist(saturated, packageName, greyscale)
-    }
 
     return persist(bitmap, packageName, greyscale)
   }
@@ -60,7 +55,7 @@ class IconCache(private val context: Context) {
   private fun persist(bitmap: Bitmap, packageName: String, greyscale: Boolean): File? {
     val file = fileFor(packageName, greyscale)
     return runCatching {
-      FileOutputStream(file).use { out ->
+      BufferedOutputStream(FileOutputStream(file)).use { out ->
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
       }
       file
@@ -72,6 +67,8 @@ class IconCache(private val context: Context) {
   }
 
   companion object {
-    private const val ICON_SIZE = 192
+    // Rendered at 96px for a 28dp slot: still >3x the slot on xxhdpi, but a quarter of the
+    // pixels to deflate compared with the previous 192px.
+    private const val ICON_SIZE = 96
   }
 }

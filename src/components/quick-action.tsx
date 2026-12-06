@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -14,7 +15,11 @@ type QuickActionProps = {
  * The two shortcuts that stay outside the workspace grid. Both take the same tap, so they are
  * rendered identically to keep the footer balanced.
  */
-export function QuickAction({ label, accessibilityLabel, onPress }: QuickActionProps) {
+export const QuickAction = memo(function QuickAction({
+  label,
+  accessibilityLabel,
+  onPress,
+}: QuickActionProps) {
   const theme = useTheme();
 
   return (
@@ -32,7 +37,7 @@ export function QuickAction({ label, accessibilityLabel, onPress }: QuickActionP
       <ThemedText type="small">{label}</ThemedText>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   button: {

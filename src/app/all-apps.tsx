@@ -66,10 +66,7 @@ export default function AllAppsScreen() {
     [open]
   );
 
-  const keyExtractor = useCallback(
-    (item: { packageName: string }) => item.packageName,
-    []
-  );
+  const keyExtractor = useCallback((item: { packageName: string }) => item.packageName, []);
 
   return (
     <Screen>

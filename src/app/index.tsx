@@ -49,14 +49,17 @@ export default function WorkspaceHomeScreen() {
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(true);
 
   const pagerRef = useRef<ScrollViewInstance>(null);
+  const pageRef = useRef(0);
 
   // The workspace list scrolls vertically inside a horizontal pager: the axes are independent,
   // so scrolling the list to its end no longer fights the page gesture.
   const goToOptions = useCallback(() => {
+    pageRef.current = 1;
     pagerRef.current?.scrollTo({ x: width, animated: true });
   }, [width]);
 
   const goToWorkspace = useCallback(() => {
+    pageRef.current = 0;
     pagerRef.current?.scrollTo({ x: 0, animated: true });
   }, []);
 
@@ -86,6 +89,16 @@ export default function WorkspaceHomeScreen() {
   useFocusEffect(
     useCallback(() => {
       setIsDefaultLauncher(getLauncherStatus().isDefault);
+
+      // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
+      // before that screen has painted — so scrolling there burned a frame showing the workspace,
+      // which is the flash seen when opening settings from options. On focus the stack animation
+      // is 'none', so this lands in the same frame the screen becomes visible and no frame shows
+      // the old page. Guarded so a normal focus costs no native scroll.
+      if (pageRef.current !== 0) {
+        pageRef.current = 0;
+        pagerRef.current?.scrollTo({ x: 0, animated: false });
+      }
     }, [])
   );
 
@@ -142,11 +155,9 @@ export default function WorkspaceHomeScreen() {
     router.push('/all-apps');
   }, [router]);
 
-  // Snap the pager home in the same frame as the push. Both are instant now that the stack has
-  // no animation, so this never shows the options page on the way in, and pressing back lands on
-  // the workspace rather than on the options page.
+  // Push straight away. The pager is reset on blur instead, so nothing repaints underneath the
+  // screen that is about to cover it.
   const openSettings = useCallback(() => {
-    pagerRef.current?.scrollTo({ x: 0, animated: false });
     router.push('/settings');
   }, [router]);
 
@@ -161,6 +172,9 @@ export default function WorkspaceHomeScreen() {
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
+        onMomentumScrollEnd={(event) => {
+          pageRef.current = Math.round(event.nativeEvent.contentOffset.x / width);
+        }}
         style={styles.pager}>
         <View style={{ width }}>
           <Screen>

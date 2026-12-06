@@ -83,6 +83,19 @@ export async function openDialer(): Promise<boolean> {
   }
 }
 
+export async function openCamera(): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.openCamera();
+  } catch (error) {
+    console.warn('Unable to open the camera', error);
+    return false;
+  }
+}
+
 export function getLauncherStatus(): { isDefault: boolean; isStale: boolean } {
   if (!module) {
     return { isDefault: false, isStale: false };

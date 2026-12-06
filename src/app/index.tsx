@@ -13,26 +13,26 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppGrid, AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { OptionsPanel } from '@/components/options-panel';
+import { QuickAction } from '@/components/quick-action';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkspaceSwitcher } from '@/components/workspace-switcher';
-import { Radii, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import {
   addListener,
   getLauncherStatus,
   isNativeAvailable,
   launchApp,
+  openCamera,
   openDialer,
 } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
-import { useTheme } from '@/hooks/use-theme';
 
 export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const theme = useTheme();
   const { width } = useWindowDimensions();
 
   const {
@@ -208,17 +208,12 @@ export default function WorkspaceHomeScreen() {
             </View>
 
             <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
-              <Pressable
-                onPress={() => openDialer()}
-                accessibilityRole="button"
-                accessibilityLabel="Open the phone"
-                style={({ pressed }) => [
-                  styles.callButton,
-                  { backgroundColor: theme.backgroundElement },
-                  pressed && styles.pressed,
-                ]}>
-                <ThemedText type="small">Phone</ThemedText>
-              </Pressable>
+              <QuickAction label="Phone" accessibilityLabel="Open the phone" onPress={openDialer} />
+              <QuickAction
+                label="Camera"
+                accessibilityLabel="Open the camera"
+                onPress={openCamera}
+              />
             </View>
           </Screen>
         </View>
@@ -276,17 +271,10 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-  },
-  callButton: {
-    minHeight: 48,
-    minWidth: 96,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
   },
   pressed: {
     opacity: 0.55,

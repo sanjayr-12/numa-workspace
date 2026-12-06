@@ -20,7 +20,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const { settings, toggleIcons, toggleGreyscale, activeWorkspace } = useWorkspaces();
+  const { settings, toggleIcons, toggleGreyscale } = useWorkspaces();
 
   // Seeded optimistically and read after the first frame: querying the launcher role resolves a
   // HOME intent, which must not block the push transition.
@@ -116,38 +116,6 @@ export default function SettingsScreen() {
               accessibilityLabel="Greyscale icons"
             />
           </View>
-        ) : null}
-
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          WORKSPACES
-        </ThemedText>
-
-        <Pressable
-          onPress={() => router.push('/workspace/new')}
-          accessibilityRole="button"
-          accessibilityLabel="Create a new workspace"
-          style={({ pressed }) => [
-            styles.button,
-            { borderColor: theme.border },
-            pressed && styles.pressed,
-          ]}>
-          <ThemedText type="small">New workspace</ThemedText>
-        </Pressable>
-
-        {activeWorkspace ? (
-          <Pressable
-            onPress={() =>
-              router.push(`/workspace/manage?workspaceId=${activeWorkspace.id}`)
-            }
-            accessibilityRole="button"
-            accessibilityLabel={`Edit ${activeWorkspace.name}`}
-            style={({ pressed }) => [
-              styles.button,
-              { borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}>
-            <ThemedText type="small">Edit {activeWorkspace.name}</ThemedText>
-          </Pressable>
         ) : null}
 
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>

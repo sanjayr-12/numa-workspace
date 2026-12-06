@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Process
+import android.provider.MediaStore
 import android.provider.Settings
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -43,6 +44,12 @@ class WorkspaceLauncherModule : Module() {
     // from the workspace grid instead of being subject to the user's app selection.
     AsyncFunction("openDialer") {
       openDialer()
+    }
+
+    // Same reasoning as the dialer: the camera is needed to capture a moment without first
+    // hunting for it, and opening it needs no permission in this form.
+    AsyncFunction("openCamera") {
+      openCamera()
     }
 
     Function("isDefaultLauncher") {
@@ -165,6 +172,40 @@ class WorkspaceLauncherModule : Module() {
       .addCategory(Intent.CATEGORY_APP_MESSAGING)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return runCatching { context.startActivity(mainIntent) }.isSuccess
+  }
+
+  /**
+   * Opens the user's camera app. Deliberately not ACTION_IMAGE_CAPTURE: that contract requires a
+   * caller-supplied output URI and, depending on the OEM, a CAMERA permission this app does not
+   * request. Launching the camera app's own entry point keeps it permission-free.
+   */
+  private fun openCamera(): Boolean {
+    val capture = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (runCatching { context.startActivity(capture) }.isSuccess) {
+      return true
+    }
+
+    val decorated = context.packageManager
+      .queryIntentActivities(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), 0)
+      .firstOrNull()
+      ?.activityInfo
+      ?.packageName
+
+    if (decorated != null) {
+      val launch = context.packageManager.getLaunchIntentForPackage(decorated)
+      if (launch != null) {
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(launch) }.isSuccess
+      }
+    }
+
+    // Last resort: any app that can handle a still capture.
+    return runCatching {
+      val fallback = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      context.startActivity(fallback)
+    }.isSuccess
   }
 
   private fun isDefaultLauncher(): Boolean {

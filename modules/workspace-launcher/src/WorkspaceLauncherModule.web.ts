@@ -19,6 +19,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
+  async openCamera(): Promise<boolean> {
+    return false;
+  }
+
   isDefaultLauncher(): boolean {
     return false;
   }

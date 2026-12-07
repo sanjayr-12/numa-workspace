@@ -14,19 +14,19 @@ function deriveVersionCode(semver: string): number {
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Mini Workspace',
-  slug: 'mini-workspace',
+  name: 'Numa Space',
+  slug: 'numa-space',
   version,
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  scheme: 'miniworkspace',
+  scheme: 'numaspace',
   userInterfaceStyle: 'automatic',
   // Painted by the OS behind the React root. Without this Android uses the theme default, which
   // is white — that is the flash seen between screens and while a screen mounts.
   backgroundColor: '#101012',
   platforms: ['android'],
   android: {
-    package: 'com.miniworkspace.launcher',
+    package: 'com.numaspace.launcher',
     versionCode: deriveVersionCode(version),
     adaptiveIcon: {
       backgroundColor: '#101012',

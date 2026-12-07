@@ -1,4 +1,4 @@
-# Mini Workspace
+# Numa Space
 
 An Android minimalist workspace launcher. Choose the apps that belong in each context — Work,
 Learning, Personal, Deep Focus — and press Home to land in a single, quiet grid instead of a home
@@ -36,7 +36,7 @@ pnpm prebuild            # regenerate android/ from config (no Gradle)
 pnpm android             # local native build (expo run:android)
 ```
 
-Native code lives in `modules/workspace-launcher/`. Changing it requires a rebuild; Fast Refresh does
+Native code lives in `modules/numa-space/`. Changing it requires a rebuild; Fast Refresh does
 not pick it up.
 
 ## Architecture
@@ -47,7 +47,7 @@ src/features/apps/           installed-app index and icon cache
 src/features/workspaces/     domain types, persistence, state
 src/components/              shared UI
 src/constants/               design tokens
-modules/workspace-launcher/  Kotlin module: app discovery, icons, launching, Home role
+modules/numa-space/  Kotlin module: app discovery, icons, launching, Home role
 plugins/withLauncher.js      manifest config: <queries>, HOME intent, permission stripping
 ```
 

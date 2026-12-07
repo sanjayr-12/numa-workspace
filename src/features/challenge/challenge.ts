@@ -37,7 +37,6 @@ export function generateMultiplication(): Challenge {
   return { id: createId(), operator: '×', left, right, answer: left * right };
 }
 
-/** Addition of two numbers up to two digits each. */
 export function generateAddition(): Challenge {
   const left = randomInt(MIN_DOUBLE_DIGIT, MAX_DOUBLE_DIGIT);
   const right = randomInt(MIN_DOUBLE_DIGIT, MAX_DOUBLE_DIGIT);

@@ -1,6 +1,0 @@
-{
-  "platforms": ["android", "web"],
-  "android": {
-    "modules": ["com.miniworkspace.launcher.module.WorkspaceLauncherModule"]
-  }
-}

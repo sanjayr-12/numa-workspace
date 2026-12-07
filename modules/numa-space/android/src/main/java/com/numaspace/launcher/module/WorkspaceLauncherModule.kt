@@ -1,4 +1,4 @@
-package com.miniworkspace.launcher.module
+package com.numaspace.launcher.module
 
 import android.app.Activity
 import android.app.role.RoleManager

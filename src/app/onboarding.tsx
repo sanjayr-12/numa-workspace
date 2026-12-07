@@ -76,8 +76,8 @@ export default function OnboardingScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
         showsVerticalScrollIndicator={false}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
-          Mini-Workspace shows only the apps you choose. Everything else stays on your phone,
-          exactly where it is.
+          Numa Space shows only the apps you choose. Everything else stays on your phone, exactly
+          where it is.
         </ThemedText>
 
         <View style={styles.section}>

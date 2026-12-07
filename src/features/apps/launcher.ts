@@ -1,10 +1,10 @@
-import WorkspaceLauncherModule from '@modules/workspace-launcher/src/WorkspaceLauncherModule';
+import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
   InstalledApp,
   LauncherStatus,
   WorkspaceLauncherModuleEvents,
   WorkspaceLauncherNativeModule,
-} from '@modules/workspace-launcher/src/WorkspaceLauncher.types';
+} from '@modules/numa-space/src/WorkspaceLauncher.types';
 
 export type { InstalledApp, LauncherStatus };
 

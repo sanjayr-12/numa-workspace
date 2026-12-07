@@ -1,7 +1,3 @@
-/**
- * Design tokens for the launcher. Colors resolve in light and dark mode through useTheme().
- */
-
 import { Platform } from 'react-native';
 
 export const Colors = {

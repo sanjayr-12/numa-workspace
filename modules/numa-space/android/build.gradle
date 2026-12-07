@@ -3,11 +3,11 @@ plugins {
   id 'expo-module-gradle-plugin'
 }
 
-group = 'com.miniworkspace.launcher.module'
+group = 'com.numaspace.launcher.module'
 version = '0.1.0'
 
 android {
-  namespace "com.miniworkspace.launcher.module"
+  namespace "com.numaspace.launcher.module"
   defaultConfig {
     versionCode 1
     versionName "0.1.0"

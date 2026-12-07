@@ -1,4 +1,4 @@
-package com.miniworkspace.launcher.module
+package com.numaspace.launcher.module
 
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record

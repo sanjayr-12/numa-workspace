@@ -85,14 +85,14 @@ jobs:
       - name: Rename artifact
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk \
-             "mini-workspace-${{ steps.version.outputs.value }}.apk"
-          ls -lh "mini-workspace-${{ steps.version.outputs.value }}.apk"
+             "numa-space-${{ steps.version.outputs.value }}.apk"
+          ls -lh "numa-space-${{ steps.version.outputs.value }}.apk"
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mini-workspace-apk
-          path: mini-workspace-${{ steps.version.outputs.value }}.apk
+          name: numa-space-apk
+          path: numa-space-${{ steps.version.outputs.value }}.apk
           retention-days: 1
           if-no-files-found: error
 
@@ -110,17 +110,17 @@ jobs:
       - name: Download artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mini-workspace-apk
+          name: numa-space-apk
           path: ./artifacts
 
       - name: Publish APK
         uses: sanjayr-12/app-infra/actions/r2-publish@873d8e45564da4eae1973ed986630565bbd71bd7
         with:
-          app-name: Mini Workspace
-          app-slug: mini-workspace
+          app-name: Numa Space
+          app-slug: numa-space
           platform: android
           artifact-type: apk
-          artifact-path: ./artifacts/mini-workspace-${{ needs.build.outputs.version }}.apk
+          artifact-path: ./artifacts/numa-space-${{ needs.build.outputs.version }}.apk
           version: ${{ needs.build.outputs.version }}
           build-id: ${{ github.run_id }}-${{ github.run_attempt }}
           content-type: application/vnd.android.package-archive

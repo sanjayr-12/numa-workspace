@@ -1,8 +1,24 @@
-# AGENTS.md — Mini-Workspace
+# AGENTS.md — Numa Space
 
 An Android-first minimalist workspace launcher built with Expo + React Native. Read this file
 completely before writing any code. The rules here are not suggestions; they exist so that multiple
 agents working on this repository in sequence do not produce an inconsistent codebase.
+
+---
+
+## 0. Identity
+
+| Field                               | Value                           |
+| ----------------------------------- | ------------------------------- |
+| Display name                        | `Numa Space`                    |
+| Brand name (lowercase, in prose/UI) | `numa space`                    |
+| Slug / package name                 | `numa-space`                    |
+| Android package                     | `com.numaspace.launcher`        |
+| Kotlin namespace                    | `com.numaspace.launcher.module` |
+| Deep-link scheme                    | `numaspace`                     |
+
+The display name is title-cased on the launcher and in the Android manifest. The brand name is written
+lowercase in body copy and marketing-style text. Never reintroduce the old `mini-workspace` naming.
 
 ---
 
@@ -99,7 +115,7 @@ updating this document.
 ```
 app.config.ts                 Expo config (dynamic). NOT app.json — it was deleted deliberately.
 plugins/withLauncher.js       Config plugin: <queries>, HOME intent, launcher attributes, permission stripping.
-modules/workspace-launcher/   Local Expo Module (Kotlin). The only place native code lives.
+modules/numa-space/   Local Expo Module (Kotlin). The only place native code lives.
 src/
   app/                        expo-router routes ONLY. Screens are thin — no native calls, no business logic.
   features/
@@ -121,7 +137,7 @@ assets/                       Images, icons. Referenced via @/assets/*.
 | UI used by exactly one screen  | Keep it local to that screen's file, or `src/features/<feature>/components/` |
 | Business logic / data access   | `src/features/<feature>/`                                                    |
 | Domain types                   | `src/features/<feature>/types.ts`                                            |
-| Native Android code            | `modules/workspace-launcher/android/`                                        |
+| Native Android code            | `modules/numa-space/android/`                                                |
 | Manifest/native config changes | `plugins/withLauncher.js`                                                    |
 
 ---
@@ -131,7 +147,7 @@ assets/                       Images, icons. Referenced via @/assets/*.
 Dependencies flow **one way only**:
 
 ```
-src/app/  →  src/features/**  →  modules/workspace-launcher
+src/app/  →  src/features/**  →  modules/numa-space
    ↓              ↓
 src/components/  src/constants, src/hooks
 ```
@@ -150,11 +166,11 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 
 ## 6. Native module rules
 
-All Android-specific capability lives in `modules/workspace-launcher/`. Do not add a second native
+All Android-specific capability lives in `modules/numa-space/`. Do not add a second native
 module, and do not add a third-party native library without discussing it first.
 
-- **Kotlin** lives in `modules/workspace-launcher/android/src/main/java/com/miniworkspace/launcher/module/`.
-- **TypeScript interface** lives in `modules/workspace-launcher/src/`. Every public function must be
+- **Kotlin** lives in `modules/numa-space/android/src/main/java/com/numaspace/launcher/module/`.
+- **TypeScript interface** lives in `modules/numa-space/src/`. Every public function must be
   declared in `WorkspaceLauncherModule.ts` and typed in `WorkspaceLauncher.types.ts`.
 - **Web stub is mandatory.** `WorkspaceLauncherModule.web.ts` must implement every function with a safe
   no-op (`[]`, `{}`, `false`). Without it, web builds and typecheck break.
@@ -281,8 +297,16 @@ The product is defined by restraint. Treat visual additions as regressions unles
 - File names are `kebab-case.tsx` / `kebab-case.ts`. Native Kotlin files are `PascalCase.kt`.
   Types in `types.ts` are `PascalCase`.
 - One component per file. Split a file once it exceeds roughly 150 lines or serves two distinct purposes.
-- **Do not add comments that restate the code.** Comments explain _why_ — a platform constraint, a
-  non-obvious trade-off, a workaround. Code should be self-documenting otherwise.
+- **Comments are the exception, not the default.** Write none unless the code genuinely cannot speak
+  for itself. A comment is allowed only to record a _why_ that is invisible from the code: a platform
+  constraint, an OS/OEM quirk, a measured performance trap, an ordering requirement, a workaround, or
+  an invariant another developer could silently break.
+- **Never write comments that narrate the code** — no "this function returns", "this renders the list",
+  "loop over the apps", no section banners, no step-by-step narration of obvious control flow, and no
+  JSDoc that repeats the signature. If the name and the body already say it, delete the comment.
+- Documentation links and tutorial pointers do not belong in source comments.
+- A comment that is stale or contradicts the code is worse than none: delete it, or fix it in the same
+  change.
 - No `console.log` in committed code. Use `console.warn`/`console.error` only for genuine faults.
 - Handle the failure path for every native call: an app can be uninstalled, a launcher activity can
   disappear, a role request can be declined. Render an honest state rather than crashing.

@@ -56,8 +56,22 @@ package names, never `ComponentName`, so they survive app updates that move a la
 
 ## Release
 
-`.github/workflows/release-build.yml` builds a release APK on `main` and publishes it to the
-centralized Cloudflare R2 distribution platform. The build job has no access to storage credentials;
-only the publish job does.
+`.github/workflows/release-build.yml` builds a release APK on `main`, publishes it to the
+centralized Cloudflare R2 distribution platform, and attaches it to a GitHub Release tagged with
+the app version. The build job has no access to storage credentials; only the publish job does,
+and repository write access is scoped to the release job.
+
+## License
+
+Numa Space is free software: you can redistribute it and/or modify it under the terms of the GNU
+General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the `LICENSE` file for
+the full text.
+
+Because the license is copyleft, any redistributed or modified version must also be released under
+the GPL.
 
 See `AGENTS.md` for the rules this repository is built under.

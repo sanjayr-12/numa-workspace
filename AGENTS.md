@@ -90,6 +90,15 @@ What you may run: TypeScript typecheck, ESLint, `expo config`, `expo prebuild` (
 always with `--no-install`), and unit tests. If a change can only be validated by building, say so
 explicitly in your final message and stop — do not attempt the build.
 
+### Do NOT write to git
+
+**Never run `git commit`, `git push`, `git tag`, `git reset`, `git rebase`, `git checkout --`, or any
+other command that writes repository or remote state.** The developer commits and pushes. Read-only
+inspection (`git status`, `git log`, `git diff`, `git show`) is fine.
+
+When a change is ready, report what changed and supply a one-line, all-lowercase commit message for
+the developer to use. Never stage or commit it yourself.
+
 ---
 
 ## 3. Expo has changed — do not trust your training data

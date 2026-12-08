@@ -5,13 +5,14 @@ import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
 import { useIconUri } from '@/features/apps/use-icon';
+import { useTheme } from '@/hooks/use-theme';
 
 export const APP_ROW_HEIGHT = 56;
 
 export type AppGridItem = {
   packageName: string;
-  /** `null` until the installed-app list resolves; the row renders no text rather than the
-   *  raw package name, which used to flash before the real label arrived. */
+  /** `null` until the installed-app list resolves. The row shows a skeleton bar, because the raw
+   *  package name used to flash before the real label arrived. */
   label: string | null;
   unavailable?: boolean;
 };
@@ -39,15 +40,20 @@ type AppRowProps = {
  * round trip per package and a colourful grid works against the point of the launcher.
  */
 const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: AppRowProps) {
+  const theme = useTheme();
   const icon = useIconUri(showIcons ? item.packageName : null);
+  const loading = item.label === null;
 
   return (
     <Pressable
       onPress={() => onPress(item)}
       onLongPress={() => onLongPress(item)}
+      // A row whose label has not arrived cannot be identified or launched, so it is inert until
+      // the installed-app list resolves.
+      disabled={loading}
       accessibilityRole="button"
       accessibilityLabel={
-        item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : item.packageName
+        item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : 'Loading app'
       }
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       {showIcons ? (
@@ -75,7 +81,9 @@ const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: A
           style={styles.label}>
           {item.label}
         </ThemedText>
-      ) : null}
+      ) : (
+        <View style={[styles.skeleton, { backgroundColor: theme.backgroundElement }]} />
+      )}
     </Pressable>
   );
 });
@@ -167,6 +175,11 @@ const styles = StyleSheet.create({
   },
   label: {
     flexShrink: 1,
+  },
+  skeleton: {
+    width: Grid.skeletonLabelWidth,
+    height: Grid.skeletonLabelHeight,
+    borderRadius: Radii.small,
   },
   empty: {
     flex: 1,

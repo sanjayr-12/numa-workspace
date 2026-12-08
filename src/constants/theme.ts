@@ -44,6 +44,8 @@ export const MaxContentWidth = 800;
 
 export const Grid = {
   listIconSize: 28,
+  skeletonLabelWidth: 120,
+  skeletonLabelHeight: 14,
 } as const;
 
 export const Radii = {

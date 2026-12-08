@@ -34,6 +34,9 @@ type ScreenHeaderProps = {
   actionLabel?: string;
   onAction?: () => void;
   actionAccessibilityLabel?: string;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  secondaryActionAccessibilityLabel?: string;
 };
 
 /**
@@ -47,7 +50,13 @@ export const ScreenHeader = memo(function ScreenHeader({
   actionLabel,
   onAction,
   actionAccessibilityLabel,
+  secondaryActionLabel,
+  onSecondaryAction,
+  secondaryActionAccessibilityLabel,
 }: ScreenHeaderProps) {
+  const hasSecondary = Boolean(secondaryActionLabel && onSecondaryAction);
+  const hasPrimary = Boolean(actionLabel && onAction);
+
   return (
     <View style={styles.header}>
       {onPressTitle ? (
@@ -69,17 +78,34 @@ export const ScreenHeader = memo(function ScreenHeader({
         </View>
       )}
 
-      {actionLabel && onAction ? (
-        <Pressable
-          onPress={onAction}
-          accessibilityRole="button"
-          accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
-          hitSlop={Spacing.two}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {actionLabel}
-          </ThemedText>
-        </Pressable>
+      {hasSecondary || hasPrimary ? (
+        <View style={styles.actions}>
+          {hasSecondary ? (
+            <Pressable
+              onPress={onSecondaryAction}
+              accessibilityRole="button"
+              accessibilityLabel={secondaryActionAccessibilityLabel ?? secondaryActionLabel}
+              hitSlop={Spacing.two}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {secondaryActionLabel}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+
+          {hasPrimary ? (
+            <Pressable
+              onPress={onAction}
+              accessibilityRole="button"
+              accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
+              hitSlop={Spacing.two}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+              <ThemedText type="small" themeColor="textSecondary">
+                {actionLabel}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -110,8 +136,15 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
   },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
   action: {
     minHeight: 44,
+    minWidth: 44,
+    alignItems: 'flex-end',
     justifyContent: 'center',
   },
   pressed: {

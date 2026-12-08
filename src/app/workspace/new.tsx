@@ -4,20 +4,26 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen, ScreenHeader } from '@/components/screen';
+import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
+import { WorkspaceIconPicker } from '@/components/workspace-icon-picker';
 import { Radii, Spacing } from '@/constants/theme';
+import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
-const SUGGESTIONS = ['Work', 'Learning', 'Personal', 'Deep Focus'];
+const SUGGESTIONS = ['Work', 'Productivity', 'Learning', 'Personal', 'Deep Focus'];
 
 export default function NewWorkspaceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
+  const keyboardHeight = useKeyboardHeight();
   const { createWorkspace } = useWorkspaces();
 
   const [name, setName] = useState('');
+  const [icon, setIcon] = useState<WorkspaceIconId>(DEFAULT_WORKSPACE_ICON);
 
   const trimmed = name.trim();
   const canCreate = trimmed.length > 0;
@@ -26,15 +32,23 @@ export default function NewWorkspaceScreen() {
     if (!canCreate) {
       return;
     }
-    createWorkspace(trimmed);
-    router.back();
+    const workspace = createWorkspace(trimmed, icon);
+    router.replace(`/workspace/folder?workspaceId=${workspace.id}`);
   };
 
   return (
     <Screen>
       <ScreenHeader title="New workspace" actionLabel="Cancel" onAction={() => router.back()} />
 
-      <View style={styles.content}>
+      <ThemedScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollbarInsetBottom={keyboardHeight}
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>
+        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+          NAME
+        </ThemedText>
+
         <TextInput
           value={name}
           onChangeText={setName}
@@ -66,7 +80,13 @@ export default function NewWorkspaceScreen() {
             </Pressable>
           ))}
         </View>
-      </View>
+
+        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+          ICON
+        </ThemedText>
+
+        <WorkspaceIconPicker selected={icon} onSelect={setIcon} />
+      </ThemedScrollView>
 
       <Pressable
         onPress={submit}
@@ -83,10 +103,7 @@ export default function NewWorkspaceScreen() {
           },
           pressed && canCreate && styles.pressed,
         ]}>
-        <ThemedText
-          type="smallBold"
-          themeColor={canCreate ? 'text' : 'textTertiary'}
-          style={canCreate ? styles.submitLabel : undefined}>
+        <ThemedText type="smallBold" themeColor={canCreate ? 'onAccent' : 'textTertiary'}>
           Create
         </ThemedText>
       </Pressable>
@@ -96,9 +113,12 @@ export default function NewWorkspaceScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    flex: 1,
     paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: Spacing.three,
+  },
+  sectionHeading: {
+    marginTop: Spacing.two,
+    letterSpacing: 1,
   },
   input: {
     borderRadius: Radii.medium,
@@ -120,9 +140,6 @@ const styles = StyleSheet.create({
   submit: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  submitLabel: {
-    color: '#FFFFFF',
   },
   pressed: {
     opacity: 0.55,

@@ -1,8 +1,15 @@
 import Storage from 'expo-sqlite/kv-store';
 
+import {
+  DEFAULT_WORKSPACE_ICON,
+  isWorkspaceIconId,
+  type WorkspaceIconId,
+} from '@/constants/workspace-icons';
+
 import { Settings, Workspace } from './types';
 
 const KEY_WORKSPACES = 'mw.workspaces.v1';
+const KEY_HOME_APPS = 'mw.homeApps.v1';
 const KEY_ACTIVE_WORKSPACE = 'mw.activeWorkspaceId.v1';
 const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
@@ -23,46 +30,61 @@ function createId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function createWorkspace(name: string): Workspace {
+export function createWorkspace(
+  name: string,
+  icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON
+): Workspace {
   return {
     id: createId(),
     name: name.trim(),
+    icon,
     appPackages: [],
     createdAt: Date.now(),
   };
 }
 
-export function readWorkspaces(): Workspace[] {
-  const raw = Storage.getItemSync(KEY_WORKSPACES);
-  if (!raw) {
-    return [];
+export function readInitialWorkspacesAndHomeApps(): {
+  homeApps: string[];
+  workspaces: Workspace[];
+} {
+  const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
+  const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
+
+  const workspaces = parseWorkspaces(rawWorkspaces);
+
+  if (rawHomeApps !== null) {
+    return {
+      homeApps: parseStringArray(rawHomeApps),
+      workspaces,
+    };
   }
 
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-    return parsed.filter(isWorkspace);
-  } catch {
-    return [];
+  // Builds prior to 1.4.0 seeded a single "Home" workspace instead of storing Home apps directly.
+  // Promote that seeded entry into homeApps so upgrading keeps pinned Home apps without turning
+  // "Home" into a folder tile on itself.
+  const activeId = Storage.getItemSync(KEY_ACTIVE_WORKSPACE);
+  const seededHomeIndex = workspaces.findIndex(
+    (workspace) => workspace.name === 'Home' && (!activeId || workspace.id === activeId)
+  );
+
+  if (seededHomeIndex === -1) {
+    return { homeApps: [], workspaces };
   }
+
+  const seededHome = workspaces[seededHomeIndex];
+  const remaining = workspaces.filter((_, index) => index !== seededHomeIndex);
+  return {
+    homeApps: seededHome.appPackages,
+    workspaces: remaining,
+  };
 }
 
 export function writeWorkspaces(workspaces: Workspace[]): void {
   Storage.setItemSync(KEY_WORKSPACES, JSON.stringify(workspaces));
 }
 
-export function readActiveWorkspaceId(): string | null {
-  return Storage.getItemSync(KEY_ACTIVE_WORKSPACE);
-}
-
-export function writeActiveWorkspaceId(id: string | null): void {
-  if (id === null) {
-    Storage.removeItemSync(KEY_ACTIVE_WORKSPACE);
-    return;
-  }
-  Storage.setItemSync(KEY_ACTIVE_WORKSPACE, id);
+export function writeHomeApps(appPackages: string[]): void {
+  Storage.setItemSync(KEY_HOME_APPS, JSON.stringify(appPackages));
 }
 
 export function readSettings(): Settings {
@@ -112,17 +134,61 @@ export function writeOnboarded(value: boolean): void {
   Storage.setItemSync(KEY_ONBOARDED, String(value));
 }
 
-function isWorkspace(value: unknown): value is Workspace {
+function parseStringArray(raw: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.filter((item): item is string => typeof item === 'string');
+  } catch {
+    return [];
+  }
+}
+
+function parseWorkspaces(raw: string | null): Workspace[] {
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    return parsed.reduce<Workspace[]>((acc, item) => {
+      const normalized = normalizeWorkspace(item);
+      if (normalized) {
+        acc.push(normalized);
+      }
+      return acc;
+    }, []);
+  } catch {
+    return [];
+  }
+}
+
+function normalizeWorkspace(value: unknown): Workspace | null {
   if (typeof value !== 'object' || value === null) {
-    return false;
+    return null;
   }
 
   const candidate = value as Partial<Workspace>;
-  return (
-    typeof candidate.id === 'string' &&
-    typeof candidate.name === 'string' &&
-    typeof candidate.createdAt === 'number' &&
-    Array.isArray(candidate.appPackages) &&
-    candidate.appPackages.every((item) => typeof item === 'string')
-  );
+  if (
+    typeof candidate.id !== 'string' ||
+    typeof candidate.name !== 'string' ||
+    typeof candidate.createdAt !== 'number' ||
+    !Array.isArray(candidate.appPackages) ||
+    !candidate.appPackages.every((item) => typeof item === 'string')
+  ) {
+    return null;
+  }
+
+  return {
+    id: candidate.id,
+    name: candidate.name,
+    icon: isWorkspaceIconId(candidate.icon) ? candidate.icon : DEFAULT_WORKSPACE_ICON,
+    appPackages: candidate.appPackages,
+    createdAt: candidate.createdAt,
+  };
 }

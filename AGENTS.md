@@ -132,9 +132,9 @@ src/
     workspaces/               Domain: types, persistence repository, hooks.
     challenge/                Generated arithmetic gate for the all-apps drawer.
   components/                 Shared, reusable UI. No screen-specific components.
-  constants/                  theme.ts — colors, spacing, fonts.
-  hooks/                      Cross-cutting hooks (theme, color scheme).
-assets/                       Images, icons. Referenced via @/assets/*.
+  constants/                  theme.ts (colors, spacing, fonts, metrics), workspace-icons.ts.
+  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination).
+assets/                       Images, monochrome workspace icons. Referenced via @/assets/*.
 ```
 
 ### Where does a new file go?
@@ -209,11 +209,12 @@ module, and do not add a third-party native library without discussing it first.
   app update that moves its launcher activity. Resolve the activity at launch time.
 - UI state is local React state plus context with `useReducer`. **Do not add a state management
   library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient.
-- Keep derived state derived. Do not store what can be computed (e.g. the active workspace object —
-  store its id and look it up).
+- Keep derived state derived. Do not store what can be computed (e.g. folder counts or filtered lists).
 - `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in
   `repository.ts` so existing installs adopt it once; otherwise a persisted old default is
   indistinguishable from a deliberate user choice.
+- Home apps (`mw.homeApps.v1`) and workspace folders (`mw.workspaces.v1`) are stored separately;
+  each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder`.
 
 ### Settings shape
 
@@ -234,27 +235,37 @@ all of Settings.
 
 ---
 
-## 7a. Home screen gestures and the all-apps gate
+## 7a. Home screen, workspace folders, and the all-apps gate
 
-The workspace is not a full launcher. Two deliberate paths leave it:
+Home shows the user's created workspace folders as a monochrome grid (`2` columns for up to 4
+workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. Tapping a
+workspace opens its dedicated folder screen (`/workspace/folder`) with an explicit header `Back`
+button and native back support.
 
-| Gesture                              | Result                                                                  |
-| ------------------------------------ | ----------------------------------------------------------------------- |
-| Scroll the workspace list to the end | `ChallengeGate` footer becomes visible                                  |
-| Swipe left                           | `OptionsPanel` (Settings live; New workspace is intentionally disabled) |
-| Phone button, bottom right           | `openDialer()` — always available, never gated                          |
+Two deliberate paths leave the Home surface:
+
+| Gesture                      | Result                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| Swipe left (to right screen) | `ChallengeGate` inline → unlocks All Apps inline; header links `Options` |
+| Phone / Camera buttons       | `openDialer()` / `openCamera()` — always available, never gated          |
 
 **The gate is the whole point of the app's friction model.** Reaching the full app list requires
 answering a generated arithmetic question. Rules that must not regress:
 
-- The workspace list scrolls **vertically** inside a **horizontal** pager. Keeping the axes
+- Workspace lists scroll **vertically** inside a **horizontal** pager. Keeping the axes
   independent is what stops the two gestures from fighting; do not make the pager vertical.
+- Scrollable lists and views share the global themed scrollbar (`src/components/scrollbar.tsx` /
+  `ThemedScrollView`) and incremental pagination (`usePagination`) where long lists appear.
 - Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong
   answer issues a _new_ question rather than locking the user out — this is a speed bump, not a
   security control.
 - To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the
   screen; it consumes `Challenge` only.
-- The gate renders as the list footer, not as a separate screen, so it cannot be linked to directly.
+- The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and
+  re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly
+  linkable `/all-apps` route.
+- `Options` (Add apps to Home, New workspace, Settings) stays reachable from the gated screen header
+  without solving the puzzle so Settings and leaving the launcher are never gated.
 
 The phone shortcut is exempt from every gate on purpose: emergency access must never require
 solving a puzzle. `openDialer` uses `ACTION_DIAL`, which only opens the number pad and therefore
@@ -291,7 +302,9 @@ The product is defined by restraint. Treat visual additions as regressions unles
   hand-roll a header. Per-screen header padding is what caused titles to collide with the phone's
   status bar. Bottom insets are still per-screen (scroll content or footer), because only the screen
   knows what sits at the bottom.
-- Icons are rendered with `expo-image` from `file://` URIs. Do not add an icon-font dependency.
+- Icons are rendered with `expo-image` (installed app icons from `file://` URIs, workspace folder
+  icons from bundled monochrome PNG templates with `tintColor`). Do not add an icon-font dependency
+  or colorful workspace icons.
 - Every interactive element needs an `accessibilityLabel` and a minimum 44×44 touch target.
 - Empty states are a single quiet line of text. Never a doodle.
 

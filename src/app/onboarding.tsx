@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen, ScreenHeader } from '@/components/screen';
+import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
@@ -72,9 +73,9 @@ export default function OnboardingScreen() {
   return (
     <Screen>
       <ScreenHeader title="Welcome" />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
-        showsVerticalScrollIndicator={false}>
+      <ThemedScrollView
+        scrollbarInsetBottom={Spacing.two}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
         <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
           Numa Space shows only the apps you choose. Everything else stays on your phone, exactly
           where it is.
@@ -111,7 +112,7 @@ export default function OnboardingScreen() {
                 { backgroundColor: theme.accent },
                 pressed && styles.pressed,
               ]}>
-              <ThemedText type="smallBold" style={styles.primaryLabel}>
+              <ThemedText type="smallBold" themeColor="onAccent">
                 {status === 'stale' ? 'Open Home settings' : 'Set as default'}
               </ThemedText>
             </Pressable>
@@ -127,7 +128,7 @@ export default function OnboardingScreen() {
             </ThemedText>
           </Pressable>
         </View>
-      </ScrollView>
+      </ThemedScrollView>
 
       <Pressable
         onPress={finish}
@@ -168,9 +169,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.four,
-  },
-  primaryLabel: {
-    color: '#FFFFFF',
   },
   secondaryButton: {
     marginTop: Spacing.two,

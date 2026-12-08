@@ -10,6 +10,7 @@ export const Colors = {
     textTertiary: '#9CA1A8',
     border: '#E8E8EC',
     accent: '#3C87F7',
+    onAccent: '#FFFFFF',
   },
   dark: {
     text: '#ffffff',
@@ -20,6 +21,7 @@ export const Colors = {
     textTertiary: '#6E7176',
     border: '#26282C',
     accent: '#5B9CF8',
+    onAccent: '#FFFFFF',
   },
 } as const;
 
@@ -46,6 +48,20 @@ export const Grid = {
   listIconSize: 28,
   skeletonLabelWidth: 120,
   skeletonLabelHeight: 14,
+  folderIconSize: 22,
+  pickerIconSize: 20,
+  pickerOptionSize: 48,
+  folderTileMinHeight: 88,
+  pageSize: 24,
+} as const;
+
+export const ScrollbarMetrics = {
+  trackWidth: 4,
+  touchWidth: 22,
+  minThumbHeight: 36,
+  insetRight: 4,
+  insetVertical: 8,
+  overflowEpsilon: 2,
 } as const;
 
 export const Radii = {

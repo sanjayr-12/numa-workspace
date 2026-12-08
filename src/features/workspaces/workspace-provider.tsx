@@ -9,13 +9,14 @@ import {
   useRef,
 } from 'react';
 
+import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
+
 import {
   createWorkspace as buildWorkspace,
-  readActiveWorkspaceId,
-  readSettings,
-  readWorkspaces,
+  readInitialWorkspacesAndHomeApps,
   readOnboarded,
-  writeActiveWorkspaceId,
+  readSettings,
+  writeHomeApps,
   writeOnboarded,
   writeSettings,
   writeWorkspaces,
@@ -23,17 +24,17 @@ import {
 import { Settings, Workspace } from './types';
 
 type WorkspaceState = {
+  homeApps: string[];
   workspaces: Workspace[];
-  activeWorkspaceId: string | null;
   settings: Settings;
   onboarded: boolean;
 };
 
 type Action =
-  | { type: 'create'; name: string }
-  | { type: 'rename'; id: string; name: string }
+  | { type: 'create'; workspace: Workspace }
+  | { type: 'update'; id: string; name?: string; icon?: WorkspaceIconId }
   | { type: 'delete'; id: string }
-  | { type: 'setActive'; id: string }
+  | { type: 'setHomeApps'; appPackages: string[] }
   | { type: 'setApps'; id: string; appPackages: string[] }
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
@@ -45,11 +46,11 @@ type Action =
  * blocking SQLite writes before the screen could paint.
  */
 function persist(next: WorkspaceState, previous: WorkspaceState | null): void {
+  if (!previous || next.homeApps !== previous.homeApps) {
+    writeHomeApps(next.homeApps);
+  }
   if (!previous || next.workspaces !== previous.workspaces) {
     writeWorkspaces(next.workspaces);
-  }
-  if (!previous || next.activeWorkspaceId !== previous.activeWorkspaceId) {
-    writeActiveWorkspaceId(next.activeWorkspaceId);
   }
   if (!previous || next.settings !== previous.settings) {
     writeSettings(next.settings);
@@ -62,23 +63,25 @@ function persist(next: WorkspaceState, previous: WorkspaceState | null): void {
 const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
   switch (action.type) {
     case 'create': {
-      const workspace = buildWorkspace(action.name);
       return {
         ...state,
-        workspaces: [...state.workspaces, workspace],
-        activeWorkspaceId: state.activeWorkspaceId ?? workspace.id,
+        workspaces: [...state.workspaces, action.workspace],
       };
     }
-    case 'rename': {
-      const name = action.name.trim();
+    case 'update': {
       const target = state.workspaces.find((workspace) => workspace.id === action.id);
-      if (!target || target.name === name) {
+      if (!target) {
+        return state;
+      }
+      const nextName = action.name !== undefined ? action.name.trim() : target.name;
+      const nextIcon = action.icon !== undefined ? action.icon : target.icon;
+      if (!nextName || (target.name === nextName && target.icon === nextIcon)) {
         return state;
       }
       return {
         ...state,
         workspaces: state.workspaces.map((workspace) =>
-          workspace.id === action.id ? { ...workspace, name } : workspace
+          workspace.id === action.id ? { ...workspace, name: nextName, icon: nextIcon } : workspace
         ),
       };
     }
@@ -86,21 +89,19 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       if (!state.workspaces.some((workspace) => workspace.id === action.id)) {
         return state;
       }
-      const remaining = state.workspaces.filter((workspace) => workspace.id !== action.id);
       return {
         ...state,
-        workspaces: remaining,
-        activeWorkspaceId:
-          state.activeWorkspaceId === action.id
-            ? (remaining[0]?.id ?? null)
-            : state.activeWorkspaceId,
+        workspaces: state.workspaces.filter((workspace) => workspace.id !== action.id),
       };
     }
-    case 'setActive': {
-      if (state.activeWorkspaceId === action.id) {
+    case 'setHomeApps': {
+      if (samePackages(state.homeApps, action.appPackages)) {
         return state;
       }
-      return { ...state, activeWorkspaceId: action.id };
+      return {
+        ...state,
+        homeApps: action.appPackages,
+      };
     }
     case 'setApps': {
       const target = state.workspaces.find((workspace) => workspace.id === action.id);
@@ -140,35 +141,18 @@ function samePackages(a: string[], b: string[]): boolean {
 }
 
 function createInitialState(): WorkspaceState {
-  const workspaces = readWorkspaces();
-  const storedActiveId = readActiveWorkspaceId();
+  const { homeApps, workspaces } = readInitialWorkspacesAndHomeApps();
   const settings = readSettings();
   const onboarded = readOnboarded();
 
-  if (workspaces.length === 0) {
-    const seed = buildWorkspace('Home');
-    return {
-      workspaces: [seed],
-      activeWorkspaceId: seed.id,
-      settings,
-      onboarded,
-    };
-  }
-
-  const activeWorkspaceId =
-    storedActiveId && workspaces.some((workspace) => workspace.id === storedActiveId)
-      ? storedActiveId
-      : workspaces[0].id;
-
-  return { workspaces, activeWorkspaceId, settings, onboarded };
+  return { homeApps, workspaces, settings, onboarded };
 }
 
 type WorkspaceContextValue = WorkspaceState & {
-  activeWorkspace: Workspace | null;
-  createWorkspace: (name: string) => void;
-  renameWorkspace: (id: string, name: string) => void;
+  createWorkspace: (name: string, icon?: WorkspaceIconId) => Workspace;
+  updateWorkspace: (id: string, patch: { name?: string; icon?: WorkspaceIconId }) => void;
   deleteWorkspace: (id: string) => void;
-  setActiveWorkspace: (id: string) => void;
+  setHomeApps: (appPackages: string[]) => void;
   setWorkspaceApps: (id: string, appPackages: string[]) => void;
   toggleIcons: () => void;
   toggleGreyscale: () => void;
@@ -181,7 +165,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
 
   // Last state written to storage, so the effect below only touches changed slices. `null`
-  // means nothing has been persisted yet, which is the case on a fresh install's seed.
+  // means nothing has been persisted yet, which is the case on a fresh install or migration.
   const persisted = useRef<WorkspaceState | null>(null);
 
   useEffect(() => {
@@ -189,28 +173,28 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     persisted.current = state;
   }, [state]);
 
-  const activeWorkspace = useMemo(
-    () =>
-      state.workspaces.find((workspace) => workspace.id === state.activeWorkspaceId) ??
-      state.workspaces[0] ??
-      null,
-    [state.workspaces, state.activeWorkspaceId]
+  const createWorkspace = useCallback(
+    (name: string, icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON) => {
+      const workspace = buildWorkspace(name, icon);
+      dispatch({ type: 'create', workspace });
+      return workspace;
+    },
+    []
   );
 
-  const createWorkspace = useCallback((name: string) => {
-    dispatch({ type: 'create', name });
-  }, []);
-
-  const renameWorkspace = useCallback((id: string, name: string) => {
-    dispatch({ type: 'rename', id, name });
-  }, []);
+  const updateWorkspace = useCallback(
+    (id: string, patch: { name?: string; icon?: WorkspaceIconId }) => {
+      dispatch({ type: 'update', id, name: patch.name, icon: patch.icon });
+    },
+    []
+  );
 
   const deleteWorkspace = useCallback((id: string) => {
     dispatch({ type: 'delete', id });
   }, []);
 
-  const setActiveWorkspace = useCallback((id: string) => {
-    dispatch({ type: 'setActive', id });
+  const setHomeApps = useCallback((appPackages: string[]) => {
+    dispatch({ type: 'setHomeApps', appPackages });
   }, []);
 
   const setWorkspaceApps = useCallback((id: string, appPackages: string[]) => {
@@ -233,30 +217,28 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   // bail, so every dispatch re-rendered all consumers.
   const value = useMemo<WorkspaceContextValue>(
     () => ({
+      homeApps: state.homeApps,
       workspaces: state.workspaces,
-      activeWorkspaceId: state.activeWorkspaceId,
       settings: state.settings,
       onboarded: state.onboarded,
-      activeWorkspace,
       createWorkspace,
-      renameWorkspace,
+      updateWorkspace,
       deleteWorkspace,
-      setActiveWorkspace,
+      setHomeApps,
       setWorkspaceApps,
       toggleIcons,
       toggleGreyscale,
       completeOnboarding,
     }),
     [
+      state.homeApps,
       state.workspaces,
-      state.activeWorkspaceId,
       state.settings,
       state.onboarded,
-      activeWorkspace,
       createWorkspace,
-      renameWorkspace,
+      updateWorkspace,
       deleteWorkspace,
-      setActiveWorkspace,
+      setHomeApps,
       setWorkspaceApps,
       toggleIcons,
       toggleGreyscale,

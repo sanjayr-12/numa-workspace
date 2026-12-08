@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen, ScreenHeader } from '@/components/screen';
+import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
@@ -49,9 +50,9 @@ export default function SettingsScreen() {
     <Screen>
       <ScreenHeader title="Settings" actionLabel="Done" onAction={() => router.back()} />
 
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}
-        showsVerticalScrollIndicator={false}>
+      <ThemedScrollView
+        scrollbarInsetBottom={insets.bottom}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
           HOME SCREEN
         </ThemedText>
@@ -149,7 +150,7 @@ export default function SettingsScreen() {
           Everything stays on this device. Workspaces and settings are stored locally, and nothing
           is transmitted anywhere.
         </ThemedText>
-      </ScrollView>
+      </ThemedScrollView>
     </Screen>
   );
 }

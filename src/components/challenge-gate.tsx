@@ -1,6 +1,15 @@
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import {
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type TextInputInstance,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import {
@@ -9,6 +18,7 @@ import {
   isCorrectAnswer,
   promptFor,
 } from '@/features/challenge/challenge';
+import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
 type ChallengeGateProps = {
@@ -16,11 +26,13 @@ type ChallengeGateProps = {
 };
 
 /**
- * Sits at the end of the workspace list, so it is only found by deliberately scrolling past every
- * app. Answering correctly unlocks the full app list.
+ * Anchored near the top of the gated swipe screen so Android's adjustNothing soft input never
+ * obscures the answer field. Answering correctly unlocks all apps inline on the same screen.
  */
 export function ChallengeGate({ onSolved }: ChallengeGateProps) {
+  const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const keyboardHeight = useKeyboardHeight();
 
   const [challenge, setChallenge] = useState<Challenge>(generateChallenge);
   const [input, setInput] = useState('');
@@ -29,6 +41,7 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
 
   const submit = useCallback(() => {
     if (isCorrectAnswer(challenge, input)) {
+      Keyboard.dismiss();
       onSolved();
       return;
     }
@@ -44,15 +57,16 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
   const canSubmit = input.length > 0;
 
   return (
-    <View style={styles.container}>
-      <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-      <ThemedText type="small" themeColor="textTertiary" style={styles.heading}>
-        ALL APPS
-      </ThemedText>
-
+    <ThemedScrollView
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      scrollbarInsetBottom={insets.bottom + keyboardHeight}
+      contentContainerStyle={[
+        styles.container,
+        { paddingBottom: insets.bottom + Spacing.five + keyboardHeight },
+      ]}>
       <ThemedText type="small" themeColor="textTertiary" style={styles.caption}>
-        Answer to open every app on this device.
+        Answer to load every app on this device.
       </ThemedText>
 
       <Pressable
@@ -64,7 +78,7 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
         accessibilityRole="button"
         accessibilityLabel="Show a different question"
         style={styles.question}>
-        <ThemedText type="subtitle">{promptFor(challenge)}</ThemedText>
+        <ThemedText type="title">{promptFor(challenge)}</ThemedText>
       </Pressable>
 
       <View style={styles.answerRow}>
@@ -96,33 +110,23 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
             { backgroundColor: canSubmit ? theme.accent : theme.backgroundElement },
             pressed && canSubmit && styles.pressed,
           ]}>
-          <ThemedText
-            type="smallBold"
-            themeColor={canSubmit ? 'text' : 'textTertiary'}
-            style={canSubmit ? styles.submitLabel : undefined}>
+          <ThemedText type="smallBold" themeColor={canSubmit ? 'onAccent' : 'textTertiary'}>
             Open
           </ThemedText>
         </Pressable>
       </View>
 
       <ThemedText type="small" themeColor="textTertiary" style={styles.hint}>
-        {wrongAttempt ? 'Not quite. Here is another.' : ' '}
+        {wrongAttempt ? 'Not quite. Here is another.' : 'Tap the question to switch it.'}
       </ThemedText>
-    </View>
+    </ThemedScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: Spacing.five,
-    paddingBottom: Spacing.four,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginBottom: Spacing.four,
-  },
-  heading: {
-    letterSpacing: 1,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.two,
   },
   caption: {
     marginTop: Spacing.one,
@@ -148,12 +152,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  submitLabel: {
-    color: '#FFFFFF',
-  },
   hint: {
-    marginTop: Spacing.two,
-    minHeight: 18,
+    marginTop: Spacing.three,
+    minHeight: 20,
   },
   pressed: {
     opacity: 0.55,

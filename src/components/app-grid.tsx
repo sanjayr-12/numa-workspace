@@ -1,10 +1,12 @@
 import { Image } from 'expo-image';
-import { memo, useCallback, type ReactElement } from 'react';
+import { memo, useCallback, useRef, type ReactElement } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
 import { useIconUri } from '@/features/apps/use-icon';
+import { usePagination } from '@/hooks/use-pagination';
 import { useTheme } from '@/hooks/use-theme';
 
 export const APP_ROW_HEIGHT = 56;
@@ -24,7 +26,8 @@ type AppGridProps = {
   onLongPressItem: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
-  /** Rendered after the last row — used to reveal the all-apps gate by scrolling. */
+  paginationKey?: string;
+  header?: ReactElement;
   footer?: ReactElement;
 };
 
@@ -103,8 +106,20 @@ export function AppGrid({
   onLongPressItem,
   emptyMessage,
   onPressEmpty,
+  paginationKey,
+  header,
   footer,
 }: AppGridProps) {
+  const listRef = useRef<FlatList<AppGridItem>>(null);
+  const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(items, paginationKey);
+
+  const scrollToOffset = useCallback((offset: number) => {
+    listRef.current?.scrollToOffset({ offset, animated: false });
+  }, []);
+
+  const { handleLayout, handleContentSizeChange, handleScroll, scrollbarProps } =
+    useScrollbar(scrollToOffset);
+
   const renderItem = useCallback(
     ({ item }: { item: AppGridItem }) => (
       <AppRow
@@ -117,7 +132,7 @@ export function AppGrid({
     [showIcons, onPressItem, onLongPressItem]
   );
 
-  if (items.length === 0) {
+  if (items.length === 0 && !header) {
     return (
       <Pressable
         onPress={onPressEmpty}
@@ -131,24 +146,67 @@ export function AppGrid({
     );
   }
 
+  const listFooter =
+    hasMore || footer ? (
+      <>
+        {hasMore ? (
+          <Pressable
+            onPress={loadMore}
+            accessibilityRole="button"
+            accessibilityLabel={`Show ${remainingCount} more apps`}
+            style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textTertiary">
+              Show more ({remainingCount})
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        {footer}
+      </>
+    ) : undefined;
+
   return (
-    <FlatList
-      data={items}
-      keyExtractor={keyExtractor}
-      renderItem={renderItem}
-      getItemLayout={getItemLayout}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      removeClippedSubviews
-      initialNumToRender={16}
-      maxToRenderPerBatch={16}
-      windowSize={5}
-      ListFooterComponent={footer}
-    />
+    <View style={styles.container}>
+      <FlatList
+        ref={listRef}
+        data={visibleItems}
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        getItemLayout={header ? undefined : getItemLayout}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onLayout={handleLayout}
+        onContentSizeChange={handleContentSizeChange}
+        onScroll={handleScroll}
+        onEndReached={hasMore ? loadMore : undefined}
+        onEndReachedThreshold={0.4}
+        removeClippedSubviews
+        initialNumToRender={16}
+        maxToRenderPerBatch={16}
+        windowSize={5}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <Pressable
+            onPress={onPressEmpty}
+            accessibilityRole="button"
+            accessibilityLabel={emptyMessage}
+            style={({ pressed }) => [styles.inlineEmpty, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textTertiary">
+              {emptyMessage}
+            </ThemedText>
+          </Pressable>
+        }
+        ListFooterComponent={listFooter}
+      />
+      <Scrollbar {...scrollbarProps} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   content: {
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.five,
@@ -186,6 +244,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.five,
+  },
+  inlineEmpty: {
+    minHeight: APP_ROW_HEIGHT,
+    justifyContent: 'center',
+  },
+  loadMore: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.55,

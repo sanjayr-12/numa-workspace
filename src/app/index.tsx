@@ -1,6 +1,9 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
+  BackHandler,
+  Keyboard,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,14 +15,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppGrid, AppGridItem } from '@/components/app-grid';
+import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
+import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
-import { OptionsPanel } from '@/components/options-panel';
 import { QuickAction } from '@/components/quick-action';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WorkspaceSwitcher } from '@/components/workspace-switcher';
+import { WorkspaceGrid, type WorkspaceTileItem } from '@/components/workspace-grid';
 import { Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import {
@@ -38,31 +41,37 @@ export default function WorkspaceHomeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
 
-  const { workspaces, activeWorkspace, setActiveWorkspace, setWorkspaceApps, onboarded, settings } =
-    useWorkspaces();
-  const { appsByPackage, ready } = useApps();
+  const { homeApps, workspaces, setHomeApps, onboarded, settings } = useWorkspaces();
+  const { apps, appsByPackage, ready } = useApps();
 
-  const [switcherVisible, setSwitcherVisible] = useState(false);
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(
     () => getCachedLauncherStatus().isDefault
   );
+  const [allAppsUnlocked, setAllAppsUnlocked] = useState(false);
+  const [gateResetKey, setGateResetKey] = useState(0);
 
   const pagerRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
 
   const pageStyle = useMemo(() => ({ width }), [width]);
 
-  // The workspace list scrolls vertically inside a horizontal pager: the axes are independent,
-  // so scrolling the list to its end no longer fights the page gesture.
-  const goToOptions = useCallback(() => {
-    pageRef.current = 1;
-    pagerRef.current?.scrollTo({ x: width, animated: true });
-  }, [width]);
-
-  const goToWorkspace = useCallback(() => {
-    pageRef.current = 0;
-    pagerRef.current?.scrollTo({ x: 0, animated: true });
+  const resetGate = useCallback(() => {
+    setAllAppsUnlocked(false);
+    setGateResetKey((current) => current + 1);
   }, []);
+
+  const goToWorkspace = useCallback(
+    (animated = true) => {
+      Keyboard.dismiss();
+      const wasOnGatePage = pageRef.current !== 0;
+      pageRef.current = 0;
+      pagerRef.current?.scrollTo({ x: 0, animated });
+      if (wasOnGatePage) {
+        resetGate();
+      }
+    },
+    [resetGate]
+  );
 
   useEffect(() => {
     if (!onboarded) {
@@ -83,8 +92,27 @@ export default function WorkspaceHomeScreen() {
   // instead of recreating the activity. Treat that as "return to a clean workspace".
   useEffect(() => {
     const subscription = addListener('onHomePressed', () => {
-      setSwitcherVisible(false);
       goToWorkspace();
+    });
+    return () => subscription.remove();
+  }, [goToWorkspace]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background' && pageRef.current !== 0) {
+        goToWorkspace(false);
+      }
+    });
+    return () => subscription.remove();
+  }, [goToWorkspace]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (pageRef.current !== 0) {
+        goToWorkspace(true);
+        return true;
+      }
+      return false;
     });
     return () => subscription.remove();
   }, [goToWorkspace]);
@@ -98,103 +126,134 @@ export default function WorkspaceHomeScreen() {
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
       if (pageRef.current !== 0) {
-        pageRef.current = 0;
-        pagerRef.current?.scrollTo({ x: 0, animated: false });
+        goToWorkspace(false);
       }
 
       return () => cancelAnimationFrame(frame);
-    }, [syncStatus])
+    }, [goToWorkspace, syncStatus])
   );
 
-  const items = useMemo<AppGridItem[]>(() => {
-    if (!activeWorkspace) {
-      return [];
-    }
-    return activeWorkspace.appPackages.map((packageName) => {
-      const app = appsByPackage.get(packageName);
-      // Before the list resolves, render no text at all: showing the package name here is what
-      // made `com.whatsapp` flash before "WhatsApp".
-      const label = app ? app.label : ready ? packageName : null;
-      return {
-        packageName,
-        label,
-        unavailable: ready && !app,
-      };
-    });
-  }, [activeWorkspace, appsByPackage, ready]);
+  const workspaceTiles = useMemo<WorkspaceTileItem[]>(
+    () =>
+      workspaces.map((workspace) => ({
+        id: workspace.id,
+        name: workspace.name,
+        icon: workspace.icon,
+        appCount: workspace.appPackages.length,
+      })),
+    [workspaces]
+  );
 
-  const handleLaunch = useCallback(
+  const homeItems = useMemo<AppGridItem[]>(
+    () =>
+      homeApps.map((packageName) => {
+        const app = appsByPackage.get(packageName);
+        // Before the list resolves, render no text at all: showing the package name here is what
+        // made `com.whatsapp` flash before "WhatsApp".
+        const label = app ? app.label : ready ? packageName : null;
+        return {
+          packageName,
+          label,
+          unavailable: ready && !app,
+        };
+      }),
+    [homeApps, appsByPackage, ready]
+  );
+
+  const allAppItems = useMemo<AllAppsItem[]>(
+    () =>
+      apps.map((app) => ({
+        packageName: app.packageName,
+        label: app.label,
+      })),
+    [apps]
+  );
+
+  const handleLaunchHomeApp = useCallback(
     async (item: AppGridItem) => {
       const app = appsByPackage.get(item.packageName);
       if (!app) {
-        router.push('/workspace/manage');
+        router.push('/picker');
         return;
       }
       const launched = await launchApp(app.packageName, app.activityName);
       if (!launched) {
-        router.push('/workspace/manage');
+        router.push('/picker');
       }
     },
     [appsByPackage, router]
   );
 
-  const handleLongPress = useCallback(
+  const handleLongPressHomeApp = useCallback(
     (item: AppGridItem) => {
-      if (!activeWorkspace) {
+      setHomeApps(homeApps.filter((name) => name !== item.packageName));
+    },
+    [homeApps, setHomeApps]
+  );
+
+  const handleLaunchInstalledApp = useCallback(
+    async (packageName: string) => {
+      const app = appsByPackage.get(packageName);
+      if (!app) {
         return;
       }
-      setWorkspaceApps(
-        activeWorkspace.id,
-        activeWorkspace.appPackages.filter((name) => name !== item.packageName)
-      );
+      await launchApp(app.packageName, app.activityName);
     },
-    [activeWorkspace, setWorkspaceApps]
+    [appsByPackage]
   );
 
-  const openPicker = useCallback(() => {
-    if (!activeWorkspace) {
-      return;
-    }
-    router.push(`/picker?workspaceId=${activeWorkspace.id}`);
-  }, [activeWorkspace, router]);
-
-  const enterAllApps = useCallback(() => {
-    router.push('/all-apps');
+  const openHomePicker = useCallback(() => {
+    router.push('/picker');
   }, [router]);
 
-  const openSettings = useCallback(() => {
-    router.push('/settings');
-  }, [router]);
-
-  const openSwitcher = useCallback(() => setSwitcherVisible(true), []);
-  const closeSwitcher = useCallback(() => setSwitcherVisible(false), []);
-
-  const handleSelectWorkspace = useCallback(
+  const openWorkspaceFolder = useCallback(
     (id: string) => {
-      setActiveWorkspace(id);
-      setSwitcherVisible(false);
+      router.push(`/workspace/folder?workspaceId=${id}`);
     },
-    [setActiveWorkspace]
+    [router]
   );
 
-  const handleCreateWorkspace = useCallback(() => {
-    setSwitcherVisible(false);
-    router.push('/workspace/new');
+  const openWorkspaceManage = useCallback(
+    (id: string) => {
+      router.push(`/workspace/manage?workspaceId=${id}`);
+    },
+    [router]
+  );
+
+  const openOptions = useCallback(() => {
+    Keyboard.dismiss();
+    router.push('/options');
   }, [router]);
 
-  const handleManageWorkspace = useCallback(() => {
-    setSwitcherVisible(false);
-    router.push('/settings');
-  }, [router]);
+  const handleGateSolved = useCallback(() => {
+    setAllAppsUnlocked(true);
+  }, []);
 
   const handlePageSettled = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      pageRef.current = Math.round(event.nativeEvent.contentOffset.x / width);
+      const nextPage = width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0;
+      const previousPage = pageRef.current;
+      pageRef.current = nextPage;
+      if (nextPage === 0 && previousPage !== 0) {
+        Keyboard.dismiss();
+        resetGate();
+      }
     },
-    [width]
+    [resetGate, width]
   );
 
-  const gate = useMemo(() => <ChallengeGate onSolved={enterAllApps} />, [enterAllApps]);
+  const folderHeader = useMemo(() => {
+    if (workspaceTiles.length === 0) {
+      return undefined;
+    }
+    return (
+      <WorkspaceGrid
+        workspaces={workspaceTiles}
+        onPressWorkspace={openWorkspaceFolder}
+        onLongPressWorkspace={openWorkspaceManage}
+      />
+    );
+  }, [workspaceTiles, openWorkspaceFolder, openWorkspaceManage]);
 
   return (
     <ThemedView style={styles.container}>
@@ -205,20 +264,12 @@ export default function WorkspaceHomeScreen() {
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
+        keyboardShouldPersistTaps="handled"
         onMomentumScrollEnd={handlePageSettled}
         style={styles.pager}>
         <View style={pageStyle}>
           <Screen>
-            <ScreenHeader
-              title={activeWorkspace?.name ?? 'Workspace'}
-              onPressTitle={openSwitcher}
-              titleAccessibilityLabel={`Current workspace: ${
-                activeWorkspace?.name ?? 'none'
-              }. Open workspace switcher`}
-              actionLabel="Options"
-              onAction={goToOptions}
-              actionAccessibilityLabel="Open options"
-            />
+            <ScreenHeader title="Home" />
 
             {isNativeAvailable && !isDefaultLauncher ? (
               <Pressable
@@ -242,13 +293,17 @@ export default function WorkspaceHomeScreen() {
 
             <View style={styles.list}>
               <AppGrid
-                items={items}
+                items={homeItems}
                 showIcons={settings.showIcons}
-                onPressItem={handleLaunch}
-                onLongPressItem={handleLongPress}
-                emptyMessage="No apps yet. Tap to add."
-                onPressEmpty={openPicker}
-                footer={gate}
+                onPressItem={handleLaunchHomeApp}
+                onLongPressItem={handleLongPressHomeApp}
+                emptyMessage={
+                  workspaceTiles.length > 0
+                    ? 'No home apps yet. Tap to add.'
+                    : 'No apps yet. Tap to add.'
+                }
+                onPressEmpty={openHomePicker}
+                header={folderHeader}
               />
             </View>
 
@@ -264,26 +319,22 @@ export default function WorkspaceHomeScreen() {
         </View>
 
         <View style={pageStyle}>
-          <OptionsPanel
-            onAddApps={openPicker}
-            onOpenSettings={openSettings}
-            onCreateWorkspace={goToWorkspace}
-            onClose={goToWorkspace}
-          />
+          <Screen>
+            <ScreenHeader
+              title="All apps"
+              actionLabel="Options"
+              onAction={openOptions}
+              actionAccessibilityLabel="Open options"
+            />
+
+            {allAppsUnlocked ? (
+              <AllAppsPanel items={allAppItems} onPressApp={handleLaunchInstalledApp} />
+            ) : (
+              <ChallengeGate key={gateResetKey} onSolved={handleGateSolved} />
+            )}
+          </Screen>
         </View>
       </ScrollView>
-
-      {switcherVisible ? (
-        <WorkspaceSwitcher
-          visible
-          workspaces={workspaces}
-          activeWorkspaceId={activeWorkspace?.id ?? null}
-          onSelect={handleSelectWorkspace}
-          onCreate={handleCreateWorkspace}
-          onManage={handleManageWorkspace}
-          onClose={closeSwitcher}
-        />
-      ) : null}
     </ThemedView>
   );
 }

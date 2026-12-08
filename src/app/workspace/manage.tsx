@@ -1,29 +1,33 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen, ScreenHeader } from '@/components/screen';
+import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
+import { WorkspaceIconPicker } from '@/components/workspace-icon-picker';
 import { Radii, Spacing } from '@/constants/theme';
+import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { useApps } from '@/features/apps/apps-provider';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function ManageWorkspaceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
+  const keyboardHeight = useKeyboardHeight();
 
   const params = useLocalSearchParams<{ workspaceId?: string }>();
-  const { workspaces, activeWorkspace, renameWorkspace, deleteWorkspace, setWorkspaceApps } =
-    useWorkspaces();
+  const { workspaces, updateWorkspace, deleteWorkspace, setWorkspaceApps } = useWorkspaces();
   const { appsByPackage } = useApps();
 
-  const workspace =
-    workspaces.find((candidate) => candidate.id === params.workspaceId) ?? activeWorkspace;
+  const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);
 
   const [name, setName] = useState(workspace?.name ?? '');
+  const [icon, setIcon] = useState<WorkspaceIconId>(workspace?.icon ?? DEFAULT_WORKSPACE_ICON);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const unavailable = useMemo(() => {
@@ -46,11 +50,12 @@ export default function ManageWorkspaceScreen() {
     );
   }
 
-  const canSave = name.trim().length > 0 && name.trim() !== workspace.name;
+  const trimmed = name.trim();
+  const canSave = trimmed.length > 0 && (trimmed !== workspace.name || icon !== workspace.icon);
 
   const save = () => {
     if (canSave) {
-      renameWorkspace(workspace.id, name);
+      updateWorkspace(workspace.id, { name: trimmed, icon });
     }
     router.back();
   };
@@ -65,17 +70,18 @@ export default function ManageWorkspaceScreen() {
 
   const remove = () => {
     deleteWorkspace(workspace.id);
-    router.back();
+    router.dismissTo('/');
   };
 
   return (
     <Screen>
       <ScreenHeader title="Edit workspace" actionLabel="Cancel" onAction={() => router.back()} />
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled">
+      <ThemedScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        scrollbarInsetBottom={keyboardHeight}
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
           NAME
         </ThemedText>
@@ -91,6 +97,12 @@ export default function ManageWorkspaceScreen() {
           style={[styles.input, { backgroundColor: theme.backgroundElement, color: theme.text }]}
           accessibilityLabel="Workspace name"
         />
+
+        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+          ICON
+        </ThemedText>
+
+        <WorkspaceIconPicker selected={icon} onSelect={setIcon} />
 
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
           APPS
@@ -143,14 +155,24 @@ export default function ManageWorkspaceScreen() {
               onPress={remove}
               accessibilityRole="button"
               accessibilityLabel="Confirm deleting this workspace"
-              style={({ pressed }) => [styles.button, styles.flex, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                styles.button,
+                styles.flex,
+                { borderColor: theme.border },
+                pressed && styles.pressed,
+              ]}>
               <ThemedText type="small">Delete permanently</ThemedText>
             </Pressable>
             <Pressable
               onPress={() => setConfirmingDelete(false)}
               accessibilityRole="button"
               accessibilityLabel="Keep this workspace"
-              style={({ pressed }) => [styles.button, styles.flex, pressed && styles.pressed]}>
+              style={({ pressed }) => [
+                styles.button,
+                styles.flex,
+                { borderColor: theme.border },
+                pressed && styles.pressed,
+              ]}>
               <ThemedText type="small" themeColor="textSecondary">
                 Keep
               </ThemedText>
@@ -171,7 +193,7 @@ export default function ManageWorkspaceScreen() {
             </ThemedText>
           </Pressable>
         )}
-      </ScrollView>
+      </ThemedScrollView>
 
       <Pressable
         onPress={save}
@@ -188,10 +210,7 @@ export default function ManageWorkspaceScreen() {
           },
           pressed && canSave && styles.pressed,
         ]}>
-        <ThemedText
-          type="smallBold"
-          themeColor={canSave ? 'text' : 'textTertiary'}
-          style={canSave ? styles.submitLabel : undefined}>
+        <ThemedText type="smallBold" themeColor={canSave ? 'onAccent' : 'textTertiary'}>
           Save
         </ThemedText>
       </Pressable>
@@ -202,7 +221,6 @@ export default function ManageWorkspaceScreen() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.five,
     gap: Spacing.two,
   },
   sectionHeading: {
@@ -235,9 +253,6 @@ const styles = StyleSheet.create({
   submit: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  submitLabel: {
-    color: '#FFFFFF',
   },
   pressed: {
     opacity: 0.55,

@@ -145,7 +145,7 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
         ) : null}
       </View>
 
-      <View style={styles.listWrapper}>
+      <View style={styles.listWrapper} onLayout={handleLayout}>
         <Animated.FlatList
           ref={listRef}
           data={visibleItems}
@@ -158,7 +158,6 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
           ]}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
-          onLayout={handleLayout}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
           onEndReached={hasMore ? loadMore : undefined}

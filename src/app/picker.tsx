@@ -246,7 +246,7 @@ export default function PickerScreen() {
         </ThemedText>
       </Pressable>
 
-      <View style={styles.listWrapper}>
+      <View style={styles.listWrapper} onLayout={handleLayout}>
         <Animated.FlatList
           ref={listRef}
           data={visibleItems}
@@ -259,7 +259,6 @@ export default function PickerScreen() {
           ]}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
-          onLayout={handleLayout}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
           onEndReached={hasMore ? loadMore : undefined}

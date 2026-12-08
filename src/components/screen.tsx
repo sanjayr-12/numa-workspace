@@ -1,10 +1,13 @@
+import { Image, type ImageSource } from 'expo-image';
 import { memo, PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Grid, MaxContentWidth, Spacing } from '@/constants/theme';
+import { UI_ICONS } from '@/constants/ui-icons';
+import { useTheme } from '@/hooks/use-theme';
 
 type ScreenProps = PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
@@ -31,12 +34,12 @@ type ScreenHeaderProps = {
   title: string;
   onPressTitle?: () => void;
   titleAccessibilityLabel?: string;
+  onBack?: () => void;
+  backAccessibilityLabel?: string;
   actionLabel?: string;
+  actionIcon?: ImageSource;
   onAction?: () => void;
   actionAccessibilityLabel?: string;
-  secondaryActionLabel?: string;
-  onSecondaryAction?: () => void;
-  secondaryActionAccessibilityLabel?: string;
 };
 
 /**
@@ -47,65 +50,84 @@ export const ScreenHeader = memo(function ScreenHeader({
   title,
   onPressTitle,
   titleAccessibilityLabel,
+  onBack,
+  backAccessibilityLabel,
   actionLabel,
+  actionIcon,
   onAction,
   actionAccessibilityLabel,
-  secondaryActionLabel,
-  onSecondaryAction,
-  secondaryActionAccessibilityLabel,
 }: ScreenHeaderProps) {
-  const hasSecondary = Boolean(secondaryActionLabel && onSecondaryAction);
-  const hasPrimary = Boolean(actionLabel && onAction);
+  const theme = useTheme();
+  const hasAction = Boolean(onAction && (actionIcon || actionLabel));
 
   return (
     <View style={styles.header}>
-      {onPressTitle ? (
-        <Pressable
-          onPress={onPressTitle}
-          accessibilityRole="button"
-          accessibilityLabel={titleAccessibilityLabel ?? title}
-          hitSlop={Spacing.two}
-          style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}>
-          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-            {title}
-          </ThemedText>
-        </Pressable>
-      ) : (
-        <View style={styles.titleButton}>
-          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-            {title}
-          </ThemedText>
-        </View>
-      )}
+      <View style={styles.leading}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={backAccessibilityLabel ?? 'Back'}
+            hitSlop={Spacing.two}
+            style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+            <Image
+              source={UI_ICONS.arrowLeft}
+              style={styles.headerIcon}
+              tintColor={theme.text}
+              contentFit="contain"
+              transition={0}
+            />
+          </Pressable>
+        ) : null}
 
-      {hasSecondary || hasPrimary ? (
-        <View style={styles.actions}>
-          {hasSecondary ? (
-            <Pressable
-              onPress={onSecondaryAction}
-              accessibilityRole="button"
-              accessibilityLabel={secondaryActionAccessibilityLabel ?? secondaryActionLabel}
-              hitSlop={Spacing.two}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {secondaryActionLabel}
-              </ThemedText>
-            </Pressable>
-          ) : null}
+        {onPressTitle ? (
+          <Pressable
+            onPress={onPressTitle}
+            accessibilityRole="button"
+            accessibilityLabel={titleAccessibilityLabel ?? title}
+            hitSlop={Spacing.two}
+            style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}>
+            <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+              {title}
+            </ThemedText>
+          </Pressable>
+        ) : (
+          <View style={styles.titleButton}>
+            <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+              {title}
+            </ThemedText>
+          </View>
+        )}
+      </View>
 
-          {hasPrimary ? (
-            <Pressable
-              onPress={onAction}
-              accessibilityRole="button"
-              accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
-              hitSlop={Spacing.two}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {actionLabel}
-              </ThemedText>
-            </Pressable>
-          ) : null}
-        </View>
+      {hasAction ? (
+        actionIcon ? (
+          <Pressable
+            onPress={onAction}
+            accessibilityRole="button"
+            accessibilityLabel={actionAccessibilityLabel ?? actionLabel ?? 'Action'}
+            hitSlop={Spacing.two}
+            style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}>
+            <Image
+              source={actionIcon}
+              style={styles.headerIcon}
+              tintColor={theme.text}
+              contentFit="contain"
+              transition={0}
+            />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={onAction}
+            accessibilityRole="button"
+            accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
+            hitSlop={Spacing.two}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {actionLabel}
+            </ThemedText>
+          </Pressable>
+        )
       ) : null}
     </View>
   );
@@ -130,22 +152,41 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
     paddingBottom: Spacing.three,
   },
+  leading: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    marginLeft: -Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   titleButton: {
     flexShrink: 1,
   },
   title: {
     flexShrink: 1,
   },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
   action: {
     minHeight: 44,
     minWidth: 44,
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  iconAction: {
+    width: 44,
+    height: 44,
+    marginRight: -Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerIcon: {
+    width: Grid.headerIconSize,
+    height: Grid.headerIconSize,
   },
   pressed: {
     opacity: 0.55,

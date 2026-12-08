@@ -33,15 +33,12 @@ export function ThemedScrollView({
   );
 
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, style]} onLayout={handleLayout}>
       <Animated.ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onLayout={(event) => {
-          handleLayout(event);
-          onLayout?.(event);
-        }}
+        onLayout={onLayout}
         onContentSizeChange={(width, height) => {
           handleContentSizeChange(width, height);
           onContentSizeChange?.(width, height);

@@ -48,6 +48,7 @@ export const Grid = {
   listIconSize: 28,
   skeletonLabelWidth: 120,
   skeletonLabelHeight: 14,
+  headerIconSize: 22,
   folderIconSize: 22,
   pickerIconSize: 20,
   pickerOptionSize: 48,
@@ -61,7 +62,7 @@ export const ScrollbarMetrics = {
   minThumbHeight: 36,
   insetRight: 4,
   insetVertical: 8,
-  overflowEpsilon: 2,
+  overflowEpsilon: 8,
 } as const;
 
 export const Radii = {

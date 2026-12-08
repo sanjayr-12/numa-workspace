@@ -239,8 +239,9 @@ all of Settings.
 
 Home shows the user's created workspace folders as a monochrome grid (`2` columns for up to 4
 workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. Tapping a
-workspace opens its dedicated folder screen (`/workspace/folder`) with an explicit header `Back`
-button and native back support.
+workspace opens its dedicated folder screen (`/workspace/folder`) with a monochrome Back icon
+button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in
+`Options` (and via long-pressing a folder tile on Home).
 
 Two deliberate paths leave the Home surface:
 

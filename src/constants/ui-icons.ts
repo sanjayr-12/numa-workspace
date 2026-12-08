@@ -1,0 +1,6 @@
+import type { ImageSource } from 'expo-image';
+
+export const UI_ICONS = {
+  arrowLeft: require('@/assets/icons/arrow-left.png') as ImageSource,
+  plus: require('@/assets/icons/plus.png') as ImageSource,
+} as const;

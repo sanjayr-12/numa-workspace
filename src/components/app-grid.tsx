@@ -177,7 +177,7 @@ export function AppGrid({
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={handleLayout}>
       <Animated.FlatList
         ref={listRef}
         data={visibleItems}
@@ -187,7 +187,6 @@ export function AppGrid({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        onLayout={handleLayout}
         onContentSizeChange={handleContentSizeChange}
         onScroll={handleScroll}
         onEndReached={hasMore ? loadMore : undefined}

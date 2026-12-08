@@ -1,10 +1,23 @@
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
-import { OptionsPanel } from '@/components/options-panel';
+import { OptionsPanel, type WorkspaceOptionItem } from '@/components/options-panel';
+import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
 export default function OptionsScreen() {
   const router = useRouter();
+  const { workspaces } = useWorkspaces();
+
+  const workspaceItems = useMemo<WorkspaceOptionItem[]>(
+    () =>
+      workspaces.map((workspace) => ({
+        id: workspace.id,
+        name: workspace.name,
+        icon: workspace.icon,
+        appCount: workspace.appPackages.length,
+      })),
+    [workspaces]
+  );
 
   const addApps = useCallback(() => {
     router.push('/picker');
@@ -13,6 +26,13 @@ export default function OptionsScreen() {
   const createWorkspace = useCallback(() => {
     router.push('/workspace/new');
   }, [router]);
+
+  const editWorkspace = useCallback(
+    (id: string) => {
+      router.push(`/workspace/manage?workspaceId=${id}`);
+    },
+    [router]
+  );
 
   const openSettings = useCallback(() => {
     router.push('/settings');
@@ -24,8 +44,10 @@ export default function OptionsScreen() {
 
   return (
     <OptionsPanel
+      workspaces={workspaceItems}
       onAddApps={addApps}
       onCreateWorkspace={createWorkspace}
+      onEditWorkspace={editWorkspace}
       onOpenSettings={openSettings}
       onClose={close}
     />

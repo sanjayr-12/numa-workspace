@@ -7,6 +7,7 @@ import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
+import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
 import { launchApp } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
@@ -41,13 +42,6 @@ export default function WorkspaceFolderScreen() {
     router.back();
   }, [router]);
 
-  const openManage = useCallback(() => {
-    if (!workspaceId) {
-      return;
-    }
-    router.push(`/workspace/manage?workspaceId=${workspaceId}`);
-  }, [router, workspaceId]);
-
   const openPicker = useCallback(() => {
     if (!workspaceId) {
       return;
@@ -62,7 +56,7 @@ export default function WorkspaceFolderScreen() {
       }
       const app = appsByPackage.get(item.packageName);
       if (!app) {
-        router.push(`/workspace/manage?workspaceId=${workspaceId}`);
+        router.push(`/picker?workspaceId=${workspaceId}`);
         return;
       }
       const launched = await launchApp(app.packageName, app.activityName);
@@ -86,7 +80,7 @@ export default function WorkspaceFolderScreen() {
   if (!workspace) {
     return (
       <Screen>
-        <ScreenHeader title="Workspace" actionLabel="Back" onAction={goBack} />
+        <ScreenHeader title="Workspace" onBack={goBack} backAccessibilityLabel="Go back to home" />
         <View style={styles.missing}>
           <ThemedText type="small" themeColor="textTertiary">
             This workspace no longer exists.
@@ -100,12 +94,11 @@ export default function WorkspaceFolderScreen() {
     <Screen>
       <ScreenHeader
         title={workspace.name}
-        secondaryActionLabel="Edit"
-        onSecondaryAction={openManage}
-        secondaryActionAccessibilityLabel={`Edit ${workspace.name}`}
-        actionLabel="Back"
-        onAction={goBack}
-        actionAccessibilityLabel="Go back to home"
+        onBack={goBack}
+        backAccessibilityLabel="Go back to home"
+        actionIcon={UI_ICONS.plus}
+        onAction={openPicker}
+        actionAccessibilityLabel={`Add apps to ${workspace.name}`}
       />
 
       <View style={[styles.list, { paddingBottom: insets.bottom }]}>

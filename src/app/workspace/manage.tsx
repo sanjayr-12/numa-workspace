@@ -70,7 +70,11 @@ export default function ManageWorkspaceScreen() {
 
   const remove = () => {
     deleteWorkspace(workspace.id);
-    router.dismissTo('/');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/');
+    }
   };
 
   return (

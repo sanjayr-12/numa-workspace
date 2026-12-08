@@ -14,10 +14,14 @@ export type DefaultLauncherResultEvent = {
   granted: boolean;
 };
 
+export type AppsChangedEvent = {
+  packages: string[];
+};
+
 export type WorkspaceLauncherModuleEvents = {
   onHomePressed: () => void;
   onDefaultLauncherResult: (params: DefaultLauncherResultEvent) => void;
-  onAppsChanged: () => void;
+  onAppsChanged: (params?: AppsChangedEvent) => void;
 };
 
 export type WorkspaceLauncherNativeModule = {

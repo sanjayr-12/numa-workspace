@@ -41,7 +41,7 @@ export default function NewWorkspaceScreen() {
       <ScreenHeader title="New workspace" actionLabel="Cancel" onAction={() => router.back()} />
 
       <ThemedScrollView
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
         keyboardDismissMode="on-drag"
         scrollbarInsetBottom={keyboardHeight}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>

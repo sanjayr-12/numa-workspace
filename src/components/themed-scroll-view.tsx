@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import {
-  ScrollView,
+  Animated,
   StyleSheet,
   View,
   type ScrollViewInstance,
@@ -9,7 +9,7 @@ import {
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 
-type ThemedScrollViewProps = Omit<ScrollViewProps, 'showsVerticalScrollIndicator'> & {
+type ThemedScrollViewProps = Omit<ScrollViewProps, 'showsVerticalScrollIndicator' | 'onScroll'> & {
   scrollbarInsetBottom?: number;
 };
 
@@ -19,7 +19,6 @@ export function ThemedScrollView({
   scrollbarInsetBottom,
   onLayout,
   onContentSizeChange,
-  onScroll,
   ...rest
 }: ThemedScrollViewProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -35,7 +34,7 @@ export function ThemedScrollView({
 
   return (
     <View style={[styles.container, style]}>
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -47,13 +46,10 @@ export function ThemedScrollView({
           handleContentSizeChange(width, height);
           onContentSizeChange?.(width, height);
         }}
-        onScroll={(event) => {
-          handleScroll(event);
-          onScroll?.(event);
-        }}
+        onScroll={handleScroll}
         {...rest}>
         {children}
-      </ScrollView>
+      </Animated.ScrollView>
       <Scrollbar {...scrollbarProps} />
     </View>
   );

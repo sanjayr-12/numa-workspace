@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -34,10 +34,18 @@ const WorkspaceTile = memo(function WorkspaceTile({
   const theme = useTheme();
   const countLabel = workspace.appCount === 1 ? '1 app' : `${workspace.appCount} apps`;
 
+  const handlePress = useCallback(() => {
+    onPress(workspace.id);
+  }, [onPress, workspace.id]);
+
+  const handleLongPress = useCallback(() => {
+    onLongPress(workspace.id);
+  }, [onLongPress, workspace.id]);
+
   return (
     <Pressable
-      onPress={() => onPress(workspace.id)}
-      onLongPress={() => onLongPress(workspace.id)}
+      onPress={handlePress}
+      onLongPress={handleLongPress}
       accessibilityRole="button"
       accessibilityLabel={`${workspace.name} workspace, ${countLabel}`}
       style={({ pressed }) => [

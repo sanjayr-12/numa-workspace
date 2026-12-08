@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Screen, ScreenHeader } from '@/components/screen';
@@ -17,24 +17,34 @@ import { useTheme } from '@/hooks/use-theme';
 const PICKER_ROW_HEIGHT = 56;
 
 type PickerRowProps = {
-  app: InstalledApp;
+  packageName: string;
+  label: string;
   selected: boolean;
   onToggle: (packageName: string) => void;
 };
 
-const PickerRow = memo(function PickerRow({ app, selected, onToggle }: PickerRowProps) {
+const PickerRow = memo(function PickerRow({
+  packageName,
+  label,
+  selected,
+  onToggle,
+}: PickerRowProps) {
   const theme = useTheme();
+
+  const handlePress = useCallback(() => {
+    onToggle(packageName);
+  }, [onToggle, packageName]);
 
   return (
     <Pressable
-      onPress={() => onToggle(app.packageName)}
+      onPress={handlePress}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
-      accessibilityLabel={app.label}
+      accessibilityLabel={label}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.rowLabel}>
         <ThemedText type="small" numberOfLines={1}>
-          {app.label}
+          {label}
         </ThemedText>
       </View>
 
@@ -98,6 +108,7 @@ export default function PickerScreen() {
   }, [apps, query, showSystem]);
 
   const paginationKey = `${query}-${showSystem}`;
+  const prevPaginationKeyRef = useRef(paginationKey);
   const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(
     filtered,
     paginationKey
@@ -107,14 +118,21 @@ export default function PickerScreen() {
     listRef.current?.scrollToOffset({ offset, animated: false });
   }, []);
 
-  const { handleLayout, handleContentSizeChange, handleScroll, scrollbarProps } = useScrollbar(
-    scrollToOffset,
-    { insetBottom: keyboardHeight + Spacing.two }
-  );
+  const {
+    handleLayout,
+    handleContentSizeChange,
+    handleScroll,
+    resetScrollPosition,
+    scrollbarProps,
+  } = useScrollbar(scrollToOffset, { insetBottom: keyboardHeight + Spacing.two });
 
   useEffect(() => {
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [paginationKey]);
+    if (prevPaginationKeyRef.current === paginationKey) {
+      return;
+    }
+    prevPaginationKeyRef.current = paginationKey;
+    resetScrollPosition();
+  }, [paginationKey, resetScrollPosition]);
 
   const toggle = useCallback((packageName: string) => {
     setSelected((current) => {
@@ -158,9 +176,30 @@ export default function PickerScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: InstalledApp }) => (
-      <PickerRow app={item} selected={selected.has(item.packageName)} onToggle={toggle} />
+      <PickerRow
+        packageName={item.packageName}
+        label={item.label}
+        selected={selected.has(item.packageName)}
+        onToggle={toggle}
+      />
     ),
     [selected, toggle]
+  );
+
+  const listFooter = useMemo(
+    () =>
+      hasMore ? (
+        <Pressable
+          onPress={loadMore}
+          accessibilityRole="button"
+          accessibilityLabel={`Show ${remainingCount} more apps`}
+          style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
+          <ThemedText type="small" themeColor="textTertiary">
+            Show more ({remainingCount})
+          </ThemedText>
+        </Pressable>
+      ) : undefined,
+    [hasMore, loadMore, remainingCount]
   );
 
   return (
@@ -208,7 +247,7 @@ export default function PickerScreen() {
       </Pressable>
 
       <View style={styles.listWrapper}>
-        <FlatList
+        <Animated.FlatList
           ref={listRef}
           data={visibleItems}
           keyExtractor={keyExtractor}
@@ -225,7 +264,7 @@ export default function PickerScreen() {
           onScroll={handleScroll}
           onEndReached={hasMore ? loadMore : undefined}
           onEndReachedThreshold={0.4}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews
           initialNumToRender={14}
@@ -237,19 +276,7 @@ export default function PickerScreen() {
               No matching apps.
             </ThemedText>
           }
-          ListFooterComponent={
-            hasMore ? (
-              <Pressable
-                onPress={loadMore}
-                accessibilityRole="button"
-                accessibilityLabel={`Show ${remainingCount} more apps`}
-                style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
-                <ThemedText type="small" themeColor="textTertiary">
-                  Show more ({remainingCount})
-                </ThemedText>
-              </Pressable>
-            ) : undefined
-          }
+          ListFooterComponent={listFooter}
         />
         <Scrollbar {...scrollbarProps} />
       </View>

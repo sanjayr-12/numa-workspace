@@ -36,12 +36,14 @@ import {
 } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
+const BACKGROUND_GATE_RESET_DELAY_MS = 350;
+
 export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { width } = useWindowDimensions();
 
-  const { homeApps, workspaces, setHomeApps, onboarded, settings } = useWorkspaces();
+  const { homeApps, workspaces, removeHomeApp, onboarded, settings } = useWorkspaces();
   const { apps, appsByPackage, ready } = useApps();
 
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(
@@ -52,8 +54,17 @@ export default function WorkspaceHomeScreen() {
 
   const pagerRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appStateRef = useRef(AppState.currentState);
 
   const pageStyle = useMemo(() => ({ width }), [width]);
+
+  const clearResetTimer = useCallback(() => {
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  }, []);
 
   const resetGate = useCallback(() => {
     setAllAppsUnlocked(false);
@@ -62,15 +73,16 @@ export default function WorkspaceHomeScreen() {
 
   const goToWorkspace = useCallback(
     (animated = true) => {
+      clearResetTimer();
+      if (pageRef.current === 0) {
+        return;
+      }
       Keyboard.dismiss();
-      const wasOnGatePage = pageRef.current !== 0;
       pageRef.current = 0;
       pagerRef.current?.scrollTo({ x: 0, animated });
-      if (wasOnGatePage) {
-        resetGate();
-      }
+      resetGate();
     },
-    [resetGate]
+    [clearResetTimer, resetGate]
   );
 
   useEffect(() => {
@@ -84,8 +96,12 @@ export default function WorkspaceHomeScreen() {
   }, []);
 
   useEffect(() => {
+    const frame = requestAnimationFrame(syncStatus);
     const subscription = addListener('onDefaultLauncherResult', syncStatus);
-    return () => subscription.remove();
+    return () => {
+      cancelAnimationFrame(frame);
+      subscription.remove();
+    };
   }, [syncStatus]);
 
   // With launchMode="singleTask", pressing Home while already here delivers onNewIntent
@@ -97,14 +113,35 @@ export default function WorkspaceHomeScreen() {
     return () => subscription.remove();
   }, [goToWorkspace]);
 
+  // Defer the gate reset slightly on background so opening an app from All Apps does not compete
+  // with React re-renders or scroll work during the launch transition.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+
       if (nextState === 'background' && pageRef.current !== 0) {
-        goToWorkspace(false);
+        clearResetTimer();
+        resetTimerRef.current = setTimeout(() => {
+          resetTimerRef.current = null;
+          goToWorkspace(false);
+        }, BACKGROUND_GATE_RESET_DELAY_MS);
+        return;
+      }
+
+      if (nextState === 'active' && prevState !== 'active') {
+        clearResetTimer();
+        if (pageRef.current !== 0) {
+          goToWorkspace(false);
+        }
+        syncStatus();
       }
     });
-    return () => subscription.remove();
-  }, [goToWorkspace]);
+    return () => {
+      clearResetTimer();
+      subscription.remove();
+    };
+  }, [clearResetTimer, goToWorkspace, syncStatus]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -119,18 +156,12 @@ export default function WorkspaceHomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      // Refresh after the first frame: the call crosses the bridge, and the banner already has a
-      // cached value to render, so it must not stall the screen becoming visible.
-      const frame = requestAnimationFrame(syncStatus);
-
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
       if (pageRef.current !== 0) {
         goToWorkspace(false);
       }
-
-      return () => cancelAnimationFrame(frame);
-    }, [goToWorkspace, syncStatus])
+    }, [goToWorkspace])
   );
 
   const workspaceTiles = useMemo<WorkspaceTileItem[]>(
@@ -186,9 +217,9 @@ export default function WorkspaceHomeScreen() {
 
   const handleLongPressHomeApp = useCallback(
     (item: AppGridItem) => {
-      setHomeApps(homeApps.filter((name) => name !== item.packageName));
+      removeHomeApp(item.packageName);
     },
-    [homeApps, setHomeApps]
+    [removeHomeApp]
   );
 
   const handleLaunchInstalledApp = useCallback(
@@ -264,7 +295,7 @@ export default function WorkspaceHomeScreen() {
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
         onMomentumScrollEnd={handlePageSettled}
         style={styles.pager}>
         <View style={pageStyle}>

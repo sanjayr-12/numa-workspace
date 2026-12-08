@@ -142,6 +142,20 @@ export function subscribeIcon(packageName: string, listener: () => void): () => 
   };
 }
 
+export function invalidateIconsForPackages(packageNames: readonly string[]): void {
+  for (const packageName of packageNames) {
+    cache.delete(keyFor(packageName, true));
+    cache.delete(keyFor(packageName, false));
+    pending.delete(keyFor(packageName, true));
+    pending.delete(keyFor(packageName, false));
+    queue.delete(packageName);
+    if (listeners.has(packageName)) {
+      notify(packageName);
+      requestIcon(packageName);
+    }
+  }
+}
+
 export function clearIconCache(): void {
   cache.clear();
   pending.clear();

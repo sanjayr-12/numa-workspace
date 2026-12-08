@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
@@ -28,9 +28,13 @@ type AllAppsRowProps = {
 };
 
 const AllAppsRow = memo(function AllAppsRow({ label, packageName, onPress }: AllAppsRowProps) {
+  const handlePress = useCallback(() => {
+    onPress(packageName);
+  }, [onPress, packageName]);
+
   return (
     <Pressable
-      onPress={() => onPress(packageName)}
+      onPress={handlePress}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
@@ -56,6 +60,7 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
 
   const [query, setQuery] = useState('');
   const listRef = useRef<FlatList<AllAppsItem>>(null);
+  const prevQueryRef = useRef(query);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -74,28 +79,43 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
     listRef.current?.scrollToOffset({ offset, animated: false });
   }, []);
 
-  const { handleLayout, handleContentSizeChange, handleScroll, scrollbarProps } = useScrollbar(
-    scrollToOffset,
-    { insetBottom: insets.bottom + keyboardHeight + Spacing.two }
-  );
+  const {
+    handleLayout,
+    handleContentSizeChange,
+    handleScroll,
+    resetScrollPosition,
+    scrollbarProps,
+  } = useScrollbar(scrollToOffset, { insetBottom: insets.bottom + keyboardHeight + Spacing.two });
 
   useEffect(() => {
-    listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [query]);
-
-  const handleOpen = useCallback(
-    (packageName: string) => {
-      Keyboard.dismiss();
-      onPressApp(packageName);
-    },
-    [onPressApp]
-  );
+    if (prevQueryRef.current === query) {
+      return;
+    }
+    prevQueryRef.current = query;
+    resetScrollPosition();
+  }, [query, resetScrollPosition]);
 
   const renderItem = useCallback(
     ({ item }: { item: AllAppsItem }) => (
-      <AllAppsRow label={item.label} packageName={item.packageName} onPress={handleOpen} />
+      <AllAppsRow label={item.label} packageName={item.packageName} onPress={onPressApp} />
     ),
-    [handleOpen]
+    [onPressApp]
+  );
+
+  const listFooter = useMemo(
+    () =>
+      hasMore ? (
+        <Pressable
+          onPress={loadMore}
+          accessibilityRole="button"
+          accessibilityLabel={`Show ${remainingCount} more apps`}
+          style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
+          <ThemedText type="small" themeColor="textTertiary">
+            Show more ({remainingCount})
+          </ThemedText>
+        </Pressable>
+      ) : undefined,
+    [hasMore, loadMore, remainingCount]
   );
 
   return (
@@ -126,7 +146,7 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
       </View>
 
       <View style={styles.listWrapper}>
-        <FlatList
+        <Animated.FlatList
           ref={listRef}
           data={visibleItems}
           keyExtractor={keyExtractor}
@@ -143,7 +163,7 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
           onScroll={handleScroll}
           onEndReached={hasMore ? loadMore : undefined}
           onEndReachedThreshold={0.4}
-          keyboardShouldPersistTaps="handled"
+          keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews
           initialNumToRender={20}
@@ -154,19 +174,7 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
               No matching apps.
             </ThemedText>
           }
-          ListFooterComponent={
-            hasMore ? (
-              <Pressable
-                onPress={loadMore}
-                accessibilityRole="button"
-                accessibilityLabel={`Show ${remainingCount} more apps`}
-                style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
-                <ThemedText type="small" themeColor="textTertiary">
-                  Show more ({remainingCount})
-                </ThemedText>
-              </Pressable>
-            ) : undefined
-          }
+          ListFooterComponent={listFooter}
         />
         <Scrollbar {...scrollbarProps} />
       </View>

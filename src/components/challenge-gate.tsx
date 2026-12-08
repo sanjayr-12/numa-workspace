@@ -34,7 +34,7 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
   const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
 
-  const [challenge, setChallenge] = useState<Challenge>(generateChallenge);
+  const [challenge, setChallenge] = useState<Challenge>(() => generateChallenge());
   const [input, setInput] = useState('');
   const [wrongAttempt, setWrongAttempt] = useState(false);
   const inputRef = useRef<TextInputInstance>(null);
@@ -47,18 +47,24 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
     }
 
     // A wrong answer raises a fresh question instead of punishing the user: the goal is a pause,
-    // not a lockout.
-    setChallenge(generateChallenge());
+    // not a lockout. Keep the keyboard up so the next attempt takes a single tap.
+    setChallenge((current) => generateChallenge(current));
     setInput('');
     setWrongAttempt(true);
     inputRef.current?.focus();
   }, [challenge, input, onSolved]);
 
-  const canSubmit = input.length > 0;
+  const switchQuestion = useCallback(() => {
+    setChallenge((current) => generateChallenge(current));
+    setInput('');
+    setWrongAttempt(false);
+  }, []);
+
+  const canSubmit = input.trim().length > 0;
 
   return (
     <ThemedScrollView
-      keyboardShouldPersistTaps="handled"
+      keyboardShouldPersistTaps="always"
       keyboardDismissMode="on-drag"
       scrollbarInsetBottom={insets.bottom + keyboardHeight}
       contentContainerStyle={[
@@ -70,11 +76,7 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
       </ThemedText>
 
       <Pressable
-        onPress={() => {
-          setChallenge(generateChallenge());
-          setInput('');
-          setWrongAttempt(false);
-        }}
+        onPress={switchQuestion}
         accessibilityRole="button"
         accessibilityLabel="Show a different question"
         style={styles.question}>
@@ -87,9 +89,12 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
           value={input}
           onChangeText={(value) => {
             setInput(value.replace(/[^0-9]/g, ''));
-            setWrongAttempt(false);
+            if (wrongAttempt) {
+              setWrongAttempt(false);
+            }
           }}
           onSubmitEditing={submit}
+          submitBehavior="submit"
           keyboardType="number-pad"
           returnKeyType="done"
           maxLength={4}

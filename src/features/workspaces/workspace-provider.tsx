@@ -35,7 +35,9 @@ type Action =
   | { type: 'update'; id: string; name?: string; icon?: WorkspaceIconId }
   | { type: 'delete'; id: string }
   | { type: 'setHomeApps'; appPackages: string[] }
+  | { type: 'removeHomeApp'; packageName: string }
   | { type: 'setApps'; id: string; appPackages: string[] }
+  | { type: 'removeWorkspaceApp'; id: string; packageName: string }
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'setOnboarded'; value: boolean };
@@ -103,6 +105,15 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         homeApps: action.appPackages,
       };
     }
+    case 'removeHomeApp': {
+      if (!state.homeApps.includes(action.packageName)) {
+        return state;
+      }
+      return {
+        ...state,
+        homeApps: state.homeApps.filter((name) => name !== action.packageName),
+      };
+    }
     case 'setApps': {
       const target = state.workspaces.find((workspace) => workspace.id === action.id);
       if (!target || samePackages(target.appPackages, action.appPackages)) {
@@ -112,6 +123,23 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         ...state,
         workspaces: state.workspaces.map((workspace) =>
           workspace.id === action.id ? { ...workspace, appPackages: action.appPackages } : workspace
+        ),
+      };
+    }
+    case 'removeWorkspaceApp': {
+      const target = state.workspaces.find((workspace) => workspace.id === action.id);
+      if (!target || !target.appPackages.includes(action.packageName)) {
+        return state;
+      }
+      return {
+        ...state,
+        workspaces: state.workspaces.map((workspace) =>
+          workspace.id === action.id
+            ? {
+                ...workspace,
+                appPackages: workspace.appPackages.filter((name) => name !== action.packageName),
+              }
+            : workspace
         ),
       };
     }
@@ -153,7 +181,9 @@ type WorkspaceContextValue = WorkspaceState & {
   updateWorkspace: (id: string, patch: { name?: string; icon?: WorkspaceIconId }) => void;
   deleteWorkspace: (id: string) => void;
   setHomeApps: (appPackages: string[]) => void;
+  removeHomeApp: (packageName: string) => void;
   setWorkspaceApps: (id: string, appPackages: string[]) => void;
+  removeWorkspaceApp: (id: string, packageName: string) => void;
   toggleIcons: () => void;
   toggleGreyscale: () => void;
   completeOnboarding: () => void;
@@ -197,8 +227,16 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'setHomeApps', appPackages });
   }, []);
 
+  const removeHomeApp = useCallback((packageName: string) => {
+    dispatch({ type: 'removeHomeApp', packageName });
+  }, []);
+
   const setWorkspaceApps = useCallback((id: string, appPackages: string[]) => {
     dispatch({ type: 'setApps', id, appPackages });
+  }, []);
+
+  const removeWorkspaceApp = useCallback((id: string, packageName: string) => {
+    dispatch({ type: 'removeWorkspaceApp', id, packageName });
   }, []);
 
   const toggleIcons = useCallback(() => {
@@ -225,7 +263,9 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       updateWorkspace,
       deleteWorkspace,
       setHomeApps,
+      removeHomeApp,
       setWorkspaceApps,
+      removeWorkspaceApp,
       toggleIcons,
       toggleGreyscale,
       completeOnboarding,
@@ -239,7 +279,9 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       updateWorkspace,
       deleteWorkspace,
       setHomeApps,
+      removeHomeApp,
       setWorkspaceApps,
+      removeWorkspaceApp,
       toggleIcons,
       toggleGreyscale,
       completeOnboarding,

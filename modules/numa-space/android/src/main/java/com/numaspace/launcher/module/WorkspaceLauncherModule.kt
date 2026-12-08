@@ -1,25 +1,35 @@
 package com.numaspace.launcher.module
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class WorkspaceLauncherModule : Module() {
   private val context
     get() = requireNotNull(appContext.reactContext)
 
   private val iconCache by lazy { IconCache(context) }
+  private val launcherApps by lazy { context.getSystemService(LauncherApps::class.java) }
+  private val userHandle by lazy { Process.myUserHandle() }
 
-  private var appsCallback: android.content.pm.LauncherApps.Callback? = null
+  private var appsCallback: LauncherApps.Callback? = null
+  private val pendingChangedPackages = linkedSetOf<String>()
+  private var appsDebounceJob: Job? = null
 
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
@@ -27,8 +37,7 @@ class WorkspaceLauncherModule : Module() {
     Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged")
 
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
-    // HandlerThread shared with launching, so decoding icons there would delay startMainActivity
-    // behind every pending bitmap. Launching keeps the default queue so it stays prioritised.
+    // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
     AsyncFunction("getInstalledApps") {
       queryLauncherApps()
     }.runOnQueue(appContext.backgroundCoroutineScope)
@@ -39,61 +48,63 @@ class WorkspaceLauncherModule : Module() {
       }.toMap()
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
+    // Launching runs on MAIN where the foreground Activity lives, avoiding background thread hops
+    // and non-Activity transition delays.
     AsyncFunction("launchApp") { packageName: String, activityName: String ->
       launchApp(packageName, activityName)
-    }
+    }.runOnQueue(Queues.MAIN)
 
     // The phone is the one app that must always remain reachable, so it is exposed separately
     // from the workspace grid instead of being subject to the user's app selection.
     AsyncFunction("openDialer") {
       openDialer()
-    }
+    }.runOnQueue(Queues.MAIN)
 
     // Same reasoning as the dialer: the camera is needed to capture a moment without first
     // hunting for it, and opening it needs no permission in this form.
     AsyncFunction("openCamera") {
       openCamera()
-    }
+    }.runOnQueue(Queues.MAIN)
 
-    // Async: resolving the HOME intent plus two role queries is three Binder round trips, and
-    // this is read on every Home press. Blocking the JS thread there stutters the launcher.
+    // Resolving the HOME intent plus two role queries is three Binder round trips; run off MAIN
+    // and off Queues.DEFAULT so it never stalls UI work.
     AsyncFunction("getLauncherStatus") {
       val isDefault = isDefaultLauncher()
       LauncherStatusRecord().apply {
         this.isDefault = isDefault
         this.isStale = isHomeRoleHeld() && !isDefault
       }
-    }
+    }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("requestDefaultLauncher") {
       requestDefaultLauncher()
-    }
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("openHomeSettings") {
       openHomeSettings()
-    }
+    }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("clearIconCache") {
       iconCache.clear()
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
     // A push, not a poll: installing or uninstalling an app refreshes the grid without any
-    // timer, which keeps the battery profile clean.
+    // timer, coalesced so batch Play Store updates do not repeatedly wake the JS thread.
     OnCreate {
-      val callbacks = context.getSystemService(android.content.pm.LauncherApps::class.java)
+      val callbacks = launcherApps
 
       if (callbacks != null) {
-        val callback = object : android.content.pm.LauncherApps.Callback() {
+        val callback = object : LauncherApps.Callback() {
           override fun onPackageAdded(packageName: String?, user: android.os.UserHandle?) {
-            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+            enqueuePackageChange(packageName)
           }
 
           override fun onPackageRemoved(packageName: String?, user: android.os.UserHandle?) {
-            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+            enqueuePackageChange(packageName)
           }
 
           override fun onPackageChanged(packageName: String?, user: android.os.UserHandle?) {
-            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+            enqueuePackageChange(packageName)
           }
 
           override fun onPackagesAvailable(
@@ -101,7 +112,7 @@ class WorkspaceLauncherModule : Module() {
             user: android.os.UserHandle?,
             replacing: Boolean
           ) {
-            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+            enqueuePackageChanges(packageNames)
           }
 
           override fun onPackagesUnavailable(
@@ -109,7 +120,7 @@ class WorkspaceLauncherModule : Module() {
             user: android.os.UserHandle?,
             replacing: Boolean
           ) {
-            this@WorkspaceLauncherModule.sendEvent("onAppsChanged")
+            enqueuePackageChanges(packageNames)
           }
         }
         callbacks.registerCallback(callback)
@@ -118,8 +129,12 @@ class WorkspaceLauncherModule : Module() {
     }
 
     OnDestroy {
-      val callbacks = context.getSystemService(android.content.pm.LauncherApps::class.java)
-      appsCallback?.let { callbacks?.unregisterCallback(it) }
+      appsDebounceJob?.cancel()
+      appsDebounceJob = null
+      synchronized(pendingChangedPackages) {
+        pendingChangedPackages.clear()
+      }
+      appsCallback?.let { launcherApps?.unregisterCallback(it) }
       appsCallback = null
     }
 
@@ -133,6 +148,43 @@ class WorkspaceLauncherModule : Module() {
           "onDefaultLauncherResult",
           mapOf("granted" to isDefaultLauncher())
         )
+      }
+    }
+  }
+
+  private fun enqueuePackageChange(packageName: String?) {
+    if (packageName.isNullOrEmpty()) return
+    synchronized(pendingChangedPackages) {
+      pendingChangedPackages.add(packageName)
+    }
+    scheduleAppsChangedFlush()
+  }
+
+  private fun enqueuePackageChanges(packageNames: Array<out String>?) {
+    if (packageNames.isNullOrEmpty()) return
+    synchronized(pendingChangedPackages) {
+      for (pkg in packageNames) {
+        if (pkg.isNotEmpty()) {
+          pendingChangedPackages.add(pkg)
+        }
+      }
+    }
+    scheduleAppsChangedFlush()
+  }
+
+  private fun scheduleAppsChangedFlush() {
+    synchronized(pendingChangedPackages) {
+      appsDebounceJob?.cancel()
+      appsDebounceJob = appContext.backgroundCoroutineScope.launch {
+        delay(APPS_CHANGED_DEBOUNCE_MS)
+        val batch = synchronized(pendingChangedPackages) {
+          if (pendingChangedPackages.isEmpty()) return@launch
+          val copy = pendingChangedPackages.toList()
+          pendingChangedPackages.clear()
+          copy
+        }
+        iconCache.invalidate(batch)
+        sendEvent("onAppsChanged", mapOf("packages" to batch))
       }
     }
   }
@@ -166,15 +218,32 @@ class WorkspaceLauncherModule : Module() {
       .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
   }
 
+  private fun startIntentSafely(intent: Intent): Boolean {
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    val activity = appContext.currentActivity
+    if (activity != null) {
+      val startedFromActivity = runCatching {
+        activity.startActivity(intent)
+      }.isSuccess
+      if (startedFromActivity) return true
+    }
+    return runCatching { context.startActivity(intent) }.isSuccess
+  }
+
   private fun launchApp(packageName: String, activityName: String): Boolean {
-    val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
-    if (launcherApps != null && activityName.isNotEmpty()) {
+    val apps = launcherApps
+    if (apps != null && activityName.isNotEmpty()) {
+      val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        ActivityOptions.makeBasic().toBundle()
+      } else {
+        null
+      }
       val started = runCatching {
-        launcherApps.startMainActivity(
+        apps.startMainActivity(
           ComponentName(packageName, activityName),
-          Process.myUserHandle(),
+          userHandle,
           null,
-          null
+          options
         )
       }.isSuccess
       if (started) return true
@@ -182,8 +251,7 @@ class WorkspaceLauncherModule : Module() {
 
     val fallback = context.packageManager.getLaunchIntentForPackage(packageName)
       ?: return false
-    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return runCatching { context.startActivity(fallback) }.isSuccess
+    return startIntentSafely(fallback)
   }
 
   /**
@@ -193,8 +261,7 @@ class WorkspaceLauncherModule : Module() {
    */
   private fun openDialer(): Boolean {
     val withNumberPad = Intent(Intent.ACTION_DIAL)
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(withNumberPad) }.isSuccess) {
+    if (startIntentSafely(withNumberPad)) {
       return true
     }
 
@@ -207,16 +274,14 @@ class WorkspaceLauncherModule : Module() {
 
     if (resolved != null) {
       val launch = context.packageManager.getLaunchIntentForPackage(resolved)
-      if (launch != null) {
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(launch) }.isSuccess
+      if (launch != null && startIntentSafely(launch)) {
+        return true
       }
     }
 
     val mainIntent = Intent(Intent.ACTION_MAIN)
       .addCategory(Intent.CATEGORY_APP_MESSAGING)
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return runCatching { context.startActivity(mainIntent) }.isSuccess
+    return startIntentSafely(mainIntent)
   }
 
   /**
@@ -226,8 +291,7 @@ class WorkspaceLauncherModule : Module() {
    */
   private fun openCamera(): Boolean {
     val capture = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (runCatching { context.startActivity(capture) }.isSuccess) {
+    if (startIntentSafely(capture)) {
       return true
     }
 
@@ -239,18 +303,14 @@ class WorkspaceLauncherModule : Module() {
 
     if (decorated != null) {
       val launch = context.packageManager.getLaunchIntentForPackage(decorated)
-      if (launch != null) {
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(launch) }.isSuccess
+      if (launch != null && startIntentSafely(launch)) {
+        return true
       }
     }
 
     // Last resort: any app that can handle a still capture.
-    return runCatching {
-      val fallback = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      context.startActivity(fallback)
-    }.isSuccess
+    val fallback = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+    return startIntentSafely(fallback)
   }
 
   private fun isDefaultLauncher(): Boolean {
@@ -325,5 +385,6 @@ class WorkspaceLauncherModule : Module() {
 
   companion object {
     private const val REQUEST_HOME_ROLE = 7281
+    private const val APPS_CHANGED_DEBOUNCE_MS = 400L
   }
 }

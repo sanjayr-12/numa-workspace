@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
-import { memo, useCallback, useRef, type ReactElement } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef, type ReactElement } from 'react';
+import { Animated, FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
@@ -47,10 +47,18 @@ const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: A
   const icon = useIconUri(showIcons ? item.packageName : null);
   const loading = item.label === null;
 
+  const handlePress = useCallback(() => {
+    onPress(item);
+  }, [item, onPress]);
+
+  const handleLongPress = useCallback(() => {
+    onLongPress(item);
+  }, [item, onLongPress]);
+
   return (
     <Pressable
-      onPress={() => onPress(item)}
-      onLongPress={() => onLongPress(item)}
+      onPress={handlePress}
+      onLongPress={handleLongPress}
       // A row whose label has not arrived cannot be identified or launched, so it is inert until
       // the installed-app list resolves.
       disabled={loading}
@@ -132,22 +140,11 @@ export function AppGrid({
     [showIcons, onPressItem, onLongPressItem]
   );
 
-  if (items.length === 0 && !header) {
+  const listFooter = useMemo(() => {
+    if (!hasMore && !footer) {
+      return undefined;
+    }
     return (
-      <Pressable
-        onPress={onPressEmpty}
-        accessibilityRole="button"
-        accessibilityLabel={emptyMessage}
-        style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
-        <ThemedText type="small" themeColor="textTertiary">
-          {emptyMessage}
-        </ThemedText>
-      </Pressable>
-    );
-  }
-
-  const listFooter =
-    hasMore || footer ? (
       <>
         {hasMore ? (
           <Pressable
@@ -162,11 +159,26 @@ export function AppGrid({
         ) : null}
         {footer}
       </>
-    ) : undefined;
+    );
+  }, [footer, hasMore, loadMore, remainingCount]);
+
+  if (items.length === 0 && !header) {
+    return (
+      <Pressable
+        onPress={onPressEmpty}
+        accessibilityRole="button"
+        accessibilityLabel={emptyMessage}
+        style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
+        <ThemedText type="small" themeColor="textTertiary">
+          {emptyMessage}
+        </ThemedText>
+      </Pressable>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      <FlatList
+      <Animated.FlatList
         ref={listRef}
         data={visibleItems}
         keyExtractor={keyExtractor}

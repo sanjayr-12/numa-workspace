@@ -5,8 +5,6 @@ import {
   StyleSheet,
   View,
   type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   type PanResponderInstance,
 } from 'react-native';
 
@@ -25,7 +23,7 @@ export type ScrollbarInsets = {
 export type ScrollbarProps = ScrollbarInsets & {
   viewportHeight: number;
   contentHeight: number;
-  thumbTranslateY: Animated.Value;
+  scrollY: Animated.Value;
   onScrollToOffset: (offset: number) => void;
 };
 
@@ -35,122 +33,82 @@ export function useScrollbar(scrollToOffset: (offset: number) => void, insets?: 
 
   const [viewportHeight, setViewportHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
-  const [thumbTranslateY] = useState(() => new Animated.Value(0));
+  const [scrollY] = useState(() => new Animated.Value(0));
 
-  const scrollOffsetRef = useRef(0);
-  const viewportRef = useRef(0);
-  const contentRef = useRef(0);
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = event.nativeEvent.layout.height;
+    setViewportHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, []);
 
-  const syncThumb = useCallback(
-    (offset: number, viewport: number, content: number) => {
-      const trackHeight = Math.max(0, viewport - insetTop - insetBottom);
-      const hasOverflow = content > viewport + ScrollbarMetrics.overflowEpsilon && trackHeight > 0;
-      if (!hasOverflow) {
-        thumbTranslateY.setValue(0);
-        return;
-      }
+  const handleContentSizeChange = useCallback((_width: number, nextHeight: number) => {
+    setContentHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, []);
 
-      const thumbHeight = Math.min(
-        trackHeight,
-        Math.max(ScrollbarMetrics.minThumbHeight, (viewport / content) * trackHeight)
-      );
-      const maxScroll = Math.max(0, content - viewport);
-      const maxTravel = Math.max(0, trackHeight - thumbHeight);
-      const ratio = maxScroll > 0 ? clamp(offset / maxScroll, 0, 1) : 0;
-      thumbTranslateY.setValue(ratio * maxTravel);
-    },
-    [insetBottom, insetTop, thumbTranslateY]
-  );
-
-  const handleLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      const nextHeight = event.nativeEvent.layout.height;
-      viewportRef.current = nextHeight;
-      setViewportHeight((prev) => (prev === nextHeight ? prev : nextHeight));
-      syncThumb(scrollOffsetRef.current, nextHeight, contentRef.current);
-    },
-    [syncThumb]
-  );
-
-  const handleContentSizeChange = useCallback(
-    (_width: number, nextHeight: number) => {
-      contentRef.current = nextHeight;
-      setContentHeight((prev) => (prev === nextHeight ? prev : nextHeight));
-      syncThumb(scrollOffsetRef.current, viewportRef.current, nextHeight);
-    },
-    [syncThumb]
-  );
-
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-      scrollOffsetRef.current = contentOffset.y;
-      if (contentSize.height !== contentRef.current) {
-        contentRef.current = contentSize.height;
-        setContentHeight(contentSize.height);
-      }
-      if (layoutMeasurement.height !== viewportRef.current) {
-        viewportRef.current = layoutMeasurement.height;
-        setViewportHeight(layoutMeasurement.height);
-      }
-      syncThumb(contentOffset.y, layoutMeasurement.height, contentSize.height);
-    },
-    [syncThumb]
+  // Native-driven scroll mapping keeps normal scrolling off the JS thread and avoids bridge
+  // traffic on every frame.
+  const handleScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        useNativeDriver: true,
+      }),
+    [scrollY]
   );
 
   const handleScrollToOffset = useCallback(
     (offset: number) => {
-      scrollOffsetRef.current = offset;
+      scrollY.setValue(offset);
       scrollToOffset(offset);
-      syncThumb(offset, viewportRef.current, contentRef.current);
     },
-    [scrollToOffset, syncThumb]
+    [scrollToOffset, scrollY]
   );
+
+  const resetScrollPosition = useCallback(() => {
+    scrollY.setValue(0);
+    scrollToOffset(0);
+  }, [scrollToOffset, scrollY]);
 
   const scrollbarProps = useMemo<ScrollbarProps>(
     () => ({
       viewportHeight,
       contentHeight,
-      thumbTranslateY,
+      scrollY,
       insetTop,
       insetBottom,
       onScrollToOffset: handleScrollToOffset,
     }),
-    [viewportHeight, contentHeight, thumbTranslateY, insetTop, insetBottom, handleScrollToOffset]
+    [viewportHeight, contentHeight, scrollY, insetTop, insetBottom, handleScrollToOffset]
   );
 
   return {
     handleLayout,
     handleContentSizeChange,
     handleScroll,
+    resetScrollPosition,
     scrollbarProps,
   };
 }
 
-export const Scrollbar = memo(function Scrollbar({
-  viewportHeight,
-  contentHeight,
-  thumbTranslateY,
-  insetTop = ScrollbarMetrics.insetVertical,
-  insetBottom = ScrollbarMetrics.insetVertical,
+type ScrollbarTrackProps = {
+  scrollY: Animated.Value;
+  insetTop: number;
+  insetBottom: number;
+  thumbHeight: number;
+  maxScroll: number;
+  maxTravel: number;
+  onScrollToOffset: (offset: number) => void;
+};
+
+const ScrollbarTrack = memo(function ScrollbarTrack({
+  scrollY,
+  insetTop,
+  insetBottom,
+  thumbHeight,
+  maxScroll,
+  maxTravel,
   onScrollToOffset,
-}: ScrollbarProps) {
+}: ScrollbarTrackProps) {
   const theme = useTheme();
   const [dragging, setDragging] = useState(false);
-
-  const trackHeight = Math.max(0, viewportHeight - insetTop - insetBottom);
-  const hasOverflow =
-    contentHeight > viewportHeight + ScrollbarMetrics.overflowEpsilon && trackHeight > 0;
-
-  const thumbHeight = hasOverflow
-    ? Math.min(
-        trackHeight,
-        Math.max(ScrollbarMetrics.minThumbHeight, (viewportHeight / contentHeight) * trackHeight)
-      )
-    : 0;
-
-  const maxScroll = Math.max(0, contentHeight - viewportHeight);
-  const maxTravel = Math.max(0, trackHeight - thumbHeight);
 
   const dragMetricsRef = useRef({ maxScroll: 0, maxTravel: 0, thumbHeight: 0 });
   const dragStartRef = useRef(0);
@@ -199,9 +157,15 @@ export const Scrollbar = memo(function Scrollbar({
     setPanResponder(responder);
   }, []);
 
-  if (!hasOverflow) {
-    return null;
-  }
+  const thumbTranslateY = useMemo(
+    () =>
+      scrollY.interpolate({
+        inputRange: [0, Math.max(1, maxScroll)],
+        outputRange: [0, Math.max(0, maxTravel)],
+        extrapolate: 'clamp',
+      }),
+    [scrollY, maxScroll, maxTravel]
+  );
 
   return (
     <View
@@ -229,6 +193,42 @@ export const Scrollbar = memo(function Scrollbar({
         />
       </View>
     </View>
+  );
+});
+
+export const Scrollbar = memo(function Scrollbar({
+  viewportHeight,
+  contentHeight,
+  scrollY,
+  insetTop = ScrollbarMetrics.insetVertical,
+  insetBottom = ScrollbarMetrics.insetVertical,
+  onScrollToOffset,
+}: ScrollbarProps) {
+  const trackHeight = Math.max(0, viewportHeight - insetTop - insetBottom);
+  const hasOverflow =
+    contentHeight > viewportHeight + ScrollbarMetrics.overflowEpsilon && trackHeight > 0;
+
+  if (!hasOverflow) {
+    return null;
+  }
+
+  const thumbHeight = Math.min(
+    trackHeight,
+    Math.max(ScrollbarMetrics.minThumbHeight, (viewportHeight / contentHeight) * trackHeight)
+  );
+  const maxScroll = Math.max(0, contentHeight - viewportHeight);
+  const maxTravel = Math.max(0, trackHeight - thumbHeight);
+
+  return (
+    <ScrollbarTrack
+      scrollY={scrollY}
+      insetTop={insetTop}
+      insetBottom={insetBottom}
+      thumbHeight={thumbHeight}
+      maxScroll={maxScroll}
+      maxTravel={maxTravel}
+      onScrollToOffset={onScrollToOffset}
+    />
   );
 });
 

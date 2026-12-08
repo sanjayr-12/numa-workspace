@@ -48,9 +48,20 @@ const CHALLENGE_GENERATORS: readonly ChallengeGenerator[] = [
   generateAddition,
 ];
 
-export function generateChallenge(): Challenge {
-  const generator = CHALLENGE_GENERATORS[randomInt(0, CHALLENGE_GENERATORS.length - 1)];
-  return generator();
+export function generateChallenge(previous?: Challenge): Challenge {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const generator = CHALLENGE_GENERATORS[randomInt(0, CHALLENGE_GENERATORS.length - 1)];
+    const candidate = generator();
+    if (
+      !previous ||
+      candidate.operator !== previous.operator ||
+      candidate.left !== previous.left ||
+      candidate.right !== previous.right
+    ) {
+      return candidate;
+    }
+  }
+  return CHALLENGE_GENERATORS[0]();
 }
 
 export function promptFor(challenge: Challenge): string {
@@ -59,7 +70,7 @@ export function promptFor(challenge: Challenge): string {
 
 export function isCorrectAnswer(challenge: Challenge, input: string): boolean {
   const trimmed = input.trim();
-  if (trimmed.length === 0) {
+  if (!/^\d+$/.test(trimmed)) {
     return false;
   }
   return Number.parseInt(trimmed, 10) === challenge.answer;

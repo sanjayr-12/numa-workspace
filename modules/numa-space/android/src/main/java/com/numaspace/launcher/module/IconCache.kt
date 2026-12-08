@@ -62,6 +62,13 @@ class IconCache(private val context: Context) {
     }.getOrNull().also { bitmap.recycle() }
   }
 
+  fun invalidate(packageNames: Collection<String>) {
+    for (packageName in packageNames) {
+      fileFor(packageName, true).delete()
+      fileFor(packageName, false).delete()
+    }
+  }
+
   fun clear() {
     dir.listFiles()?.forEach { it.delete() }
   }

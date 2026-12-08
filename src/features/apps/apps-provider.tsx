@@ -5,12 +5,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { AppState } from 'react-native';
 
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
-import { clearIconCache, configureIconStore, setIconVariant } from './icon-store';
+import {
+  clearIconCache,
+  configureIconStore,
+  invalidateIconsForPackages,
+  setIconVariant,
+} from './icon-store';
 import {
   addListener,
   clearNativeIconCache,
@@ -26,6 +33,25 @@ type AppsContextValue = {
   ready: boolean;
 };
 
+function sameInstalledApps(a: readonly InstalledApp[], b: readonly InstalledApp[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i += 1) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      left.packageName !== right.packageName ||
+      left.activityName !== right.activityName ||
+      left.label !== right.label ||
+      left.isSystem !== right.isSystem
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const AppsContext = createContext<AppsContextValue | null>(null);
 
 export function AppsProvider({ children }: PropsWithChildren) {
@@ -34,6 +60,9 @@ export function AppsProvider({ children }: PropsWithChildren) {
 
   const [apps, setApps] = useState<InstalledApp[]>([]);
   const [ready, setReady] = useState(false);
+
+  const appStateRef = useRef(AppState.currentState);
+  const dirtyPackagesRef = useRef<Set<string> | null>(null);
 
   // Icons live in an external store keyed per package, so a batch arriving only repaints the
   // rows that were waiting on it instead of re-rendering every consumer of this context.
@@ -61,18 +90,49 @@ export function AppsProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
-  const refresh = useCallback(() => {
-    clearIconCache();
+  const refresh = useCallback((packages?: readonly string[]) => {
+    if (packages && packages.length > 0) {
+      invalidateIconsForPackages(packages);
+    } else {
+      clearIconCache();
+      void clearNativeIconCache();
+    }
+
     invalidateInstalledApps();
-    void clearNativeIconCache();
-    loadInstalledApps().then(setApps);
+    void loadInstalledApps().then((next) => {
+      setApps((prev) => (sameInstalledApps(prev, next) ? prev : next));
+    });
   }, []);
 
-  // Push, not poll: the native side watches LauncherApps for package changes, so an install or
-  // uninstall refreshes the grid without any timer.
+  // Background Play Store updates fire LauncherApps.Callback repeatedly. Deferring the refresh
+  // until the launcher actually returns to foreground avoids waking JS or touching icons while idle.
   useEffect(() => {
-    const subscription = addListener('onAppsChanged', refresh);
-    return () => subscription.remove();
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      appStateRef.current = nextState;
+      if (nextState === 'active' && dirtyPackagesRef.current !== null) {
+        const batch = [...dirtyPackagesRef.current];
+        dirtyPackagesRef.current = null;
+        refresh(batch);
+      }
+    });
+
+    const appsSub = addListener('onAppsChanged', (event) => {
+      const packages = event?.packages ?? [];
+      if (appStateRef.current !== 'active') {
+        const pending = dirtyPackagesRef.current ?? new Set<string>();
+        for (const pkg of packages) {
+          pending.add(pkg);
+        }
+        dirtyPackagesRef.current = pending;
+        return;
+      }
+      refresh(packages);
+    });
+
+    return () => {
+      appStateSub.remove();
+      appsSub.remove();
+    };
   }, [refresh]);
 
   const appsByPackage = useMemo(() => new Map(apps.map((app) => [app.packageName, app])), [apps]);

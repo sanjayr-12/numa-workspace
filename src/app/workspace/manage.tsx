@@ -78,7 +78,7 @@ export default function ManageWorkspaceScreen() {
       <ScreenHeader title="Edit workspace" actionLabel="Cancel" onAction={() => router.back()} />
 
       <ThemedScrollView
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
         keyboardDismissMode="on-drag"
         scrollbarInsetBottom={keyboardHeight}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>

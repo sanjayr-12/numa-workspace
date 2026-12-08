@@ -16,10 +16,11 @@ export default function WorkspaceFolderScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ workspaceId?: string }>();
 
-  const { workspaces, setWorkspaceApps, settings } = useWorkspaces();
+  const { workspaces, removeWorkspaceApp, settings } = useWorkspaces();
   const { appsByPackage, ready } = useApps();
 
   const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);
+  const workspaceId = workspace?.id;
 
   const items = useMemo<AppGridItem[]>(() => {
     if (!workspace) {
@@ -41,48 +42,45 @@ export default function WorkspaceFolderScreen() {
   }, [router]);
 
   const openManage = useCallback(() => {
-    if (!workspace) {
+    if (!workspaceId) {
       return;
     }
-    router.push(`/workspace/manage?workspaceId=${workspace.id}`);
-  }, [router, workspace]);
+    router.push(`/workspace/manage?workspaceId=${workspaceId}`);
+  }, [router, workspaceId]);
 
   const openPicker = useCallback(() => {
-    if (!workspace) {
+    if (!workspaceId) {
       return;
     }
-    router.push(`/picker?workspaceId=${workspace.id}`);
-  }, [router, workspace]);
+    router.push(`/picker?workspaceId=${workspaceId}`);
+  }, [router, workspaceId]);
 
   const handleLaunch = useCallback(
     async (item: AppGridItem) => {
-      if (!workspace) {
+      if (!workspaceId) {
         return;
       }
       const app = appsByPackage.get(item.packageName);
       if (!app) {
-        router.push(`/workspace/manage?workspaceId=${workspace.id}`);
+        router.push(`/workspace/manage?workspaceId=${workspaceId}`);
         return;
       }
       const launched = await launchApp(app.packageName, app.activityName);
       if (!launched) {
-        router.push(`/workspace/manage?workspaceId=${workspace.id}`);
+        router.push(`/workspace/manage?workspaceId=${workspaceId}`);
       }
     },
-    [appsByPackage, router, workspace]
+    [appsByPackage, router, workspaceId]
   );
 
   const handleLongPress = useCallback(
     (item: AppGridItem) => {
-      if (!workspace) {
+      if (!workspaceId) {
         return;
       }
-      setWorkspaceApps(
-        workspace.id,
-        workspace.appPackages.filter((name) => name !== item.packageName)
-      );
+      removeWorkspaceApp(workspaceId, item.packageName);
     },
-    [setWorkspaceApps, workspace]
+    [removeWorkspaceApp, workspaceId]
   );
 
   if (!workspace) {

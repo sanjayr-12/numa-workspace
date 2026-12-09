@@ -4,6 +4,9 @@ const fs = require('fs');
 
 const MAIN_ACTION = 'android.intent.action.MAIN';
 const LAUNCHER_CATEGORY = 'android.intent.category.LAUNCHER';
+const APP_CAMERA_CATEGORY = 'android.intent.category.APP_CAMERA';
+const STILL_IMAGE_CAMERA_ACTION = 'android.media.action.STILL_IMAGE_CAMERA';
+const DIAL_ACTION = 'android.intent.action.DIAL';
 const HOME_CATEGORY = 'android.intent.category.HOME';
 const DEFAULT_CATEGORY = 'android.intent.category.DEFAULT';
 
@@ -58,39 +61,56 @@ function findMainActivity(manifest) {
   return activity;
 }
 
+const REQUIRED_QUERY_INTENTS = [
+  {
+    action: [{ $: { 'android:name': MAIN_ACTION } }],
+    category: [{ $: { 'android:name': LAUNCHER_CATEGORY } }],
+  },
+  {
+    action: [{ $: { 'android:name': MAIN_ACTION } }],
+    category: [{ $: { 'android:name': APP_CAMERA_CATEGORY } }],
+  },
+  {
+    action: [{ $: { 'android:name': STILL_IMAGE_CAMERA_ACTION } }],
+  },
+  {
+    action: [{ $: { 'android:name': DIAL_ACTION } }],
+  },
+];
+
+function matchesQueryIntent(existing, target) {
+  const targetAction = target.action?.[0]?.$?.['android:name'];
+  const targetCategory = target.category?.[0]?.$?.['android:name'];
+  if (!hasAction(existing, targetAction)) {
+    return false;
+  }
+  return targetCategory
+    ? hasCategory(existing, targetCategory)
+    : (existing.category ?? []).length === 0;
+}
+
 function addLauncherQueries(manifest) {
   if (!Array.isArray(manifest.queries)) {
     manifest.queries = [];
   }
 
-  const alreadyDeclared = manifest.queries.some((query) =>
-    (query.intent ?? []).some(
-      (intent) => hasAction(intent, MAIN_ACTION) && hasCategory(intent, LAUNCHER_CATEGORY)
-    )
-  );
-
-  if (alreadyDeclared) {
-    return;
-  }
-
-  const launcherQuery = {
-    intent: [
-      {
-        action: [{ $: { 'android:name': MAIN_ACTION } }],
-        category: [{ $: { 'android:name': LAUNCHER_CATEGORY } }],
-      },
-    ],
-  };
-
   // <queries> may only appear once in a manifest, so append to the existing node
   // rather than emitting a sibling that would be schema-invalid.
-  if (manifest.queries.length > 0) {
-    const existing = manifest.queries[0];
-    existing.intent = [...(existing.intent ?? []), ...launcherQuery.intent];
-    return;
+  if (manifest.queries.length === 0) {
+    manifest.queries.push({ intent: [] });
   }
 
-  manifest.queries.push(launcherQuery);
+  const existing = manifest.queries[0];
+  existing.intent = existing.intent ?? [];
+
+  for (const required of REQUIRED_QUERY_INTENTS) {
+    const alreadyDeclared = manifest.queries.some((query) =>
+      (query.intent ?? []).some((intent) => matchesQueryIntent(intent, required))
+    );
+    if (!alreadyDeclared) {
+      existing.intent.push(required);
+    }
+  }
 }
 
 function addHomeIntentFilter(activity) {

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
+import android.telecom.TelecomManager
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -218,8 +219,11 @@ class WorkspaceLauncherModule : Module() {
       .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
   }
 
-  private fun startIntentSafely(intent: Intent): Boolean {
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+  private fun startIntentSafely(intent: Intent, isMainLaunch: Boolean = false): Boolean {
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (isMainLaunch) {
+      intent.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    }
     val activity = appContext.currentActivity
     if (activity != null) {
       val startedFromActivity = runCatching {
@@ -228,6 +232,64 @@ class WorkspaceLauncherModule : Module() {
       if (startedFromActivity) return true
     }
     return runCatching { context.startActivity(intent) }.isSuccess
+  }
+
+  private fun launchPackage(packageName: String): Boolean {
+    val apps = launcherApps
+    if (apps != null) {
+      val activityInfo = runCatching {
+        apps.getActivityList(packageName, userHandle).firstOrNull()
+      }.getOrNull()
+      if (activityInfo != null) {
+        val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+          ActivityOptions.makeBasic().toBundle()
+        } else {
+          null
+        }
+        val started = runCatching {
+          apps.startMainActivity(activityInfo.componentName, userHandle, null, options)
+        }.isSuccess
+        if (started) return true
+      }
+    }
+
+    val fallback = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+    return startIntentSafely(fallback, isMainLaunch = true)
+  }
+
+  private fun resolvePreferredPackage(
+    intent: Intent,
+    flags: Int = PackageManager.MATCH_DEFAULT_ONLY
+  ): String? {
+    val pm = context.packageManager
+    val resolved = pm.resolveActivity(intent, flags)
+      ?.activityInfo
+      ?.packageName
+    if (!resolved.isNullOrEmpty() && resolved != "android" && resolved != context.packageName) {
+      return resolved
+    }
+
+    val candidates = pm.queryIntentActivities(intent, flags)
+      .mapNotNull { info ->
+        val activityInfo = info.activityInfo ?: return@mapNotNull null
+        val pkg = activityInfo.packageName
+        if (pkg.isNullOrEmpty() || pkg == "android" || pkg == context.packageName) {
+          return@mapNotNull null
+        }
+        activityInfo
+      }
+      .distinctBy { it.packageName }
+
+    if (candidates.size == 1) {
+      return candidates.first().packageName
+    }
+
+    // When multiple handlers exist and no default is chosen, prefer the preinstalled system
+    // app so tapping the shortcut opens the device camera/dialer directly.
+    val systemApp = candidates.firstOrNull {
+      (it.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+    }
+    return systemApp?.packageName
   }
 
   private fun launchApp(packageName: String, activityName: String): Boolean {
@@ -251,7 +313,7 @@ class WorkspaceLauncherModule : Module() {
 
     val fallback = context.packageManager.getLaunchIntentForPackage(packageName)
       ?: return false
-    return startIntentSafely(fallback)
+    return startIntentSafely(fallback, isMainLaunch = true)
   }
 
   /**
@@ -266,51 +328,47 @@ class WorkspaceLauncherModule : Module() {
     }
 
     // Some OEM skins expose only the main entry point of the phone app.
-    val resolved = context.packageManager
-      .queryIntentActivities(Intent(Intent.ACTION_DIAL), PackageManager.MATCH_DEFAULT_ONLY)
-      .firstOrNull()
-      ?.activityInfo
-      ?.packageName
+    val defaultDialer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
+    } else {
+      null
+    }
+    if (!defaultDialer.isNullOrEmpty() && launchPackage(defaultDialer)) {
+      return true
+    }
 
-    if (resolved != null) {
-      val launch = context.packageManager.getLaunchIntentForPackage(resolved)
-      if (launch != null && startIntentSafely(launch)) {
-        return true
-      }
+    val resolved = resolvePreferredPackage(Intent(Intent.ACTION_DIAL))
+    if (resolved != null && launchPackage(resolved)) {
+      return true
     }
 
     val mainIntent = Intent(Intent.ACTION_MAIN)
       .addCategory(Intent.CATEGORY_APP_MESSAGING)
-    return startIntentSafely(mainIntent)
+    return startIntentSafely(mainIntent, isMainLaunch = true)
   }
 
   /**
-   * Opens the user's camera app. Deliberately not ACTION_IMAGE_CAPTURE: that contract requires a
-   * caller-supplied output URI and, depending on the OEM, a CAMERA permission this app does not
-   * request. Launching the camera app's own entry point keeps it permission-free.
+   * Opens the user's camera app via its main launcher entry point rather than an implicit capture
+   * trampoline, which can black-screen on some OEM camera apps (e.g. ColorOS/OxygenOS) and
+   * never needs a CAMERA permission or output URI.
    */
   private fun openCamera(): Boolean {
-    val capture = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-    if (startIntentSafely(capture)) {
+    val cameraPackage =
+      resolvePreferredPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CAMERA), 0)
+        ?: resolvePreferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+        ?: resolvePreferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), 0)
+
+    if (cameraPackage != null && launchPackage(cameraPackage)) {
       return true
     }
 
-    val decorated = context.packageManager
-      .queryIntentActivities(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), 0)
-      .firstOrNull()
-      ?.activityInfo
-      ?.packageName
-
-    if (decorated != null) {
-      val launch = context.packageManager.getLaunchIntentForPackage(decorated)
-      if (launch != null && startIntentSafely(launch)) {
-        return true
-      }
+    val appCategory = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CAMERA)
+    if (startIntentSafely(appCategory, isMainLaunch = true)) {
+      return true
     }
 
-    // Last resort: any app that can handle a still capture.
-    val fallback = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-    return startIntentSafely(fallback)
+    val capture = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+    return startIntentSafely(capture)
   }
 
   private fun isDefaultLauncher(): Boolean {

@@ -354,16 +354,11 @@ class WorkspaceLauncherModule : Module() {
    */
   private fun openCamera(): Boolean {
     val cameraPackage =
-      resolvePreferredPackage(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CAMERA), 0)
-        ?: resolvePreferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+      resolvePreferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
         ?: resolvePreferredPackage(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), 0)
+        ?: resolvePreferredPackage(Intent(MediaStore.INTENT_ACTION_VIDEO_CAMERA), 0)
 
     if (cameraPackage != null && launchPackage(cameraPackage)) {
-      return true
-    }
-
-    val appCategory = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CAMERA)
-    if (startIntentSafely(appCategory, isMainLaunch = true)) {
       return true
     }
 

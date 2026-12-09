@@ -4,8 +4,8 @@ const fs = require('fs');
 
 const MAIN_ACTION = 'android.intent.action.MAIN';
 const LAUNCHER_CATEGORY = 'android.intent.category.LAUNCHER';
-const APP_CAMERA_CATEGORY = 'android.intent.category.APP_CAMERA';
 const STILL_IMAGE_CAMERA_ACTION = 'android.media.action.STILL_IMAGE_CAMERA';
+const VIDEO_CAMERA_ACTION = 'android.media.action.VIDEO_CAMERA';
 const DIAL_ACTION = 'android.intent.action.DIAL';
 const HOME_CATEGORY = 'android.intent.category.HOME';
 const DEFAULT_CATEGORY = 'android.intent.category.DEFAULT';
@@ -67,11 +67,10 @@ const REQUIRED_QUERY_INTENTS = [
     category: [{ $: { 'android:name': LAUNCHER_CATEGORY } }],
   },
   {
-    action: [{ $: { 'android:name': MAIN_ACTION } }],
-    category: [{ $: { 'android:name': APP_CAMERA_CATEGORY } }],
+    action: [{ $: { 'android:name': STILL_IMAGE_CAMERA_ACTION } }],
   },
   {
-    action: [{ $: { 'android:name': STILL_IMAGE_CAMERA_ACTION } }],
+    action: [{ $: { 'android:name': VIDEO_CAMERA_ACTION } }],
   },
   {
     action: [{ $: { 'android:name': DIAL_ACTION } }],

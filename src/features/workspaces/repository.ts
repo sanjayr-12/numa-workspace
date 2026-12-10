@@ -1,5 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 
+import { DEFAULT_SORT_ORDER, isSortOrder, type SortOrder } from '@/constants/sort';
 import {
   DEFAULT_WORKSPACE_ICON,
   isWorkspaceIconId,
@@ -10,6 +11,7 @@ import { Settings, Workspace } from './types';
 
 const KEY_WORKSPACES = 'mw.workspaces.v1';
 const KEY_HOME_APPS = 'mw.homeApps.v1';
+const KEY_HOME_SORT = 'mw.homeSort.v1';
 const KEY_ACTIVE_WORKSPACE = 'mw.activeWorkspaceId.v1';
 const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
@@ -38,6 +40,7 @@ export function createWorkspace(
     id: createId(),
     name: name.trim(),
     icon,
+    sortOrder: DEFAULT_SORT_ORDER,
     appPackages: [],
     createdAt: Date.now(),
   };
@@ -45,16 +48,20 @@ export function createWorkspace(
 
 export function readInitialWorkspacesAndHomeApps(): {
   homeApps: string[];
+  homeSortOrder: SortOrder;
   workspaces: Workspace[];
 } {
   const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
+  const rawHomeSort = Storage.getItemSync(KEY_HOME_SORT);
   const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
 
   const workspaces = parseWorkspaces(rawWorkspaces);
+  const homeSortOrder = isSortOrder(rawHomeSort) ? rawHomeSort : DEFAULT_SORT_ORDER;
 
   if (rawHomeApps !== null) {
     return {
       homeApps: parseStringArray(rawHomeApps),
+      homeSortOrder,
       workspaces,
     };
   }
@@ -68,13 +75,14 @@ export function readInitialWorkspacesAndHomeApps(): {
   );
 
   if (seededHomeIndex === -1) {
-    return { homeApps: [], workspaces };
+    return { homeApps: [], homeSortOrder, workspaces };
   }
 
   const seededHome = workspaces[seededHomeIndex];
   const remaining = workspaces.filter((_, index) => index !== seededHomeIndex);
   return {
     homeApps: seededHome.appPackages,
+    homeSortOrder,
     workspaces: remaining,
   };
 }
@@ -85,6 +93,10 @@ export function writeWorkspaces(workspaces: Workspace[]): void {
 
 export function writeHomeApps(appPackages: string[]): void {
   Storage.setItemSync(KEY_HOME_APPS, JSON.stringify(appPackages));
+}
+
+export function writeHomeSortOrder(sortOrder: SortOrder): void {
+  Storage.setItemSync(KEY_HOME_SORT, sortOrder);
 }
 
 export function readSettings(): Settings {
@@ -188,6 +200,7 @@ function normalizeWorkspace(value: unknown): Workspace | null {
     id: candidate.id,
     name: candidate.name,
     icon: isWorkspaceIconId(candidate.icon) ? candidate.icon : DEFAULT_WORKSPACE_ICON,
+    sortOrder: isSortOrder(candidate.sortOrder) ? candidate.sortOrder : DEFAULT_SORT_ORDER,
     appPackages: candidate.appPackages,
     createdAt: candidate.createdAt,
   };

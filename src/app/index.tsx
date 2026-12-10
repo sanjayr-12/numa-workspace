@@ -21,10 +21,13 @@ import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { QuickAction } from '@/components/quick-action';
 import { Screen, ScreenHeader } from '@/components/screen';
+import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkspaceGrid, type WorkspaceTileItem } from '@/components/workspace-grid';
+import { sortPackages, type SortOrder } from '@/constants/sort';
 import { Spacing } from '@/constants/theme';
+import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
 import {
   addListener,
@@ -47,7 +50,16 @@ export default function WorkspaceHomeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
 
-  const { homeApps, workspaces, removeHomeApp, onboarded, settings } = useWorkspaces();
+  const {
+    homeApps,
+    homeSortOrder,
+    workspaces,
+    reorderHomeApps,
+    setHomeSortOrder,
+    removeHomeApp,
+    onboarded,
+    settings,
+  } = useWorkspaces();
   const { apps, appsByPackage, ready } = useApps();
 
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(
@@ -55,6 +67,7 @@ export default function WorkspaceHomeScreen() {
   );
   const [allAppsUnlocked, setAllAppsUnlocked] = useState(false);
   const [gateResetKey, setGateResetKey] = useState(0);
+  const [homeSortVisible, setHomeSortVisible] = useState(false);
 
   const homeActions = useAppActions(appsByPackage);
   const allAppsActions = useAppActions(appsByPackage);
@@ -98,6 +111,7 @@ export default function WorkspaceHomeScreen() {
     (animated = true) => {
       clearResetTimer();
       clearHomeMenu();
+      setHomeSortVisible(false);
       if (pageRef.current === 0) {
         return;
       }
@@ -146,6 +160,7 @@ export default function WorkspaceHomeScreen() {
 
       if (nextState === 'background') {
         clearHomeMenu();
+        setHomeSortVisible(false);
         if (pageRef.current !== 0) {
           clearResetTimer();
           resetTimerRef.current = setTimeout(() => {
@@ -172,6 +187,10 @@ export default function WorkspaceHomeScreen() {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (homeSortVisible) {
+        setHomeSortVisible(false);
+        return true;
+      }
       if (pageRef.current === 0 && homeMenuPackage !== null) {
         clearHomeMenu();
         return true;
@@ -187,7 +206,14 @@ export default function WorkspaceHomeScreen() {
       return false;
     });
     return () => subscription.remove();
-  }, [allAppsMenuPackage, clearAllAppsMenu, clearHomeMenu, goToWorkspace, homeMenuPackage]);
+  }, [
+    allAppsMenuPackage,
+    clearAllAppsMenu,
+    clearHomeMenu,
+    goToWorkspace,
+    homeMenuPackage,
+    homeSortVisible,
+  ]);
 
   useFocusEffect(
     useCallback(() => {
@@ -212,9 +238,19 @@ export default function WorkspaceHomeScreen() {
     [workspaces]
   );
 
+  const sortedHomePackages = useMemo(
+    () =>
+      sortPackages(
+        homeApps,
+        homeSortOrder,
+        (packageName) => appsByPackage.get(packageName)?.label ?? packageName
+      ),
+    [appsByPackage, homeApps, homeSortOrder]
+  );
+
   const homeItems = useMemo<AppGridItem[]>(
     () =>
-      homeApps.map((packageName) => {
+      sortedHomePackages.map((packageName) => {
         const app = appsByPackage.get(packageName);
         // Before the list resolves, render no text at all: showing the package name here is what
         // made `com.whatsapp` flash before "WhatsApp".
@@ -225,7 +261,7 @@ export default function WorkspaceHomeScreen() {
           unavailable: ready && !app,
         };
       }),
-    [homeApps, appsByPackage, ready]
+    [sortedHomePackages, appsByPackage, ready]
   );
 
   const allAppItems = useMemo<AllAppsItem[]>(
@@ -293,6 +329,23 @@ export default function WorkspaceHomeScreen() {
     router.push('/picker');
   }, [clearHomeMenu, router]);
 
+  const openHomeSort = useCallback(() => {
+    clearHomeMenu();
+    setHomeSortVisible(true);
+  }, [clearHomeMenu]);
+
+  const closeHomeSort = useCallback(() => {
+    setHomeSortVisible(false);
+  }, []);
+
+  const handleSelectHomeSort = useCallback(
+    (sortOrder: SortOrder) => {
+      setHomeSortOrder(sortOrder);
+      setHomeSortVisible(false);
+    },
+    [setHomeSortOrder]
+  );
+
   const openWorkspaceFolder = useCallback(
     (id: string) => {
       clearHomeMenu();
@@ -329,6 +382,7 @@ export default function WorkspaceHomeScreen() {
         resetGate();
       } else if (nextPage !== 0 && previousPage === 0) {
         clearHomeMenu();
+        setHomeSortVisible(false);
       }
     },
     [clearHomeMenu, resetGate, width]
@@ -359,6 +413,7 @@ export default function WorkspaceHomeScreen() {
 
   const activeActions = homeTarget ? homeActions : allAppsTarget ? allAppsActions : null;
   const activeIsHomeSheet = Boolean(homeTarget);
+  const canSortHome = homeApps.length >= 2;
 
   return (
     <ThemedView style={styles.container}>
@@ -374,7 +429,12 @@ export default function WorkspaceHomeScreen() {
         style={styles.pager}>
         <View style={pageStyle}>
           <Screen>
-            <ScreenHeader title="Home" />
+            <ScreenHeader
+              title="Home"
+              actionIcon={canSortHome ? UI_ICONS.sort : undefined}
+              onAction={canSortHome ? openHomeSort : undefined}
+              actionAccessibilityLabel="Sort home apps"
+            />
 
             {isNativeAvailable && !isDefaultLauncher ? (
               <Pressable
@@ -402,6 +462,8 @@ export default function WorkspaceHomeScreen() {
                 showIcons={settings.showIcons}
                 onPressItem={handleLaunchHomeApp}
                 onLongPressItem={handleLongPressHomeApp}
+                onReorder={reorderHomeApps}
+                onDragStart={clearHomeMenu}
                 activeMenuPackage={homeMenuPackage}
                 onPressMenu={openHomeActions}
                 emptyMessage={
@@ -451,6 +513,14 @@ export default function WorkspaceHomeScreen() {
           </Screen>
         </View>
       </ScrollView>
+
+      {homeSortVisible ? (
+        <SortSheet
+          activeSort={homeSortOrder}
+          onSelect={handleSelectHomeSort}
+          onClose={closeHomeSort}
+        />
+      ) : null}
 
       {activeActions?.target ? (
         <AppActionsSheet

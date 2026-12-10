@@ -36,6 +36,9 @@ type ScreenHeaderProps = {
   titleAccessibilityLabel?: string;
   onBack?: () => void;
   backAccessibilityLabel?: string;
+  secondaryActionIcon?: ImageSource;
+  onSecondaryAction?: () => void;
+  secondaryActionAccessibilityLabel?: string;
   actionLabel?: string;
   actionIcon?: ImageSource;
   onAction?: () => void;
@@ -52,12 +55,16 @@ export const ScreenHeader = memo(function ScreenHeader({
   titleAccessibilityLabel,
   onBack,
   backAccessibilityLabel,
+  secondaryActionIcon,
+  onSecondaryAction,
+  secondaryActionAccessibilityLabel,
   actionLabel,
   actionIcon,
   onAction,
   actionAccessibilityLabel,
 }: ScreenHeaderProps) {
   const theme = useTheme();
+  const hasSecondaryIcon = Boolean(secondaryActionIcon && onSecondaryAction);
   const hasAction = Boolean(onAction && (actionIcon || actionLabel));
 
   return (
@@ -100,34 +107,63 @@ export const ScreenHeader = memo(function ScreenHeader({
         )}
       </View>
 
-      {hasAction ? (
-        actionIcon ? (
-          <Pressable
-            onPress={onAction}
-            accessibilityRole="button"
-            accessibilityLabel={actionAccessibilityLabel ?? actionLabel ?? 'Action'}
-            hitSlop={Spacing.two}
-            style={({ pressed }) => [styles.iconAction, pressed && styles.pressed]}>
-            <Image
-              source={actionIcon}
-              style={styles.headerIcon}
-              tintColor={theme.text}
-              contentFit="contain"
-              transition={0}
-            />
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={onAction}
-            accessibilityRole="button"
-            accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
-            hitSlop={Spacing.two}
-            style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-            <ThemedText type="small" themeColor="textSecondary">
-              {actionLabel}
-            </ThemedText>
-          </Pressable>
-        )
+      {hasSecondaryIcon || hasAction ? (
+        <View style={styles.rightActions}>
+          {hasSecondaryIcon && secondaryActionIcon ? (
+            <Pressable
+              onPress={onSecondaryAction}
+              accessibilityRole="button"
+              accessibilityLabel={secondaryActionAccessibilityLabel ?? 'Sort'}
+              hitSlop={Spacing.two}
+              style={({ pressed }) => [
+                styles.iconAction,
+                !actionIcon && !actionLabel && styles.trailingIconOffset,
+                pressed && styles.pressed,
+              ]}>
+              <Image
+                source={secondaryActionIcon}
+                style={styles.headerIcon}
+                tintColor={theme.text}
+                contentFit="contain"
+                transition={0}
+              />
+            </Pressable>
+          ) : null}
+
+          {hasAction ? (
+            actionIcon ? (
+              <Pressable
+                onPress={onAction}
+                accessibilityRole="button"
+                accessibilityLabel={actionAccessibilityLabel ?? actionLabel ?? 'Action'}
+                hitSlop={Spacing.two}
+                style={({ pressed }) => [
+                  styles.iconAction,
+                  styles.trailingIconOffset,
+                  pressed && styles.pressed,
+                ]}>
+                <Image
+                  source={actionIcon}
+                  style={styles.headerIcon}
+                  tintColor={theme.text}
+                  contentFit="contain"
+                  transition={0}
+                />
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={onAction}
+                accessibilityRole="button"
+                accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
+                hitSlop={Spacing.two}
+                style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {actionLabel}
+                </ThemedText>
+              </Pressable>
+            )
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -171,6 +207,11 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
   },
+  rightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
   action: {
     minHeight: 44,
     minWidth: 44,
@@ -180,9 +221,11 @@ const styles = StyleSheet.create({
   iconAction: {
     width: 44,
     height: 44,
-    marginRight: -Spacing.two,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  trailingIconOffset: {
+    marginRight: -Spacing.two,
   },
   headerIcon: {
     width: Grid.headerIconSize,

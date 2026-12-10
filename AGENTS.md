@@ -132,8 +132,8 @@ src/
     workspaces/               Domain: types, persistence repository, hooks.
     challenge/                Generated arithmetic gate for the all-apps drawer.
   components/                 Shared, reusable UI. No screen-specific components.
-  constants/                  theme.ts (colors, spacing, fonts, metrics), workspace-icons.ts.
-  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination).
+  constants/                  theme.ts (colors, spacing, fonts, metrics), sort.ts, ui-icons.ts, workspace-icons.ts.
+  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).
 assets/                       Images, monochrome workspace icons. Referenced via @/assets/*.
 ```
 
@@ -213,8 +213,9 @@ module, and do not add a third-party native library without discussing it first.
 - `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in
   `repository.ts` so existing installs adopt it once; otherwise a persisted old default is
   indistinguishable from a deliberate user choice.
-- Home apps (`mw.homeApps.v1`) and workspace folders (`mw.workspaces.v1`) are stored separately;
-  each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder`.
+- Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`) are
+  stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder`
+  and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`).
 
 ### Settings shape
 

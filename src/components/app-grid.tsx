@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { memo, useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import {
   Animated,
   FlatList,
@@ -8,6 +8,7 @@ import {
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ViewInstance,
 } from 'react-native';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
@@ -15,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useIconUri } from '@/features/apps/use-icon';
+import { useDragReorder } from '@/hooks/use-drag-reorder';
 import { usePagination } from '@/hooks/use-pagination';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
@@ -34,6 +36,8 @@ type AppGridProps = {
   showIcons: boolean;
   onPressItem: (item: AppGridItem) => void;
   onLongPressItem: (item: AppGridItem) => void;
+  onReorder?: (orderedPackages: string[]) => void;
+  onDragStart?: () => void;
   activeMenuPackage?: string | null;
   onPressMenu?: (item: AppGridItem) => void;
   emptyMessage: string;
@@ -48,8 +52,11 @@ type AppRowProps = {
   item: AppGridItem;
   showIcons: boolean;
   showMenuButton: boolean;
+  isDragging: boolean;
+  dragTranslateY?: Animated.Value;
   onPress: (item: AppGridItem) => void;
   onLongPress: (item: AppGridItem) => void;
+  onPressOut?: () => void;
   onPressMenu?: (item: AppGridItem) => void;
 };
 
@@ -61,8 +68,11 @@ const AppRow = memo(function AppRow({
   item,
   showIcons,
   showMenuButton,
+  isDragging,
+  dragTranslateY,
   onPress,
   onLongPress,
+  onPressOut,
   onPressMenu,
 }: AppRowProps) {
   const theme = useTheme();
@@ -81,11 +91,12 @@ const AppRow = memo(function AppRow({
     onPressMenu?.(item);
   }, [item, onPressMenu]);
 
-  return (
-    <View style={styles.rowContainer}>
+  const rowContent = (
+    <>
       <Pressable
         onPress={handlePress}
         onLongPress={handleLongPress}
+        onPressOut={onPressOut}
         // A row whose label has not arrived cannot be identified or launched, so it is inert until
         // the installed-app list resolves.
         disabled={loading}
@@ -93,7 +104,7 @@ const AppRow = memo(function AppRow({
         accessibilityLabel={
           item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : 'Loading app'
         }
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.row, pressed && !isDragging && styles.pressed]}>
         {showIcons ? (
           icon ? (
             <Image
@@ -124,7 +135,7 @@ const AppRow = memo(function AppRow({
         )}
       </Pressable>
 
-      {showMenuButton && onPressMenu && !loading ? (
+      {showMenuButton && onPressMenu && !loading && !isDragging ? (
         <Pressable
           onPress={handleMenuPress}
           accessibilityRole="button"
@@ -140,8 +151,26 @@ const AppRow = memo(function AppRow({
           />
         </Pressable>
       ) : null}
-    </View>
+    </>
   );
+
+  if (isDragging && dragTranslateY) {
+    return (
+      <Animated.View
+        style={[
+          styles.rowContainer,
+          styles.draggingRow,
+          {
+            backgroundColor: theme.backgroundElement,
+            transform: [{ translateY: dragTranslateY }],
+          },
+        ]}>
+        {rowContent}
+      </Animated.View>
+    );
+  }
+
+  return <View style={styles.rowContainer}>{rowContent}</View>;
 });
 
 function keyExtractor(item: AppGridItem): string {
@@ -157,6 +186,8 @@ export function AppGrid({
   showIcons,
   onPressItem,
   onLongPressItem,
+  onReorder,
+  onDragStart,
   activeMenuPackage,
   onPressMenu,
   emptyMessage,
@@ -167,24 +198,100 @@ export function AppGrid({
   footer,
 }: AppGridProps) {
   const listRef = useRef<FlatList<AppGridItem>>(null);
-  const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(items, paginationKey);
+  const dragContainerRef = useRef<ViewInstance>(null);
+  const scrollOffsetRef = useRef(0);
+  const boundsRef = useRef({ topY: 0, bottomY: 0 });
   const [atBottom, setAtBottom] = useState(false);
 
   const scrollToOffset = useCallback((offset: number) => {
+    scrollOffsetRef.current = offset;
     listRef.current?.scrollToOffset({ offset, animated: false });
   }, []);
 
-  const { hasOverflow, handleLayout, handleContentSizeChange, handleScroll, scrollbarProps } =
-    useScrollbar(scrollToOffset);
+  const {
+    hasOverflow,
+    maxScroll,
+    handleLayout,
+    handleContentSizeChange,
+    handleScroll,
+    scrollbarProps,
+  } = useScrollbar(scrollToOffset);
+
+  const maxScrollRef = useRef(maxScroll);
+  useEffect(() => {
+    maxScrollRef.current = maxScroll;
+  }, [maxScroll]);
+
+  const measureBounds = useCallback(() => {
+    dragContainerRef.current?.measureInWindow((_x, y, _width, height) => {
+      boundsRef.current = { topY: y, bottomY: y + height };
+    });
+  }, []);
+
+  const getBounds = useCallback(() => {
+    const { topY, bottomY } = boundsRef.current;
+    if (bottomY <= topY) {
+      return null;
+    }
+    return {
+      topY,
+      bottomY,
+      scrollOffset: scrollOffsetRef.current,
+      maxScroll: maxScrollRef.current,
+      scrollTo: scrollbarProps.onScrollToOffset,
+    };
+  }, [scrollbarProps.onScrollToOffset]);
+
+  const handleCommitOrder = useCallback(
+    (orderedPackages: string[]) => {
+      onReorder?.(orderedPackages);
+    },
+    [onReorder]
+  );
+
+  const handleTapWithoutDrag = useCallback(
+    (packageName: string) => {
+      const target = items.find((item) => item.packageName === packageName);
+      if (target) {
+        onLongPressItem(target);
+      }
+    },
+    [items, onLongPressItem]
+  );
+
+  const {
+    dragPackage,
+    workingItems,
+    dragTranslateY,
+    dragHandlers,
+    touchTrackingHandlers,
+    startArmed,
+    releaseIfUnmoved,
+  } = useDragReorder({
+    items,
+    rowHeight: APP_ROW_HEIGHT,
+    enabled: Boolean(onReorder),
+    onCommitOrder: handleCommitOrder,
+    onTapWithoutDrag: handleTapWithoutDrag,
+    onDragStart,
+    getBounds,
+  });
+
+  const displayItems = workingItems ?? items;
+  const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(
+    displayItems,
+    paginationKey
+  );
 
   const swipeUpHandlers = useSwipeUp({
     onSwipeUp,
-    enabled: !hasOverflow || atBottom,
-    capture: !hasOverflow || atBottom,
+    enabled: !dragPackage && (!hasOverflow || atBottom),
+    capture: !dragPackage && (!hasOverflow || atBottom),
   });
 
-  const syncAtBottom = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const syncScrollMetrics = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    scrollOffsetRef.current = contentOffset.y;
     const nextAtBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 8;
     setAtBottom((prev) => (prev === nextAtBottom ? prev : nextAtBottom));
   }, []);
@@ -197,18 +304,46 @@ export function AppGrid({
     [handleContentSizeChange]
   );
 
+  const handleRowLongPress = useCallback(
+    (item: AppGridItem) => {
+      if (onReorder) {
+        measureBounds();
+        startArmed(item.packageName);
+      } else {
+        onLongPressItem(item);
+      }
+    },
+    [measureBounds, onLongPressItem, onReorder, startArmed]
+  );
+
   const renderItem = useCallback(
-    ({ item }: { item: AppGridItem }) => (
-      <AppRow
-        item={item}
-        showIcons={showIcons}
-        showMenuButton={activeMenuPackage === item.packageName}
-        onPress={onPressItem}
-        onLongPress={onLongPressItem}
-        onPressMenu={onPressMenu}
-      />
-    ),
-    [activeMenuPackage, showIcons, onPressItem, onLongPressItem, onPressMenu]
+    ({ item }: { item: AppGridItem }) => {
+      const isDragging = dragPackage === item.packageName;
+      return (
+        <AppRow
+          item={item}
+          showIcons={showIcons}
+          showMenuButton={activeMenuPackage === item.packageName}
+          isDragging={isDragging}
+          dragTranslateY={isDragging ? dragTranslateY : undefined}
+          onPress={onPressItem}
+          onLongPress={handleRowLongPress}
+          onPressOut={onReorder ? releaseIfUnmoved : undefined}
+          onPressMenu={onPressMenu}
+        />
+      );
+    },
+    [
+      activeMenuPackage,
+      dragPackage,
+      dragTranslateY,
+      handleRowLongPress,
+      onPressItem,
+      onPressMenu,
+      onReorder,
+      releaseIfUnmoved,
+      showIcons,
+    ]
   );
 
   const listFooter = useMemo(() => {
@@ -251,43 +386,49 @@ export function AppGrid({
 
   return (
     <View style={styles.container} onLayout={handleLayout} {...swipeUpHandlers}>
-      <Animated.FlatList
-        ref={listRef}
-        data={visibleItems}
-        extraData={activeMenuPackage}
-        keyExtractor={keyExtractor}
-        renderItem={renderItem}
-        getItemLayout={header ? undefined : getItemLayout}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        scrollEnabled={onSwipeUp ? hasOverflow : true}
-        scrollEventThrottle={16}
-        onContentSizeChange={onListContentSizeChange}
-        onScroll={handleScroll}
-        onScrollBeginDrag={onSwipeUp ? syncAtBottom : undefined}
-        onScrollEndDrag={onSwipeUp ? syncAtBottom : undefined}
-        onMomentumScrollEnd={onSwipeUp ? syncAtBottom : undefined}
-        onEndReached={hasMore ? loadMore : undefined}
-        onEndReachedThreshold={0.4}
-        removeClippedSubviews
-        initialNumToRender={16}
-        maxToRenderPerBatch={16}
-        windowSize={5}
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          <Pressable
-            onPress={onPressEmpty}
-            accessibilityRole="button"
-            accessibilityLabel={emptyMessage}
-            style={({ pressed }) => [styles.inlineEmpty, pressed && styles.pressed]}>
-            <ThemedText type="small" themeColor="textTertiary">
-              {emptyMessage}
-            </ThemedText>
-          </Pressable>
-        }
-        ListFooterComponent={listFooter}
-      />
-      <Scrollbar {...scrollbarProps} />
+      <View
+        ref={dragContainerRef}
+        style={styles.container}
+        {...touchTrackingHandlers}
+        {...dragHandlers}>
+        <Animated.FlatList
+          ref={listRef}
+          data={visibleItems}
+          extraData={`${activeMenuPackage ?? ''}-${dragPackage ?? ''}`}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          getItemLayout={header ? undefined : getItemLayout}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={!dragPackage && (onSwipeUp ? hasOverflow : true)}
+          scrollEventThrottle={16}
+          onContentSizeChange={onListContentSizeChange}
+          onScroll={handleScroll}
+          onScrollBeginDrag={syncScrollMetrics}
+          onScrollEndDrag={syncScrollMetrics}
+          onMomentumScrollEnd={syncScrollMetrics}
+          onEndReached={hasMore ? loadMore : undefined}
+          onEndReachedThreshold={0.4}
+          removeClippedSubviews={dragPackage === null}
+          initialNumToRender={16}
+          maxToRenderPerBatch={16}
+          windowSize={5}
+          ListHeaderComponent={header}
+          ListEmptyComponent={
+            <Pressable
+              onPress={onPressEmpty}
+              accessibilityRole="button"
+              accessibilityLabel={emptyMessage}
+              style={({ pressed }) => [styles.inlineEmpty, pressed && styles.pressed]}>
+              <ThemedText type="small" themeColor="textTertiary">
+                {emptyMessage}
+              </ThemedText>
+            </Pressable>
+          }
+          ListFooterComponent={listFooter}
+        />
+        <Scrollbar {...scrollbarProps} />
+      </View>
     </View>
   );
 }
@@ -306,6 +447,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     // Exact height (not minHeight) so getItemLayout can predict row positions.
     height: APP_ROW_HEIGHT,
+  },
+  draggingRow: {
+    borderRadius: Radii.medium,
+    paddingHorizontal: Spacing.two,
+    marginHorizontal: -Spacing.two,
+    zIndex: 10,
+    elevation: 4,
   },
   row: {
     flex: 1,

@@ -1,12 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { Screen, ScreenHeader } from '@/components/screen';
+import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
+import { sortPackages, type SortOrder } from '@/constants/sort';
 import { Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
@@ -19,11 +21,14 @@ export default function WorkspaceFolderScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ workspaceId?: string }>();
 
-  const { workspaces, removeWorkspaceApp, settings } = useWorkspaces();
+  const { workspaces, reorderWorkspaceApps, setWorkspaceSortOrder, removeWorkspaceApp, settings } =
+    useWorkspaces();
   const { appsByPackage, ready } = useApps();
 
   const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);
   const workspaceId = workspace?.id;
+
+  const [sortVisible, setSortVisible] = useState(false);
 
   const folderActions = useAppActions(appsByPackage);
   const {
@@ -41,6 +46,10 @@ export default function WorkspaceFolderScreen() {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (sortVisible) {
+        setSortVisible(false);
+        return true;
+      }
       if (folderMenuPackage !== null && !folderTarget) {
         clearFolderMenu();
         return true;
@@ -48,28 +57,39 @@ export default function WorkspaceFolderScreen() {
       return false;
     });
     return () => subscription.remove();
-  }, [clearFolderMenu, folderMenuPackage, folderTarget]);
+  }, [clearFolderMenu, folderMenuPackage, folderTarget, sortVisible]);
 
   useFocusEffect(
     useCallback(() => {
       clearFolderMenu();
+      setSortVisible(false);
     }, [clearFolderMenu])
   );
 
-  const items = useMemo<AppGridItem[]>(() => {
+  const sortedPackages = useMemo(() => {
     if (!workspace) {
       return [];
     }
-    return workspace.appPackages.map((packageName) => {
-      const app = appsByPackage.get(packageName);
-      const label = app ? app.label : ready ? packageName : null;
-      return {
-        packageName,
-        label,
-        unavailable: ready && !app,
-      };
-    });
-  }, [workspace, appsByPackage, ready]);
+    return sortPackages(
+      workspace.appPackages,
+      workspace.sortOrder,
+      (packageName) => appsByPackage.get(packageName)?.label ?? packageName
+    );
+  }, [appsByPackage, workspace]);
+
+  const items = useMemo<AppGridItem[]>(
+    () =>
+      sortedPackages.map((packageName) => {
+        const app = appsByPackage.get(packageName);
+        const label = app ? app.label : ready ? packageName : null;
+        return {
+          packageName,
+          label,
+          unavailable: ready && !app,
+        };
+      }),
+    [sortedPackages, appsByPackage, ready]
+  );
 
   const goBack = useCallback(() => {
     clearFolderMenu();
@@ -83,6 +103,36 @@ export default function WorkspaceFolderScreen() {
     clearFolderMenu();
     router.push(`/picker?workspaceId=${workspaceId}`);
   }, [clearFolderMenu, router, workspaceId]);
+
+  const openSort = useCallback(() => {
+    clearFolderMenu();
+    setSortVisible(true);
+  }, [clearFolderMenu]);
+
+  const closeSort = useCallback(() => {
+    setSortVisible(false);
+  }, []);
+
+  const handleSelectSort = useCallback(
+    (sortOrder: SortOrder) => {
+      if (!workspaceId) {
+        return;
+      }
+      setWorkspaceSortOrder(workspaceId, sortOrder);
+      setSortVisible(false);
+    },
+    [setWorkspaceSortOrder, workspaceId]
+  );
+
+  const handleReorder = useCallback(
+    (orderedPackages: string[]) => {
+      if (!workspaceId) {
+        return;
+      }
+      reorderWorkspaceApps(workspaceId, orderedPackages);
+    },
+    [reorderWorkspaceApps, workspaceId]
+  );
 
   const handleLaunch = useCallback(
     async (item: AppGridItem) => {
@@ -132,12 +182,17 @@ export default function WorkspaceFolderScreen() {
     );
   }
 
+  const canSort = items.length >= 2;
+
   return (
     <Screen>
       <ScreenHeader
         title={workspace.name}
         onBack={goBack}
         backAccessibilityLabel="Go back to home"
+        secondaryActionIcon={canSort ? UI_ICONS.sort : undefined}
+        onSecondaryAction={canSort ? openSort : undefined}
+        secondaryActionAccessibilityLabel={`Sort ${workspace.name} apps`}
         actionIcon={UI_ICONS.plus}
         onAction={openPicker}
         actionAccessibilityLabel={`Add apps to ${workspace.name}`}
@@ -149,6 +204,8 @@ export default function WorkspaceFolderScreen() {
           showIcons={settings.showIcons}
           onPressItem={handleLaunch}
           onLongPressItem={handleLongPress}
+          onReorder={handleReorder}
+          onDragStart={clearFolderMenu}
           activeMenuPackage={folderMenuPackage}
           onPressMenu={openFolderActions}
           emptyMessage="No apps yet. Tap to add."
@@ -156,6 +213,14 @@ export default function WorkspaceFolderScreen() {
           paginationKey={workspace.id}
         />
       </View>
+
+      {sortVisible ? (
+        <SortSheet
+          activeSort={workspace.sortOrder}
+          onSelect={handleSelectSort}
+          onClose={closeSort}
+        />
+      ) : null}
 
       {folderTarget ? (
         <AppActionsSheet

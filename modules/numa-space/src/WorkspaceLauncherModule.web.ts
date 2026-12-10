@@ -29,6 +29,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
+  async openSearch(): Promise<boolean> {
+    return false;
+  }
+
   async getLauncherStatus(): Promise<LauncherStatus> {
     return { isDefault: false, isStale: false };
   }

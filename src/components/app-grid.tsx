@@ -1,12 +1,21 @@
 import { Image } from 'expo-image';
-import { memo, useCallback, useMemo, useRef, type ReactElement } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  Animated,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
 import { useIconUri } from '@/features/apps/use-icon';
 import { usePagination } from '@/hooks/use-pagination';
+import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
 
 export const APP_ROW_HEIGHT = 56;
@@ -26,6 +35,7 @@ type AppGridProps = {
   onLongPressItem: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
+  onSwipeUp?: () => void;
   paginationKey?: string;
   header?: ReactElement;
   footer?: ReactElement;
@@ -114,19 +124,41 @@ export function AppGrid({
   onLongPressItem,
   emptyMessage,
   onPressEmpty,
+  onSwipeUp,
   paginationKey,
   header,
   footer,
 }: AppGridProps) {
   const listRef = useRef<FlatList<AppGridItem>>(null);
   const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(items, paginationKey);
+  const [atBottom, setAtBottom] = useState(false);
 
   const scrollToOffset = useCallback((offset: number) => {
     listRef.current?.scrollToOffset({ offset, animated: false });
   }, []);
 
-  const { handleLayout, handleContentSizeChange, handleScroll, scrollbarProps } =
+  const { hasOverflow, handleLayout, handleContentSizeChange, handleScroll, scrollbarProps } =
     useScrollbar(scrollToOffset);
+
+  const swipeUpHandlers = useSwipeUp({
+    onSwipeUp,
+    enabled: !hasOverflow || atBottom,
+    capture: !hasOverflow || atBottom,
+  });
+
+  const syncAtBottom = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const nextAtBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 8;
+    setAtBottom((prev) => (prev === nextAtBottom ? prev : nextAtBottom));
+  }, []);
+
+  const onListContentSizeChange = useCallback(
+    (width: number, height: number) => {
+      setAtBottom(false);
+      handleContentSizeChange(width, height);
+    },
+    [handleContentSizeChange]
+  );
 
   const renderItem = useCallback(
     ({ item }: { item: AppGridItem }) => (
@@ -164,20 +196,22 @@ export function AppGrid({
 
   if (items.length === 0 && !header) {
     return (
-      <Pressable
-        onPress={onPressEmpty}
-        accessibilityRole="button"
-        accessibilityLabel={emptyMessage}
-        style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
-        <ThemedText type="small" themeColor="textTertiary">
-          {emptyMessage}
-        </ThemedText>
-      </Pressable>
+      <View style={styles.container} {...swipeUpHandlers}>
+        <Pressable
+          onPress={onPressEmpty}
+          accessibilityRole="button"
+          accessibilityLabel={emptyMessage}
+          style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
+          <ThemedText type="small" themeColor="textTertiary">
+            {emptyMessage}
+          </ThemedText>
+        </Pressable>
+      </View>
     );
   }
 
   return (
-    <View style={styles.container} onLayout={handleLayout}>
+    <View style={styles.container} onLayout={handleLayout} {...swipeUpHandlers}>
       <Animated.FlatList
         ref={listRef}
         data={visibleItems}
@@ -186,9 +220,13 @@ export function AppGrid({
         getItemLayout={header ? undefined : getItemLayout}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={onSwipeUp ? hasOverflow : true}
         scrollEventThrottle={16}
-        onContentSizeChange={handleContentSizeChange}
+        onContentSizeChange={onListContentSizeChange}
         onScroll={handleScroll}
+        onScrollBeginDrag={onSwipeUp ? syncAtBottom : undefined}
+        onScrollEndDrag={onSwipeUp ? syncAtBottom : undefined}
+        onMomentumScrollEnd={onSwipeUp ? syncAtBottom : undefined}
         onEndReached={hasMore ? loadMore : undefined}
         onEndReachedThreshold={0.4}
         removeClippedSubviews

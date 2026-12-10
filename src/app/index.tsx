@@ -32,9 +32,11 @@ import {
   launchApp,
   openCamera,
   openDialer,
+  openSearch,
   refreshLauncherStatus,
 } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useSwipeUp } from '@/hooks/use-swipe-up';
 
 const BACKGROUND_GATE_RESET_DELAY_MS = 350;
 
@@ -273,6 +275,15 @@ export default function WorkspaceHomeScreen() {
     [resetGate, width]
   );
 
+  const handleSwipeUpSearch = useCallback(() => {
+    void openSearch();
+  }, []);
+
+  const footerSwipeUpHandlers = useSwipeUp({
+    onSwipeUp: handleSwipeUpSearch,
+    capture: true,
+  });
+
   const folderHeader = useMemo(() => {
     if (workspaceTiles.length === 0) {
       return undefined;
@@ -334,11 +345,14 @@ export default function WorkspaceHomeScreen() {
                     : 'No apps yet. Tap to add.'
                 }
                 onPressEmpty={openHomePicker}
+                onSwipeUp={handleSwipeUpSearch}
                 header={folderHeader}
               />
             </View>
 
-            <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
+            <View
+              {...footerSwipeUpHandlers}
+              style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
               <QuickAction label="Phone" accessibilityLabel="Open the phone" onPress={openDialer} />
               <QuickAction
                 label="Camera"

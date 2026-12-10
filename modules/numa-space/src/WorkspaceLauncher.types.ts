@@ -31,6 +31,7 @@ export type WorkspaceLauncherNativeModule = {
   launchApp(packageName: string, activityName: string): Promise<boolean>;
   openDialer(): Promise<boolean>;
   openCamera(): Promise<boolean>;
+  openSearch(): Promise<boolean>;
   getLauncherStatus(): Promise<LauncherStatus>;
   requestDefaultLauncher(): Promise<void>;
   openHomeSettings(): Promise<void>;

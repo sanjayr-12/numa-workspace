@@ -79,7 +79,12 @@ export function useScrollbar(scrollToOffset: (offset: number) => void, insets?: 
     [viewportHeight, contentHeight, scrollY, insetTop, insetBottom, handleScrollToOffset]
   );
 
+  const trackHeight = Math.max(0, viewportHeight - insetTop - insetBottom);
+  const hasOverflow =
+    contentHeight > viewportHeight + ScrollbarMetrics.overflowEpsilon && trackHeight > 0;
+
   return {
+    hasOverflow,
     handleLayout,
     handleContentSizeChange,
     handleScroll,

@@ -7,6 +7,9 @@ const LAUNCHER_CATEGORY = 'android.intent.category.LAUNCHER';
 const STILL_IMAGE_CAMERA_ACTION = 'android.media.action.STILL_IMAGE_CAMERA';
 const VIDEO_CAMERA_ACTION = 'android.media.action.VIDEO_CAMERA';
 const DIAL_ACTION = 'android.intent.action.DIAL';
+const GLOBAL_SEARCH_ACTION = 'android.search.action.GLOBAL_SEARCH';
+const WEB_SEARCH_ACTION = 'android.intent.action.WEB_SEARCH';
+const GOOGLE_SEARCH_PACKAGE = 'com.google.android.googlequicksearchbox';
 const HOME_CATEGORY = 'android.intent.category.HOME';
 const DEFAULT_CATEGORY = 'android.intent.category.DEFAULT';
 
@@ -75,7 +78,15 @@ const REQUIRED_QUERY_INTENTS = [
   {
     action: [{ $: { 'android:name': DIAL_ACTION } }],
   },
+  {
+    action: [{ $: { 'android:name': GLOBAL_SEARCH_ACTION } }],
+  },
+  {
+    action: [{ $: { 'android:name': WEB_SEARCH_ACTION } }],
+  },
 ];
+
+const REQUIRED_QUERY_PACKAGES = [GOOGLE_SEARCH_PACKAGE];
 
 function matchesQueryIntent(existing, target) {
   const targetAction = target.action?.[0]?.$?.['android:name'];
@@ -108,6 +119,16 @@ function addLauncherQueries(manifest) {
     );
     if (!alreadyDeclared) {
       existing.intent.push(required);
+    }
+  }
+
+  existing.package = existing.package ?? [];
+  for (const pkg of REQUIRED_QUERY_PACKAGES) {
+    const hasPackage = manifest.queries.some((query) =>
+      (query.package ?? []).some((entry) => entry.$?.['android:name'] === pkg)
+    );
+    if (!hasPackage) {
+      existing.package.push({ $: { 'android:name': pkg } });
     }
   }
 }

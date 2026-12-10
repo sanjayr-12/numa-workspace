@@ -247,6 +247,7 @@ Two deliberate paths leave the Home surface:
 
 | Gesture                      | Result                                                                   |
 | ---------------------------- | ------------------------------------------------------------------------ |
+| Swipe up (on Home)           | `openSearch()` — opens default search / Google Search                    |
 | Swipe left (to right screen) | `ChallengeGate` inline → unlocks All Apps inline; header links `Options` |
 | Phone / Camera buttons       | `openDialer()` / `openCamera()` — always available, never gated          |
 

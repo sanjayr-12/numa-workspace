@@ -131,6 +131,19 @@ export async function openCamera(): Promise<boolean> {
   }
 }
 
+export async function openSearch(): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.openSearch();
+  } catch (error) {
+    console.warn('Unable to open search', error);
+    return false;
+  }
+}
+
 export async function requestDefaultLauncher(): Promise<void> {
   if (!module) {
     return;

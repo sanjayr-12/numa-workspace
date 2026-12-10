@@ -2,12 +2,14 @@ package com.numaspace.launcher.module
 
 import android.app.Activity
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.net.Uri
 import android.os.Build
 import android.os.Process
 import android.provider.MediaStore
@@ -65,6 +67,10 @@ class WorkspaceLauncherModule : Module() {
     // hunting for it, and opening it needs no permission in this form.
     AsyncFunction("openCamera") {
       openCamera()
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("openSearch") {
+      openSearch()
     }.runOnQueue(Queues.MAIN)
 
     // Resolving the HOME intent plus two role queries is three Binder round trips; run off MAIN
@@ -366,6 +372,26 @@ class WorkspaceLauncherModule : Module() {
     return startIntentSafely(capture)
   }
 
+  private fun openSearch(): Boolean {
+    val globalSearch = Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+      .putExtra(SearchManager.EXTRA_NEW_SEARCH, true)
+    if (startIntentSafely(globalSearch)) {
+      return true
+    }
+
+    if (launchPackage(GOOGLE_SEARCH_PACKAGE)) {
+      return true
+    }
+
+    val webSearch = Intent(Intent.ACTION_WEB_SEARCH)
+    if (startIntentSafely(webSearch)) {
+      return true
+    }
+
+    val browserFallback = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))
+    return startIntentSafely(browserFallback)
+  }
+
   private fun isDefaultLauncher(): Boolean {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     val resolved = context.packageManager
@@ -439,5 +465,6 @@ class WorkspaceLauncherModule : Module() {
   companion object {
     private const val REQUEST_HOME_ROLE = 7281
     private const val APPS_CHANGED_DEBOUNCE_MS = 400L
+    private const val GOOGLE_SEARCH_PACKAGE = "com.google.android.googlequicksearchbox"
   }
 }

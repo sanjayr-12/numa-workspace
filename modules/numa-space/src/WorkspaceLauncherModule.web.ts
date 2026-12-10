@@ -1,6 +1,7 @@
 import { NativeModule, registerWebModule } from 'expo';
 
 import {
+  AppShortcut,
   InstalledApp,
   LauncherStatus,
   WorkspaceLauncherModuleEvents,
@@ -30,6 +31,18 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
   }
 
   async openSearch(): Promise<boolean> {
+    return false;
+  }
+
+  async openAppInfo(): Promise<boolean> {
+    return false;
+  }
+
+  async getAppShortcuts(): Promise<AppShortcut[]> {
+    return [];
+  }
+
+  async startAppShortcut(): Promise<boolean> {
     return false;
   }
 

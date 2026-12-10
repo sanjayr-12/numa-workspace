@@ -73,6 +73,18 @@ class WorkspaceLauncherModule : Module() {
       openSearch()
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("openAppInfo") { packageName: String, activityName: String ->
+      openAppInfo(packageName, activityName)
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("getAppShortcuts") { packageName: String ->
+      getAppShortcuts(packageName)
+    }.runOnQueue(appContext.backgroundCoroutineScope)
+
+    AsyncFunction("startAppShortcut") { packageName: String, shortcutId: String ->
+      startAppShortcut(packageName, shortcutId)
+    }.runOnQueue(Queues.MAIN)
+
     // Resolving the HOME intent plus two role queries is three Binder round trips; run off MAIN
     // and off Queues.DEFAULT so it never stalls UI work.
     AsyncFunction("getLauncherStatus") {
@@ -392,6 +404,90 @@ class WorkspaceLauncherModule : Module() {
     return startIntentSafely(browserFallback)
   }
 
+  private fun openAppInfo(packageName: String, activityName: String): Boolean {
+    val apps = launcherApps
+    if (apps != null && activityName.isNotEmpty()) {
+      val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        ActivityOptions.makeBasic().toBundle()
+      } else {
+        null
+      }
+      val started = runCatching {
+        apps.startAppDetailsActivity(
+          ComponentName(packageName, activityName),
+          userHandle,
+          null,
+          options
+        )
+      }.isSuccess
+      if (started) return true
+    }
+
+    val settingsIntent = Intent(
+      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+      Uri.fromParts("package", packageName, null)
+    )
+    return startIntentSafely(settingsIntent)
+  }
+
+  private fun getAppShortcuts(packageName: String): List<AppShortcutRecord> {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
+      return emptyList()
+    }
+    val apps = launcherApps ?: return emptyList()
+    if (!runCatching { apps.hasShortcutHostPermission() }.getOrDefault(false)) {
+      return emptyList()
+    }
+
+    val query = LauncherApps.ShortcutQuery()
+      .setPackage(packageName)
+      .setQueryFlags(
+        LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+          LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+          LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+      )
+
+    val shortcuts = runCatching {
+      apps.getShortcuts(query, userHandle)
+    }.getOrNull() ?: return emptyList()
+
+    return shortcuts
+      .asSequence()
+      .filter { it.isEnabled }
+      .mapNotNull { info ->
+        val title = (info.longLabel ?: info.shortLabel)?.toString()?.trim().orEmpty()
+        if (title.isEmpty()) return@mapNotNull null
+        AppShortcutRecord().apply {
+          this.id = info.id
+          this.packageName = packageName
+          this.label = title
+        }
+      }
+      .distinctBy { it.id }
+      .take(MAX_SHORTCUTS)
+      .toList()
+  }
+
+  private fun startAppShortcut(packageName: String, shortcutId: String): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
+      return false
+    }
+    val apps = launcherApps ?: return false
+    if (!runCatching { apps.hasShortcutHostPermission() }.getOrDefault(false)) {
+      return false
+    }
+
+    val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      ActivityOptions.makeBasic().toBundle()
+    } else {
+      null
+    }
+
+    return runCatching {
+      apps.startShortcut(packageName, shortcutId, null, options, userHandle)
+    }.isSuccess
+  }
+
   private fun isDefaultLauncher(): Boolean {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     val resolved = context.packageManager
@@ -465,6 +561,7 @@ class WorkspaceLauncherModule : Module() {
   companion object {
     private const val REQUEST_HOME_ROLE = 7281
     private const val APPS_CHANGED_DEBOUNCE_MS = 400L
+    private const val MAX_SHORTCUTS = 4
     private const val GOOGLE_SEARCH_PACKAGE = "com.google.android.googlequicksearchbox"
   }
 }

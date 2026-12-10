@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
+import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { QuickAction } from '@/components/quick-action';
@@ -35,6 +36,7 @@ import {
   openSearch,
   refreshLauncherStatus,
 } from '@/features/apps/launcher';
+import { useAppActions } from '@/features/apps/use-app-actions';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
 
@@ -54,6 +56,24 @@ export default function WorkspaceHomeScreen() {
   const [allAppsUnlocked, setAllAppsUnlocked] = useState(false);
   const [gateResetKey, setGateResetKey] = useState(0);
 
+  const homeActions = useAppActions(appsByPackage);
+  const allAppsActions = useAppActions(appsByPackage);
+  const {
+    menuPackage: homeMenuPackage,
+    target: homeTarget,
+    showMenuFor: showHomeMenu,
+    clearMenu: clearHomeMenu,
+    closeActions: closeHomeActions,
+    openActions: openHomeActions,
+  } = homeActions;
+  const {
+    menuPackage: allAppsMenuPackage,
+    target: allAppsTarget,
+    showMenuFor: showAllAppsMenu,
+    clearMenu: clearAllAppsMenu,
+    openActions: openAllAppsActions,
+  } = allAppsActions;
+
   const pagerRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -69,13 +89,15 @@ export default function WorkspaceHomeScreen() {
   }, []);
 
   const resetGate = useCallback(() => {
+    clearAllAppsMenu();
     setAllAppsUnlocked(false);
     setGateResetKey((current) => current + 1);
-  }, []);
+  }, [clearAllAppsMenu]);
 
   const goToWorkspace = useCallback(
     (animated = true) => {
       clearResetTimer();
+      clearHomeMenu();
       if (pageRef.current === 0) {
         return;
       }
@@ -84,7 +106,7 @@ export default function WorkspaceHomeScreen() {
       pagerRef.current?.scrollTo({ x: 0, animated });
       resetGate();
     },
-    [clearResetTimer, resetGate]
+    [clearHomeMenu, clearResetTimer, resetGate]
   );
 
   useEffect(() => {
@@ -122,12 +144,15 @@ export default function WorkspaceHomeScreen() {
       const prevState = appStateRef.current;
       appStateRef.current = nextState;
 
-      if (nextState === 'background' && pageRef.current !== 0) {
-        clearResetTimer();
-        resetTimerRef.current = setTimeout(() => {
-          resetTimerRef.current = null;
-          goToWorkspace(false);
-        }, BACKGROUND_GATE_RESET_DELAY_MS);
+      if (nextState === 'background') {
+        clearHomeMenu();
+        if (pageRef.current !== 0) {
+          clearResetTimer();
+          resetTimerRef.current = setTimeout(() => {
+            resetTimerRef.current = null;
+            goToWorkspace(false);
+          }, BACKGROUND_GATE_RESET_DELAY_MS);
+        }
         return;
       }
 
@@ -143,10 +168,18 @@ export default function WorkspaceHomeScreen() {
       clearResetTimer();
       subscription.remove();
     };
-  }, [clearResetTimer, goToWorkspace, syncStatus]);
+  }, [clearHomeMenu, clearResetTimer, goToWorkspace, syncStatus]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (pageRef.current === 0 && homeMenuPackage !== null) {
+        clearHomeMenu();
+        return true;
+      }
+      if (pageRef.current !== 0 && allAppsMenuPackage !== null) {
+        clearAllAppsMenu();
+        return true;
+      }
       if (pageRef.current !== 0) {
         goToWorkspace(true);
         return true;
@@ -154,7 +187,7 @@ export default function WorkspaceHomeScreen() {
       return false;
     });
     return () => subscription.remove();
-  }, [goToWorkspace]);
+  }, [allAppsMenuPackage, clearAllAppsMenu, clearHomeMenu, goToWorkspace, homeMenuPackage]);
 
   useFocusEffect(
     useCallback(() => {
@@ -162,8 +195,10 @@ export default function WorkspaceHomeScreen() {
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
       if (pageRef.current !== 0) {
         goToWorkspace(false);
+      } else {
+        clearHomeMenu();
       }
-    }, [goToWorkspace])
+    }, [clearHomeMenu, goToWorkspace])
   );
 
   const workspaceTiles = useMemo<WorkspaceTileItem[]>(
@@ -204,6 +239,7 @@ export default function WorkspaceHomeScreen() {
 
   const handleLaunchHomeApp = useCallback(
     async (item: AppGridItem) => {
+      clearHomeMenu();
       const app = appsByPackage.get(item.packageName);
       if (!app) {
         router.push('/picker');
@@ -214,49 +250,70 @@ export default function WorkspaceHomeScreen() {
         router.push('/picker');
       }
     },
-    [appsByPackage, router]
+    [appsByPackage, clearHomeMenu, router]
   );
 
   const handleLongPressHomeApp = useCallback(
     (item: AppGridItem) => {
-      removeHomeApp(item.packageName);
+      showHomeMenu(item.packageName);
     },
-    [removeHomeApp]
+    [showHomeMenu]
   );
 
   const handleLaunchInstalledApp = useCallback(
     async (packageName: string) => {
+      clearAllAppsMenu();
       const app = appsByPackage.get(packageName);
       if (!app) {
         return;
       }
       await launchApp(app.packageName, app.activityName);
     },
-    [appsByPackage]
+    [appsByPackage, clearAllAppsMenu]
   );
 
+  const handleLongPressInstalledApp = useCallback(
+    (item: AllAppsItem) => {
+      showAllAppsMenu(item.packageName);
+    },
+    [showAllAppsMenu]
+  );
+
+  const handleRemoveFromHome = useCallback(() => {
+    if (!homeTarget) {
+      return;
+    }
+    const pkg = homeTarget.packageName;
+    closeHomeActions();
+    removeHomeApp(pkg);
+  }, [closeHomeActions, homeTarget, removeHomeApp]);
+
   const openHomePicker = useCallback(() => {
+    clearHomeMenu();
     router.push('/picker');
-  }, [router]);
+  }, [clearHomeMenu, router]);
 
   const openWorkspaceFolder = useCallback(
     (id: string) => {
+      clearHomeMenu();
       router.push(`/workspace/folder?workspaceId=${id}`);
     },
-    [router]
+    [clearHomeMenu, router]
   );
 
   const openWorkspaceManage = useCallback(
     (id: string) => {
+      clearHomeMenu();
       router.push(`/workspace/manage?workspaceId=${id}`);
     },
-    [router]
+    [clearHomeMenu, router]
   );
 
   const openOptions = useCallback(() => {
+    clearAllAppsMenu();
     Keyboard.dismiss();
     router.push('/options');
-  }, [router]);
+  }, [clearAllAppsMenu, router]);
 
   const handleGateSolved = useCallback(() => {
     setAllAppsUnlocked(true);
@@ -270,14 +327,17 @@ export default function WorkspaceHomeScreen() {
       if (nextPage === 0 && previousPage !== 0) {
         Keyboard.dismiss();
         resetGate();
+      } else if (nextPage !== 0 && previousPage === 0) {
+        clearHomeMenu();
       }
     },
-    [resetGate, width]
+    [clearHomeMenu, resetGate, width]
   );
 
   const handleSwipeUpSearch = useCallback(() => {
+    clearHomeMenu();
     void openSearch();
-  }, []);
+  }, [clearHomeMenu]);
 
   const footerSwipeUpHandlers = useSwipeUp({
     onSwipeUp: handleSwipeUpSearch,
@@ -296,6 +356,9 @@ export default function WorkspaceHomeScreen() {
       />
     );
   }, [workspaceTiles, openWorkspaceFolder, openWorkspaceManage]);
+
+  const activeActions = homeTarget ? homeActions : allAppsTarget ? allAppsActions : null;
+  const activeIsHomeSheet = Boolean(homeTarget);
 
   return (
     <ThemedView style={styles.container}>
@@ -339,6 +402,8 @@ export default function WorkspaceHomeScreen() {
                 showIcons={settings.showIcons}
                 onPressItem={handleLaunchHomeApp}
                 onLongPressItem={handleLongPressHomeApp}
+                activeMenuPackage={homeMenuPackage}
+                onPressMenu={openHomeActions}
                 emptyMessage={
                   workspaceTiles.length > 0
                     ? 'No home apps yet. Tap to add.'
@@ -373,13 +438,33 @@ export default function WorkspaceHomeScreen() {
             />
 
             {allAppsUnlocked ? (
-              <AllAppsPanel items={allAppItems} onPressApp={handleLaunchInstalledApp} />
+              <AllAppsPanel
+                items={allAppItems}
+                onPressApp={handleLaunchInstalledApp}
+                activeMenuPackage={allAppsMenuPackage}
+                onLongPressApp={handleLongPressInstalledApp}
+                onPressAppMenu={openAllAppsActions}
+              />
             ) : (
               <ChallengeGate key={gateResetKey} onSolved={handleGateSolved} />
             )}
           </Screen>
         </View>
       </ScrollView>
+
+      {activeActions?.target ? (
+        <AppActionsSheet
+          appLabel={activeActions.target.label}
+          unavailable={activeActions.target.unavailable}
+          shortcuts={activeActions.shortcuts}
+          removeLabel={activeIsHomeSheet ? 'Remove from Home' : undefined}
+          onOpen={activeActions.openTargetApp}
+          onOpenShortcut={activeActions.openTargetShortcut}
+          onOpenAppInfo={activeActions.openTargetInfo}
+          onRemove={activeIsHomeSheet ? handleRemoveFromHome : undefined}
+          onClose={activeActions.closeActions}
+        />
+      ) : null}
     </ThemedView>
   );
 }

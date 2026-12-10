@@ -5,6 +5,12 @@ export type InstalledApp = {
   isSystem: boolean;
 };
 
+export type AppShortcut = {
+  id: string;
+  packageName: string;
+  label: string;
+};
+
 export type LauncherStatus = {
   isDefault: boolean;
   isStale: boolean;
@@ -32,6 +38,9 @@ export type WorkspaceLauncherNativeModule = {
   openDialer(): Promise<boolean>;
   openCamera(): Promise<boolean>;
   openSearch(): Promise<boolean>;
+  openAppInfo(packageName: string, activityName: string): Promise<boolean>;
+  getAppShortcuts(packageName: string): Promise<AppShortcut[]>;
+  startAppShortcut(packageName: string, shortcutId: string): Promise<boolean>;
   getLauncherStatus(): Promise<LauncherStatus>;
   requestDefaultLauncher(): Promise<void>;
   openHomeSettings(): Promise<void>;

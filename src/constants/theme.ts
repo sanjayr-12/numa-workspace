@@ -11,6 +11,7 @@ export const Colors = {
     border: '#E8E8EC',
     accent: '#3C87F7',
     onAccent: '#FFFFFF',
+    scrim: 'rgba(0,0,0,0.45)',
   },
   dark: {
     text: '#ffffff',
@@ -22,6 +23,7 @@ export const Colors = {
     border: '#26282C',
     accent: '#5B9CF8',
     onAccent: '#FFFFFF',
+    scrim: 'rgba(0,0,0,0.6)',
   },
 } as const;
 

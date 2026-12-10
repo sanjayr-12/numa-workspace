@@ -13,6 +13,7 @@ import {
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
+import { UI_ICONS } from '@/constants/ui-icons';
 import { useIconUri } from '@/features/apps/use-icon';
 import { usePagination } from '@/hooks/use-pagination';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
@@ -33,6 +34,8 @@ type AppGridProps = {
   showIcons: boolean;
   onPressItem: (item: AppGridItem) => void;
   onLongPressItem: (item: AppGridItem) => void;
+  activeMenuPackage?: string | null;
+  onPressMenu?: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
   onSwipeUp?: () => void;
@@ -44,15 +47,24 @@ type AppGridProps = {
 type AppRowProps = {
   item: AppGridItem;
   showIcons: boolean;
+  showMenuButton: boolean;
   onPress: (item: AppGridItem) => void;
   onLongPress: (item: AppGridItem) => void;
+  onPressMenu?: (item: AppGridItem) => void;
 };
 
 /**
  * A name is enough to recognise an app. Icons are opt-in because loading them costs a native
  * round trip per package and a colourful grid works against the point of the launcher.
  */
-const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: AppRowProps) {
+const AppRow = memo(function AppRow({
+  item,
+  showIcons,
+  showMenuButton,
+  onPress,
+  onLongPress,
+  onPressMenu,
+}: AppRowProps) {
   const theme = useTheme();
   const icon = useIconUri(showIcons ? item.packageName : null);
   const loading = item.label === null;
@@ -65,47 +77,70 @@ const AppRow = memo(function AppRow({ item, showIcons, onPress, onLongPress }: A
     onLongPress(item);
   }, [item, onLongPress]);
 
-  return (
-    <Pressable
-      onPress={handlePress}
-      onLongPress={handleLongPress}
-      // A row whose label has not arrived cannot be identified or launched, so it is inert until
-      // the installed-app list resolves.
-      disabled={loading}
-      accessibilityRole="button"
-      accessibilityLabel={
-        item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : 'Loading app'
-      }
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      {showIcons ? (
-        icon ? (
-          <Image
-            source={{ uri: icon }}
-            style={[styles.icon, item.unavailable && styles.unavailable]}
-            contentFit="contain"
-            // Memory only: the file already lives in cacheDir, and a disk policy made Glide
-            // keep a second copy of every icon.
-            cachePolicy="memory"
-            transition={0}
-            recyclingKey={item.packageName}
-          />
-        ) : (
-          <View style={styles.iconPlaceholder} />
-        )
-      ) : null}
+  const handleMenuPress = useCallback(() => {
+    onPressMenu?.(item);
+  }, [item, onPressMenu]);
 
-      {item.label ? (
-        <ThemedText
-          type="default"
-          themeColor={item.unavailable ? 'textTertiary' : 'text'}
-          numberOfLines={1}
-          style={styles.label}>
-          {item.label}
-        </ThemedText>
-      ) : (
-        <View style={[styles.skeleton, { backgroundColor: theme.backgroundElement }]} />
-      )}
-    </Pressable>
+  return (
+    <View style={styles.rowContainer}>
+      <Pressable
+        onPress={handlePress}
+        onLongPress={handleLongPress}
+        // A row whose label has not arrived cannot be identified or launched, so it is inert until
+        // the installed-app list resolves.
+        disabled={loading}
+        accessibilityRole="button"
+        accessibilityLabel={
+          item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : 'Loading app'
+        }
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        {showIcons ? (
+          icon ? (
+            <Image
+              source={{ uri: icon }}
+              style={[styles.icon, item.unavailable && styles.unavailable]}
+              contentFit="contain"
+              // Memory only: the file already lives in cacheDir, and a disk policy made Glide
+              // keep a second copy of every icon.
+              cachePolicy="memory"
+              transition={0}
+              recyclingKey={item.packageName}
+            />
+          ) : (
+            <View style={styles.iconPlaceholder} />
+          )
+        ) : null}
+
+        {item.label ? (
+          <ThemedText
+            type="default"
+            themeColor={item.unavailable ? 'textTertiary' : 'text'}
+            numberOfLines={1}
+            style={styles.label}>
+            {item.label}
+          </ThemedText>
+        ) : (
+          <View style={[styles.skeleton, { backgroundColor: theme.backgroundElement }]} />
+        )}
+      </Pressable>
+
+      {showMenuButton && onPressMenu && !loading ? (
+        <Pressable
+          onPress={handleMenuPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Options for ${item.label}`}
+          hitSlop={Spacing.two}
+          style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}>
+          <Image
+            source={UI_ICONS.moreVertical}
+            style={styles.menuIcon}
+            tintColor={theme.textSecondary}
+            contentFit="contain"
+            transition={0}
+          />
+        </Pressable>
+      ) : null}
+    </View>
   );
 });
 
@@ -122,6 +157,8 @@ export function AppGrid({
   showIcons,
   onPressItem,
   onLongPressItem,
+  activeMenuPackage,
+  onPressMenu,
   emptyMessage,
   onPressEmpty,
   onSwipeUp,
@@ -165,11 +202,13 @@ export function AppGrid({
       <AppRow
         item={item}
         showIcons={showIcons}
+        showMenuButton={activeMenuPackage === item.packageName}
         onPress={onPressItem}
         onLongPress={onLongPressItem}
+        onPressMenu={onPressMenu}
       />
     ),
-    [showIcons, onPressItem, onLongPressItem]
+    [activeMenuPackage, showIcons, onPressItem, onLongPressItem, onPressMenu]
   );
 
   const listFooter = useMemo(() => {
@@ -215,6 +254,7 @@ export function AppGrid({
       <Animated.FlatList
         ref={listRef}
         data={visibleItems}
+        extraData={activeMenuPackage}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         getItemLayout={header ? undefined : getItemLayout}
@@ -261,11 +301,17 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.five,
     paddingTop: Spacing.one,
   },
+  rowContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    // Exact height (not minHeight) so getItemLayout can predict row positions.
+    height: APP_ROW_HEIGHT,
+  },
   row: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    // Exact height (not minHeight) so getItemLayout can predict row positions.
     height: APP_ROW_HEIGHT,
   },
   icon: {
@@ -281,7 +327,18 @@ const styles = StyleSheet.create({
     opacity: 0.3,
   },
   label: {
-    flexShrink: 1,
+    flex: 1,
+  },
+  menuButton: {
+    width: 44,
+    height: 44,
+    marginRight: -Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuIcon: {
+    width: Grid.pickerIconSize,
+    height: Grid.pickerIconSize,
   },
   skeleton: {
     width: Grid.skeletonLabelWidth,

@@ -1,12 +1,13 @@
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
+  AppShortcut,
   InstalledApp,
   LauncherStatus,
   WorkspaceLauncherModuleEvents,
   WorkspaceLauncherNativeModule,
 } from '@modules/numa-space/src/WorkspaceLauncher.types';
 
-export type { InstalledApp, LauncherStatus };
+export type { AppShortcut, InstalledApp, LauncherStatus };
 
 /**
  * The Kotlin module only exists in a development or release build. In Expo Go `module` is null,
@@ -140,6 +141,45 @@ export async function openSearch(): Promise<boolean> {
     return await module.openSearch();
   } catch (error) {
     console.warn('Unable to open search', error);
+    return false;
+  }
+}
+
+export async function openAppInfo(packageName: string, activityName: string): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.openAppInfo(packageName, activityName);
+  } catch (error) {
+    console.warn('Unable to open app info', packageName, error);
+    return false;
+  }
+}
+
+export async function getAppShortcuts(packageName: string): Promise<AppShortcut[]> {
+  if (!module) {
+    return [];
+  }
+
+  try {
+    return await module.getAppShortcuts(packageName);
+  } catch (error) {
+    console.warn('Unable to read app shortcuts', packageName, error);
+    return [];
+  }
+}
+
+export async function startAppShortcut(packageName: string, shortcutId: string): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.startAppShortcut(packageName, shortcutId);
+  } catch (error) {
+    console.warn('Unable to launch app shortcut', packageName, shortcutId, error);
     return false;
   }
 }

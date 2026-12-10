@@ -1,8 +1,9 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
@@ -10,6 +11,7 @@ import { Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
 import { launchApp } from '@/features/apps/launcher';
+import { useAppActions } from '@/features/apps/use-app-actions';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
 export default function WorkspaceFolderScreen() {
@@ -22,6 +24,37 @@ export default function WorkspaceFolderScreen() {
 
   const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);
   const workspaceId = workspace?.id;
+
+  const folderActions = useAppActions(appsByPackage);
+  const {
+    menuPackage: folderMenuPackage,
+    target: folderTarget,
+    shortcuts: folderShortcuts,
+    showMenuFor: showFolderMenu,
+    clearMenu: clearFolderMenu,
+    openActions: openFolderActions,
+    closeActions: closeFolderActions,
+    openTargetApp,
+    openTargetShortcut,
+    openTargetInfo,
+  } = folderActions;
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (folderMenuPackage !== null && !folderTarget) {
+        clearFolderMenu();
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [clearFolderMenu, folderMenuPackage, folderTarget]);
+
+  useFocusEffect(
+    useCallback(() => {
+      clearFolderMenu();
+    }, [clearFolderMenu])
+  );
 
   const items = useMemo<AppGridItem[]>(() => {
     if (!workspace) {
@@ -39,21 +72,24 @@ export default function WorkspaceFolderScreen() {
   }, [workspace, appsByPackage, ready]);
 
   const goBack = useCallback(() => {
+    clearFolderMenu();
     router.back();
-  }, [router]);
+  }, [clearFolderMenu, router]);
 
   const openPicker = useCallback(() => {
     if (!workspaceId) {
       return;
     }
+    clearFolderMenu();
     router.push(`/picker?workspaceId=${workspaceId}`);
-  }, [router, workspaceId]);
+  }, [clearFolderMenu, router, workspaceId]);
 
   const handleLaunch = useCallback(
     async (item: AppGridItem) => {
       if (!workspaceId) {
         return;
       }
+      clearFolderMenu();
       const app = appsByPackage.get(item.packageName);
       if (!app) {
         router.push(`/picker?workspaceId=${workspaceId}`);
@@ -64,18 +100,24 @@ export default function WorkspaceFolderScreen() {
         router.push(`/workspace/manage?workspaceId=${workspaceId}`);
       }
     },
-    [appsByPackage, router, workspaceId]
+    [appsByPackage, clearFolderMenu, router, workspaceId]
   );
 
   const handleLongPress = useCallback(
     (item: AppGridItem) => {
-      if (!workspaceId) {
-        return;
-      }
-      removeWorkspaceApp(workspaceId, item.packageName);
+      showFolderMenu(item.packageName);
     },
-    [removeWorkspaceApp, workspaceId]
+    [showFolderMenu]
   );
+
+  const handleRemoveFromWorkspace = useCallback(() => {
+    if (!workspaceId || !folderTarget) {
+      return;
+    }
+    const pkg = folderTarget.packageName;
+    closeFolderActions();
+    removeWorkspaceApp(workspaceId, pkg);
+  }, [closeFolderActions, folderTarget, removeWorkspaceApp, workspaceId]);
 
   if (!workspace) {
     return (
@@ -107,11 +149,27 @@ export default function WorkspaceFolderScreen() {
           showIcons={settings.showIcons}
           onPressItem={handleLaunch}
           onLongPressItem={handleLongPress}
+          activeMenuPackage={folderMenuPackage}
+          onPressMenu={openFolderActions}
           emptyMessage="No apps yet. Tap to add."
           onPressEmpty={openPicker}
           paginationKey={workspace.id}
         />
       </View>
+
+      {folderTarget ? (
+        <AppActionsSheet
+          appLabel={folderTarget.label}
+          unavailable={folderTarget.unavailable}
+          shortcuts={folderShortcuts}
+          removeLabel={`Remove from ${workspace.name}`}
+          onOpen={openTargetApp}
+          onOpenShortcut={openTargetShortcut}
+          onOpenAppInfo={openTargetInfo}
+          onRemove={handleRemoveFromWorkspace}
+          onClose={closeFolderActions}
+        />
+      ) : null}
     </Screen>
   );
 }

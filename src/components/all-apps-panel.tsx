@@ -1,10 +1,12 @@
+import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
-import { Radii, Spacing } from '@/constants/theme';
+import { Grid, Radii, Spacing } from '@/constants/theme';
+import { UI_ICONS } from '@/constants/ui-icons';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { usePagination } from '@/hooks/use-pagination';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,29 +21,70 @@ export type AllAppsItem = {
 type AllAppsPanelProps = {
   items: readonly AllAppsItem[];
   onPressApp: (packageName: string) => void;
+  activeMenuPackage?: string | null;
+  onLongPressApp?: (item: AllAppsItem) => void;
+  onPressAppMenu?: (item: AllAppsItem) => void;
 };
 
 type AllAppsRowProps = {
-  label: string;
-  packageName: string;
+  item: AllAppsItem;
+  showMenuButton: boolean;
   onPress: (packageName: string) => void;
+  onLongPress?: (item: AllAppsItem) => void;
+  onPressMenu?: (item: AllAppsItem) => void;
 };
 
-const AllAppsRow = memo(function AllAppsRow({ label, packageName, onPress }: AllAppsRowProps) {
+const AllAppsRow = memo(function AllAppsRow({
+  item,
+  showMenuButton,
+  onPress,
+  onLongPress,
+  onPressMenu,
+}: AllAppsRowProps) {
+  const theme = useTheme();
+
   const handlePress = useCallback(() => {
-    onPress(packageName);
-  }, [onPress, packageName]);
+    onPress(item.packageName);
+  }, [item.packageName, onPress]);
+
+  const handleLongPress = useCallback(() => {
+    onLongPress?.(item);
+  }, [item, onLongPress]);
+
+  const handleMenuPress = useCallback(() => {
+    onPressMenu?.(item);
+  }, [item, onPressMenu]);
 
   return (
-    <Pressable
-      onPress={handlePress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <ThemedText type="default" numberOfLines={1}>
-        {label}
-      </ThemedText>
-    </Pressable>
+    <View style={styles.rowContainer}>
+      <Pressable
+        onPress={handlePress}
+        onLongPress={onLongPress ? handleLongPress : undefined}
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        <ThemedText type="default" numberOfLines={1} style={styles.label}>
+          {item.label}
+        </ThemedText>
+      </Pressable>
+
+      {showMenuButton && onPressMenu ? (
+        <Pressable
+          onPress={handleMenuPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Options for ${item.label}`}
+          hitSlop={Spacing.two}
+          style={({ pressed }) => [styles.menuButton, pressed && styles.pressed]}>
+          <Image
+            source={UI_ICONS.moreVertical}
+            style={styles.menuIcon}
+            tintColor={theme.textSecondary}
+            contentFit="contain"
+            transition={0}
+          />
+        </Pressable>
+      ) : null}
+    </View>
   );
 });
 
@@ -53,7 +96,13 @@ function getItemLayout(_: ArrayLike<AllAppsItem> | null | undefined, index: numb
   return { length: ALL_APPS_ROW_HEIGHT, offset: ALL_APPS_ROW_HEIGHT * index, index };
 }
 
-export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
+export function AllAppsPanel({
+  items,
+  onPressApp,
+  activeMenuPackage,
+  onLongPressApp,
+  onPressAppMenu,
+}: AllAppsPanelProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
@@ -97,9 +146,15 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
 
   const renderItem = useCallback(
     ({ item }: { item: AllAppsItem }) => (
-      <AllAppsRow label={item.label} packageName={item.packageName} onPress={onPressApp} />
+      <AllAppsRow
+        item={item}
+        showMenuButton={activeMenuPackage === item.packageName}
+        onPress={onPressApp}
+        onLongPress={onLongPressApp}
+        onPressMenu={onPressAppMenu}
+      />
     ),
-    [onPressApp]
+    [activeMenuPackage, onLongPressApp, onPressApp, onPressAppMenu]
   );
 
   const listFooter = useMemo(
@@ -149,6 +204,7 @@ export function AllAppsPanel({ items, onPressApp }: AllAppsPanelProps) {
         <Animated.FlatList
           ref={listRef}
           data={visibleItems}
+          extraData={activeMenuPackage}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           getItemLayout={getItemLayout}
@@ -212,9 +268,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
   },
+  rowContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: ALL_APPS_ROW_HEIGHT,
+  },
   row: {
+    flex: 1,
     height: ALL_APPS_ROW_HEIGHT,
     justifyContent: 'center',
+  },
+  label: {
+    flexShrink: 1,
+  },
+  menuButton: {
+    width: 44,
+    height: 44,
+    marginRight: -Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuIcon: {
+    width: Grid.pickerIconSize,
+    height: Grid.pickerIconSize,
   },
   loadMore: {
     minHeight: 44,

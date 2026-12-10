@@ -68,6 +68,7 @@ export default function WorkspaceHomeScreen() {
   const [allAppsUnlocked, setAllAppsUnlocked] = useState(false);
   const [gateResetKey, setGateResetKey] = useState(0);
   const [homeSortVisible, setHomeSortVisible] = useState(false);
+  const [isDraggingHomeApps, setIsDraggingHomeApps] = useState(false);
 
   const homeActions = useAppActions(appsByPackage);
   const allAppsActions = useAppActions(appsByPackage);
@@ -419,6 +420,7 @@ export default function WorkspaceHomeScreen() {
         ref={pagerRef}
         horizontal
         pagingEnabled
+        scrollEnabled={!isDraggingHomeApps}
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
@@ -462,6 +464,7 @@ export default function WorkspaceHomeScreen() {
                 onLongPressItem={handleLongPressHomeApp}
                 onReorder={reorderHomeApps}
                 onDragStart={clearHomeMenu}
+                onDragActiveChange={setIsDraggingHomeApps}
                 activeMenuPackage={homeMenuPackage}
                 onPressMenu={openHomeActions}
                 emptyMessage={

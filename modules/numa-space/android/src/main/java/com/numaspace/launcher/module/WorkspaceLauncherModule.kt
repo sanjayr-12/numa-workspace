@@ -384,10 +384,21 @@ class WorkspaceLauncherModule : Module() {
     return startIntentSafely(capture)
   }
 
+  /**
+   * Targets Google Search directly rather than an unscoped GLOBAL_SEARCH, which resolves to the
+   * OEM's local app/device search on skins such as ColorOS and OxygenOS.
+   */
   private fun openSearch(): Boolean {
-    val globalSearch = Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+    val googleWebSearch = Intent(Intent.ACTION_WEB_SEARCH)
+      .setPackage(GOOGLE_SEARCH_PACKAGE)
+    if (startIntentSafely(googleWebSearch)) {
+      return true
+    }
+
+    val googleGlobalSearch = Intent(SearchManager.INTENT_ACTION_GLOBAL_SEARCH)
+      .setPackage(GOOGLE_SEARCH_PACKAGE)
       .putExtra(SearchManager.EXTRA_NEW_SEARCH, true)
-    if (startIntentSafely(globalSearch)) {
+    if (startIntentSafely(googleGlobalSearch)) {
       return true
     }
 

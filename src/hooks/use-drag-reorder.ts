@@ -6,7 +6,7 @@ import {
   type PanResponderInstance,
 } from 'react-native';
 
-const DRAG_START_THRESHOLD_PX = 8;
+const DRAG_START_THRESHOLD_PX = 6;
 const AUTO_SCROLL_STEP_PX = 12;
 const AUTO_SCROLL_THROTTLE_MS = 24;
 
@@ -21,6 +21,7 @@ type UseDragReorderOptions<T extends DragItem> = {
   onCommitOrder: (orderedPackages: string[]) => void;
   onTapWithoutDrag?: (packageName: string) => void;
   onDragStart?: () => void;
+  onArmChange?: (armed: boolean) => void;
   getBounds?: () => {
     topY: number;
     bottomY: number;
@@ -35,11 +36,26 @@ type DragInternalState<T extends DragItem> = {
   captured: boolean;
   dragged: boolean;
   packageName: string;
-  currentIndex: number;
+  startIndex: number;
+  targetIndex: number;
+  anchorPageX: number;
   anchorPageY: number;
-  working: T[];
+  items: T[];
   lastAutoScrollMs: number;
 };
+
+function movePackageOrder<T extends DragItem>(
+  list: readonly T[],
+  fromIndex: number,
+  toIndex: number
+): string[] {
+  const next = list.map((item) => item.packageName);
+  const [moved] = next.splice(fromIndex, 1);
+  if (moved !== undefined) {
+    next.splice(toIndex, 0, moved);
+  }
+  return next;
+}
 
 export function useDragReorder<T extends DragItem>({
   items,
@@ -48,10 +64,13 @@ export function useDragReorder<T extends DragItem>({
   onCommitOrder,
   onTapWithoutDrag,
   onDragStart,
+  onArmChange,
   getBounds,
 }: UseDragReorderOptions<T>) {
   const [dragPackage, setDragPackage] = useState<string | null>(null);
-  const [workingItems, setWorkingItems] = useState<T[] | null>(null);
+  const [dragIndex, setDragIndex] = useState(-1);
+  const [targetIndex, setTargetIndex] = useState(-1);
+  const [hasMoved, setHasMoved] = useState(false);
   const [dragTranslateY] = useState(() => new Animated.Value(0));
   const [responder, setResponder] = useState<PanResponderInstance | null>(null);
 
@@ -61,17 +80,20 @@ export function useDragReorder<T extends DragItem>({
   const onCommitOrderRef = useRef(onCommitOrder);
   const onTapWithoutDragRef = useRef(onTapWithoutDrag);
   const onDragStartRef = useRef(onDragStart);
+  const onArmChangeRef = useRef(onArmChange);
   const getBoundsRef = useRef(getBounds);
 
-  const lastTouchPageYRef = useRef(0);
+  const lastTouchRef = useRef({ pageX: 0, pageY: 0 });
   const stateRef = useRef<DragInternalState<T>>({
     active: false,
     captured: false,
     dragged: false,
     packageName: '',
-    currentIndex: -1,
+    startIndex: -1,
+    targetIndex: -1,
+    anchorPageX: 0,
     anchorPageY: 0,
-    working: [],
+    items: [],
     lastAutoScrollMs: 0,
   });
 
@@ -82,29 +104,43 @@ export function useDragReorder<T extends DragItem>({
     onCommitOrderRef.current = onCommitOrder;
     onTapWithoutDragRef.current = onTapWithoutDrag;
     onDragStartRef.current = onDragStart;
+    onArmChangeRef.current = onArmChange;
     getBoundsRef.current = getBounds;
-  }, [items, rowHeight, enabled, onCommitOrder, onTapWithoutDrag, onDragStart, getBounds]);
+  }, [
+    items,
+    rowHeight,
+    enabled,
+    onCommitOrder,
+    onTapWithoutDrag,
+    onDragStart,
+    onArmChange,
+    getBounds,
+  ]);
 
   const finishInteraction = useCallback(() => {
     const current = stateRef.current;
     if (!current.active) {
       return;
     }
-    const { dragged, packageName, working } = current;
+
+    const { dragged, startIndex: fromIndex, targetIndex: toIndex, items: dragList } = current;
     current.active = false;
     current.captured = false;
     current.dragged = false;
     current.packageName = '';
-    current.currentIndex = -1;
-    current.working = [];
+    current.startIndex = -1;
+    current.targetIndex = -1;
+    current.items = [];
+
     dragTranslateY.setValue(0);
     setDragPackage(null);
-    setWorkingItems(null);
+    setDragIndex(-1);
+    setTargetIndex(-1);
+    setHasMoved(false);
+    onArmChangeRef.current?.(false);
 
-    if (dragged) {
-      onCommitOrderRef.current(working.map((item) => item.packageName));
-    } else if (packageName) {
-      onTapWithoutDragRef.current?.(packageName);
+    if (dragged && fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
+      onCommitOrderRef.current(movePackageOrder(dragList, fromIndex, toIndex));
     }
   }, [dragTranslateY]);
 
@@ -116,24 +152,33 @@ export function useDragReorder<T extends DragItem>({
         if (!current.active || !enabledRef.current) {
           return false;
         }
-        return Math.abs(event.nativeEvent.pageY - current.anchorPageY) >= DRAG_START_THRESHOLD_PX;
+        const dx = event.nativeEvent.pageX - current.anchorPageX;
+        const dy = event.nativeEvent.pageY - current.anchorPageY;
+        return Math.hypot(dx, dy) >= DRAG_START_THRESHOLD_PX;
       },
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         const current = stateRef.current;
+        if (!current.active) {
+          return;
+        }
         current.captured = true;
         current.dragged = true;
+        setHasMoved(true);
         onDragStartRef.current?.();
       },
       onPanResponderMove: (event) => {
         const current = stateRef.current;
-        if (!current.active) {
+        if (!current.active || current.startIndex < 0 || current.items.length === 0) {
           return;
         }
 
         const height = rowHeightRef.current;
         const rawPageY = event.nativeEvent.pageY;
-        lastTouchPageYRef.current = rawPageY;
+        lastTouchRef.current = {
+          pageX: event.nativeEvent.pageX,
+          pageY: rawPageY,
+        };
 
         const bounds = getBoundsRef.current?.();
         if (bounds && bounds.maxScroll > 0) {
@@ -165,41 +210,19 @@ export function useDragReorder<T extends DragItem>({
           }
         }
 
-        let deltaY = rawPageY - current.anchorPageY;
-        let didSwap = false;
+        const minDelta = -current.startIndex * height;
+        const maxDelta = (current.items.length - 1 - current.startIndex) * height;
+        const clampedDelta = Math.max(minDelta, Math.min(maxDelta, rawPageY - current.anchorPageY));
 
-        while (deltaY >= height * 0.5 && current.currentIndex < current.working.length - 1) {
-          const nextIndex = current.currentIndex + 1;
-          const temp = current.working[current.currentIndex];
-          current.working[current.currentIndex] = current.working[nextIndex];
-          current.working[nextIndex] = temp;
-          current.currentIndex = nextIndex;
-          current.anchorPageY += height;
-          deltaY -= height;
-          didSwap = true;
-        }
+        dragTranslateY.setValue(clampedDelta);
 
-        while (deltaY <= -height * 0.5 && current.currentIndex > 0) {
-          const prevIndex = current.currentIndex - 1;
-          const temp = current.working[current.currentIndex];
-          current.working[current.currentIndex] = current.working[prevIndex];
-          current.working[prevIndex] = temp;
-          current.currentIndex = prevIndex;
-          current.anchorPageY -= height;
-          deltaY += height;
-          didSwap = true;
-        }
-
-        if (current.currentIndex === 0 && deltaY < 0) {
-          deltaY = 0;
-        } else if (current.currentIndex === current.working.length - 1 && deltaY > 0) {
-          deltaY = 0;
-        }
-
-        dragTranslateY.setValue(deltaY);
-
-        if (didSwap) {
-          setWorkingItems([...current.working]);
+        const nextTarget = Math.max(
+          0,
+          Math.min(current.items.length - 1, Math.round(current.startIndex + clampedDelta / height))
+        );
+        if (nextTarget !== current.targetIndex) {
+          current.targetIndex = nextTarget;
+          setTargetIndex(nextTarget);
         }
       },
       onPanResponderRelease: () => {
@@ -214,12 +237,25 @@ export function useDragReorder<T extends DragItem>({
   }, [dragTranslateY, finishInteraction]);
 
   const handleTouchStart = useCallback((event: GestureResponderEvent) => {
-    lastTouchPageYRef.current = event.nativeEvent.pageY;
+    lastTouchRef.current = {
+      pageX: event.nativeEvent.pageX,
+      pageY: event.nativeEvent.pageY,
+    };
   }, []);
 
   const handleTouchMove = useCallback((event: GestureResponderEvent) => {
-    lastTouchPageYRef.current = event.nativeEvent.pageY;
+    lastTouchRef.current = {
+      pageX: event.nativeEvent.pageX,
+      pageY: event.nativeEvent.pageY,
+    };
   }, []);
+
+  const releaseIfUnmoved = useCallback(() => {
+    const current = stateRef.current;
+    if (current.active && !current.captured) {
+      finishInteraction();
+    }
+  }, [finishInteraction]);
 
   const startArmed = useCallback(
     (packageName: string) => {
@@ -227,6 +263,7 @@ export function useDragReorder<T extends DragItem>({
         onTapWithoutDragRef.current?.(packageName);
         return;
       }
+
       const list = itemsRef.current;
       const index = list.findIndex((item) => item.packageName === packageName);
       if (index === -1 || list.length < 2) {
@@ -240,32 +277,35 @@ export function useDragReorder<T extends DragItem>({
         captured: false,
         dragged: false,
         packageName,
-        currentIndex: index,
-        anchorPageY: lastTouchPageYRef.current,
-        working: [...list],
+        startIndex: index,
+        targetIndex: index,
+        anchorPageX: lastTouchRef.current.pageX,
+        anchorPageY: lastTouchRef.current.pageY,
+        items: [...list],
         lastAutoScrollMs: 0,
       };
       setDragPackage(packageName);
-      setWorkingItems(null);
+      setDragIndex(index);
+      setTargetIndex(index);
+      setHasMoved(false);
+      onArmChangeRef.current?.(true);
+      onTapWithoutDragRef.current?.(packageName);
     },
     [dragTranslateY]
   );
 
-  const releaseIfUnmoved = useCallback(() => {
-    const current = stateRef.current;
-    if (current.active && !current.captured) {
-      finishInteraction();
-    }
-  }, [finishInteraction]);
-
   return {
     dragPackage,
-    workingItems,
+    dragIndex,
+    targetIndex,
+    hasMoved,
     dragTranslateY,
     dragHandlers: responder ? responder.panHandlers : {},
     touchTrackingHandlers: {
       onTouchStart: handleTouchStart,
       onTouchMove: handleTouchMove,
+      onTouchEnd: releaseIfUnmoved,
+      onTouchCancel: releaseIfUnmoved,
     },
     startArmed,
     releaseIfUnmoved,

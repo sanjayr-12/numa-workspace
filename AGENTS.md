@@ -99,6 +99,34 @@ inspection (`git status`, `git log`, `git diff`, `git show`) is fine.
 When a change is ready, report what changed and supply a one-line, all-lowercase commit message for
 the developer to use. Never stage or commit it yourself.
 
+### Release commits and CI/CD
+
+`.github/workflows/release-build.yml` gates APK builds, artifact uploads, Cloudflare R2 publishing,
+and GitHub Releases on semantic-version detection in the commit subject line (first line of the
+commit message) when pushing to `main`:
+
+- **Non-release commits (no semver in subject):** CI skips `build`, `publish`, and
+  `github-release` — no APK is built, uploaded, or deployed. Leave `package.json` `version`
+  untouched and do **not** mention unrelated `X.Y.Z` strings (SDK/dependency/prior versions) in
+  the commit subject line.
+- **Release commits (semver in subject):** Include the target semantic version (`X.Y.Z`, optional
+  prerelease suffix or `v` prefix) in the commit subject line **and** bump `package.json`
+  `version` to that exact same version (`app.config.ts` derives Android `versionCode` from
+  `package.json`). CI fails fast before Gradle if the commit subject version and `package.json`
+  `version` do not match. Manual `workflow_dispatch` runs always build the version in
+  `package.json`.
+
+Commit message rules by request type:
+
+- Requested as **not a release** (or no release requested): keep `package.json` unchanged and suggest
+  a commit message with **no** version number so CI skips build & deploy.
+  - Example: `fix: detect expo go reliably for demo preview mode`
+- Requested as a **patch / minor / major release**: bump `package.json` `version` accordingly and
+  include that exact version at the end of the commit message so CI builds and deploys.
+  - Patch example (`1.4.2` → `1.4.3`): `fix: open camera via main launcher activity and add intent queries for 1.4.3`
+  - Minor example (`1.3.x` → `1.4.0`): `feat: add workspace folders, monochrome icons, global scrollbar, and swipe gate for 1.4.0`
+  - Feature release example: `feat: add drag-to-reorder and sort options for workspaces in 1.4.6`
+
 ---
 
 ## 3. Expo has changed — do not trust your training data

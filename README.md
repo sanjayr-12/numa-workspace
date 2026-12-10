@@ -57,10 +57,12 @@ package names, never `ComponentName`, so they survive app updates that move a la
 
 ## Release
 
-`.github/workflows/release-build.yml` builds a release APK on `main`, publishes it to the
-centralized Cloudflare R2 distribution platform, and attaches it to a GitHub Release tagged with
-the app version. The build job has no access to storage credentials; only the publish job does,
-and repository write access is scoped to the release job.
+`.github/workflows/release-build.yml` checks the commit subject on `main` for a semantic version
+matching `package.json`: commits without a version skip building and deploying, while release
+commits (and manual `workflow_dispatch` runs) build the release APK, publish it to Cloudflare R2,
+and attach it to a GitHub Release tagged with the app version. The build job has no access to
+storage credentials; only the publish job does, and repository write access is scoped to the release
+job.
 
 ## License
 

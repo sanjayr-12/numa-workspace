@@ -22,8 +22,9 @@ those, the feature is wrong — not the rule.
 - JDK 17
 - Android SDK (for local builds)
 
-Expo Go cannot load the local Kotlin module, so the app list renders as unavailable there. Use a
-development build.
+Expo Go cannot load the local Kotlin module, so in Expo Go the full UI runs against demo fixtures —
+dummy installed apps, workspaces, and home apps — which is enough to preview screens and flows. Real
+app discovery, icons, and launch intents need a development build.
 
 ## Development
 

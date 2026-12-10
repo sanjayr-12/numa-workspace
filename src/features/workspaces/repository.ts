@@ -1,5 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 
+import { DEMO_HOME_APPS, DEMO_WORKSPACES, isDemoMode } from '@/constants/demo';
 import { DEFAULT_SORT_ORDER, isSortOrder, type SortOrder } from '@/constants/sort';
 import {
   DEFAULT_WORKSPACE_ICON,
@@ -46,22 +47,15 @@ export function createWorkspace(
   };
 }
 
-export function readInitialWorkspacesAndHomeApps(): {
-  homeApps: string[];
-  homeSortOrder: SortOrder;
-  workspaces: Workspace[];
-} {
-  const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
-  const rawHomeSort = Storage.getItemSync(KEY_HOME_SORT);
-  const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
-
+function resolveInitialWorkspacesAndHomeApps(
+  rawHomeApps: string | null,
+  rawWorkspaces: string | null
+): { homeApps: string[]; workspaces: Workspace[] } {
   const workspaces = parseWorkspaces(rawWorkspaces);
-  const homeSortOrder = isSortOrder(rawHomeSort) ? rawHomeSort : DEFAULT_SORT_ORDER;
 
   if (rawHomeApps !== null) {
     return {
       homeApps: parseStringArray(rawHomeApps),
-      homeSortOrder,
       workspaces,
     };
   }
@@ -75,15 +69,47 @@ export function readInitialWorkspacesAndHomeApps(): {
   );
 
   if (seededHomeIndex === -1) {
-    return { homeApps: [], homeSortOrder, workspaces };
+    return { homeApps: [], workspaces };
   }
 
   const seededHome = workspaces[seededHomeIndex];
   const remaining = workspaces.filter((_, index) => index !== seededHomeIndex);
   return {
     homeApps: seededHome.appPackages,
-    homeSortOrder,
     workspaces: remaining,
+  };
+}
+
+export function readInitialWorkspacesAndHomeApps(): {
+  homeApps: string[];
+  homeSortOrder: SortOrder;
+  workspaces: Workspace[];
+} {
+  const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
+  const rawHomeSort = Storage.getItemSync(KEY_HOME_SORT);
+  const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
+
+  const homeSortOrder = isSortOrder(rawHomeSort) ? rawHomeSort : DEFAULT_SORT_ORDER;
+  const { homeApps, workspaces } = resolveInitialWorkspacesAndHomeApps(rawHomeApps, rawWorkspaces);
+
+  // Expo Go only. Seeded whenever storage ends up empty (virgin keys, pre-demo empty arrays, or a
+  // cleared preview), so anything created or reordered in the preview persists while deleting
+  // everything reseeds on next launch.
+  if (isDemoMode && homeApps.length === 0 && workspaces.length === 0) {
+    return {
+      homeApps: [...DEMO_HOME_APPS],
+      homeSortOrder,
+      workspaces: DEMO_WORKSPACES.map((workspace) => ({
+        ...workspace,
+        appPackages: [...workspace.appPackages],
+      })),
+    };
+  }
+
+  return {
+    homeApps,
+    homeSortOrder,
+    workspaces,
   };
 }
 
@@ -139,6 +165,10 @@ export function writeSettings(settings: Settings): void {
 }
 
 export function readOnboarded(): boolean {
+  // Demo mode has no launcher role to grant, so start on Home where the preview is visible.
+  if (isDemoMode) {
+    return true;
+  }
   return Storage.getItemSync(KEY_ONBOARDED) === 'true';
 }
 

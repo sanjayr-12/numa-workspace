@@ -1,3 +1,4 @@
+import { isDemoMode } from '@/constants/demo';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
   AppShortcut,
@@ -7,14 +8,19 @@ import type {
   WorkspaceLauncherNativeModule,
 } from '@modules/numa-space/src/WorkspaceLauncher.types';
 
+import { createDemoLauncherModule } from './demo-module';
+
 export type { AppShortcut, InstalledApp, LauncherStatus };
 
 /**
- * The Kotlin module only exists in a development or release build. In Expo Go `module` is null,
- * and every call below degrades to a safe no-op so the UI can render an honest state instead of
- * crashing during the import graph.
+ * The Kotlin module only exists in a development or release build. In Expo Go the demo module stands
+ * in (see `constants/demo.ts`); `isDemoMode` already requires the native module to be missing, so a
+ * dev client always gets the real one. Every call below degrades to a safe no-op when there is no
+ * module, so the UI can render an honest state instead of crashing during the import graph.
  */
-const module: WorkspaceLauncherNativeModule | null = WorkspaceLauncherModule;
+const module: WorkspaceLauncherNativeModule | null = isDemoMode
+  ? createDemoLauncherModule()
+  : WorkspaceLauncherModule;
 
 export const isNativeAvailable = module !== null;
 

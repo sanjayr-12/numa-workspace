@@ -252,8 +252,6 @@ export default function WorkspaceHomeScreen() {
     () =>
       sortedHomePackages.map((packageName) => {
         const app = appsByPackage.get(packageName);
-        // Before the list resolves, render no text at all: showing the package name here is what
-        // made `com.whatsapp` flash before "WhatsApp".
         const label = app ? app.label : ready ? packageName : null;
         return {
           packageName,

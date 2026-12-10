@@ -195,6 +195,15 @@ module, and do not add a third-party native library without discussing it first.
   final message rather than attempting a build.
 - Do not edit `android/` by hand. It is generated and gitignored. All native configuration changes go
   through `plugins/withLauncher.js` or `app.config.ts`.
+- **Expo Go demo data** exists so UI and flow work can be previewed without a native build. It is
+  injected in exactly two places: `src/features/apps/launcher.ts` (falls back to
+  `src/features/apps/demo-module.ts`) and `src/features/workspaces/repository.ts` (seeds
+  `DEMO_WORKSPACES` / `DEMO_HOME_APPS` whenever Expo Go storage holds nothing yet — virgin keys or
+  parsed-empty arrays, so a pre-demo launch cannot block seeding forever; deleting everything in the
+  preview reseeds on next launch, which is accepted). It is gated in `src/constants/demo.ts` by
+  `__DEV__ && (isRunningInExpoGo() || StoreClient) && WorkspaceLauncherModule == null`, so it is
+  unreachable in a dev client and in any release. Never move it into the Kotlin module or the web
+  stub, and never gate it on an `EXPO_PUBLIC_*` variable.
 
 ---
 

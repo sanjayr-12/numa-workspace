@@ -1,5 +1,5 @@
 import { Image, type ImageSource } from 'expo-image';
-import { memo, PropsWithChildren } from 'react';
+import { memo, PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -32,6 +32,7 @@ export function Screen({ children, style }: ScreenProps) {
 
 type ScreenHeaderProps = {
   title: string;
+  titleElement?: ReactNode;
   onPressTitle?: () => void;
   titleAccessibilityLabel?: string;
   onBack?: () => void;
@@ -51,6 +52,7 @@ type ScreenHeaderProps = {
  */
 export const ScreenHeader = memo(function ScreenHeader({
   title,
+  titleElement,
   onPressTitle,
   titleAccessibilityLabel,
   onBack,
@@ -66,6 +68,11 @@ export const ScreenHeader = memo(function ScreenHeader({
   const theme = useTheme();
   const hasSecondaryIcon = Boolean(secondaryActionIcon && onSecondaryAction);
   const hasAction = Boolean(onAction && (actionIcon || actionLabel));
+  const labelNode = titleElement ?? (
+    <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+      {title}
+    </ThemedText>
+  );
 
   return (
     <View style={styles.header}>
@@ -93,16 +100,16 @@ export const ScreenHeader = memo(function ScreenHeader({
             accessibilityRole="button"
             accessibilityLabel={titleAccessibilityLabel ?? title}
             hitSlop={Spacing.two}
-            style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}>
-            <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-              {title}
-            </ThemedText>
+            style={({ pressed }) => [
+              styles.titleButton,
+              titleElement ? styles.titleExpand : undefined,
+              pressed && styles.pressed,
+            ]}>
+            {labelNode}
           </Pressable>
         ) : (
-          <View style={styles.titleButton}>
-            <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-              {title}
-            </ThemedText>
+          <View style={[styles.titleButton, titleElement ? styles.titleExpand : undefined]}>
+            {labelNode}
           </View>
         )}
       </View>
@@ -203,6 +210,11 @@ const styles = StyleSheet.create({
   },
   titleButton: {
     flexShrink: 1,
+    minHeight: Grid.clockHeight,
+    justifyContent: 'center',
+  },
+  titleExpand: {
+    flex: 1,
   },
   title: {
     flexShrink: 1,

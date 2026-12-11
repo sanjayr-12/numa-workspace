@@ -51,6 +51,8 @@ export const Grid = {
   skeletonLabelWidth: 120,
   skeletonLabelHeight: 14,
   headerIconSize: 22,
+  clockHeight: 44,
+  clockFontSize: 32,
   folderIconSize: 22,
   pickerIconSize: 20,
   pickerOptionSize: 48,

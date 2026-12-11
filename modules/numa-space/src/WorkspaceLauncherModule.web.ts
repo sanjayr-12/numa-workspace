@@ -34,6 +34,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
+  async openClock(): Promise<boolean> {
+    return false;
+  }
+
   async openAppInfo(): Promise<boolean> {
     return false;
   }

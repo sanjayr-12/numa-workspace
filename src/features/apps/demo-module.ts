@@ -50,6 +50,10 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
       return true;
     },
 
+    async openClock() {
+      return true;
+    },
+
     async openAppInfo() {
       return true;
     },

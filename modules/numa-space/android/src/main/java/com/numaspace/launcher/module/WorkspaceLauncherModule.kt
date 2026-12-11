@@ -12,6 +12,7 @@ import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -73,6 +74,10 @@ class WorkspaceLauncherModule : Module() {
       openSearch()
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("openClock") {
+      openClock()
+    }.runOnQueue(Queues.MAIN)
+
     AsyncFunction("openAppInfo") { packageName: String, activityName: String ->
       openAppInfo(packageName, activityName)
     }.runOnQueue(Queues.MAIN)
@@ -106,6 +111,22 @@ class WorkspaceLauncherModule : Module() {
     AsyncFunction("clearIconCache") {
       iconCache.clear()
     }.runOnQueue(appContext.backgroundCoroutineScope)
+
+    View(WorkspaceClockView::class) {
+      Name("WorkspaceClockView")
+
+      Prop("color") { view: WorkspaceClockView, color: String? ->
+        if (!color.isNullOrEmpty()) {
+          view.setColorHex(color)
+        }
+      }
+
+      Prop("fontSize") { view: WorkspaceClockView, fontSize: Float? ->
+        if (fontSize != null) {
+          view.setFontSizeSp(fontSize)
+        }
+      }
+    }
 
     // A push, not a poll: installing or uninstalling an app refreshes the grid without any
     // timer, coalesced so batch Play Store updates do not repeatedly wake the JS thread.
@@ -415,6 +436,33 @@ class WorkspaceLauncherModule : Module() {
     return startIntentSafely(browserFallback)
   }
 
+  /**
+   * Opens the native Clock app on its Alarms screen. Tries SHOW_ALARMS first, and if a ROM guards
+   * that action behind SET_ALARM permission or omits it, falls back to launching the resolved
+   * clock package via its main launcher entry point (no permission needed).
+   */
+  private fun openClock(): Boolean {
+    val showAlarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)
+    if (startIntentSafely(showAlarms)) {
+      return true
+    }
+
+    val clockPackage =
+      resolvePreferredPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+        ?: resolvePreferredPackage(Intent(AlarmClock.ACTION_SHOW_ALARMS), 0)
+        ?: resolvePreferredPackage(Intent(AlarmClock.ACTION_SHOW_TIMERS), 0)
+        ?: resolvePreferredPackage(Intent(AlarmClock.ACTION_SET_ALARM), 0)
+        ?: CLOCK_FALLBACK_PACKAGES.firstOrNull { pkg ->
+          context.packageManager.getLaunchIntentForPackage(pkg) != null
+        }
+
+    if (clockPackage != null && launchPackage(clockPackage)) {
+      return true
+    }
+
+    return false
+  }
+
   private fun openAppInfo(packageName: String, activityName: String): Boolean {
     val apps = launcherApps
     if (apps != null && activityName.isNotEmpty()) {
@@ -574,5 +622,12 @@ class WorkspaceLauncherModule : Module() {
     private const val APPS_CHANGED_DEBOUNCE_MS = 400L
     private const val MAX_SHORTCUTS = 4
     private const val GOOGLE_SEARCH_PACKAGE = "com.google.android.googlequicksearchbox"
+    private val CLOCK_FALLBACK_PACKAGES = listOf(
+      "com.google.android.deskclock",
+      "com.coloros.alarmclock",
+      "com.oneplus.deskclock",
+      "com.sec.android.app.clockpackage",
+      "com.android.deskclock"
+    )
   }
 }

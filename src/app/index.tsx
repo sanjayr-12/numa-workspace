@@ -19,6 +19,7 @@ import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
+import { ClockDisplay } from '@/components/clock-display';
 import { QuickAction } from '@/components/quick-action';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SortSheet } from '@/components/sort-sheet';
@@ -34,7 +35,9 @@ import {
   getCachedLauncherStatus,
   isNativeAvailable,
   launchApp,
+  NativeClockView,
   openCamera,
+  openClock,
   openDialer,
   openSearch,
   refreshLauncherStatus,
@@ -392,6 +395,13 @@ export default function WorkspaceHomeScreen() {
     void openSearch();
   }, [clearHomeMenu]);
 
+  const handleOpenClock = useCallback(() => {
+    clearHomeMenu();
+    void openClock();
+  }, [clearHomeMenu]);
+
+  const clockTitle = useMemo(() => <ClockDisplay nativeView={NativeClockView} />, []);
+
   const footerSwipeUpHandlers = useSwipeUp({
     onSwipeUp: handleSwipeUpSearch,
     capture: true,
@@ -430,7 +440,10 @@ export default function WorkspaceHomeScreen() {
         <View style={pageStyle}>
           <Screen>
             <ScreenHeader
-              title="Home"
+              title="Clock"
+              titleElement={clockTitle}
+              onPressTitle={handleOpenClock}
+              titleAccessibilityLabel="Open clock and alarms"
               actionIcon={canSortHome ? UI_ICONS.sort : undefined}
               onAction={canSortHome ? openHomeSort : undefined}
               actionAccessibilityLabel="Sort home apps"

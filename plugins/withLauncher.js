@@ -9,7 +9,17 @@ const VIDEO_CAMERA_ACTION = 'android.media.action.VIDEO_CAMERA';
 const DIAL_ACTION = 'android.intent.action.DIAL';
 const GLOBAL_SEARCH_ACTION = 'android.search.action.GLOBAL_SEARCH';
 const WEB_SEARCH_ACTION = 'android.intent.action.WEB_SEARCH';
+const SHOW_ALARMS_ACTION = 'android.intent.action.SHOW_ALARMS';
+const SHOW_TIMERS_ACTION = 'android.intent.action.SHOW_TIMERS';
+const SET_ALARM_ACTION = 'android.intent.action.SET_ALARM';
 const GOOGLE_SEARCH_PACKAGE = 'com.google.android.googlequicksearchbox';
+const CLOCK_QUERY_PACKAGES = [
+  'com.google.android.deskclock',
+  'com.coloros.alarmclock',
+  'com.oneplus.deskclock',
+  'com.sec.android.app.clockpackage',
+  'com.android.deskclock',
+];
 const HOME_CATEGORY = 'android.intent.category.HOME';
 const DEFAULT_CATEGORY = 'android.intent.category.DEFAULT';
 
@@ -84,9 +94,18 @@ const REQUIRED_QUERY_INTENTS = [
   {
     action: [{ $: { 'android:name': WEB_SEARCH_ACTION } }],
   },
+  {
+    action: [{ $: { 'android:name': SHOW_ALARMS_ACTION } }],
+  },
+  {
+    action: [{ $: { 'android:name': SHOW_TIMERS_ACTION } }],
+  },
+  {
+    action: [{ $: { 'android:name': SET_ALARM_ACTION } }],
+  },
 ];
 
-const REQUIRED_QUERY_PACKAGES = [GOOGLE_SEARCH_PACKAGE];
+const REQUIRED_QUERY_PACKAGES = [GOOGLE_SEARCH_PACKAGE, ...CLOCK_QUERY_PACKAGES];
 
 function matchesQueryIntent(existing, target) {
   const targetAction = target.action?.[0]?.$?.['android:name'];

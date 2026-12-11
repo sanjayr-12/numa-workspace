@@ -1,4 +1,5 @@
 import { isDemoMode } from '@/constants/demo';
+import WorkspaceClockView from '@modules/numa-space/src/WorkspaceClockView';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
   AppShortcut,
@@ -23,6 +24,7 @@ const module: WorkspaceLauncherNativeModule | null = isDemoMode
   : WorkspaceLauncherModule;
 
 export const isNativeAvailable = module !== null;
+export const NativeClockView = isDemoMode ? null : WorkspaceClockView;
 
 // Read on every Home press. Serving the last known value synchronously lets the banner paint
 // immediately; the async refresh catches up a frame later.
@@ -147,6 +149,19 @@ export async function openSearch(): Promise<boolean> {
     return await module.openSearch();
   } catch (error) {
     console.warn('Unable to open search', error);
+    return false;
+  }
+}
+
+export async function openClock(): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.openClock();
+  } catch (error) {
+    console.warn('Unable to open the clock', error);
     return false;
   }
 }

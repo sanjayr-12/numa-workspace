@@ -1,3 +1,10 @@
+import type { ViewProps } from 'react-native';
+
+export type WorkspaceClockViewProps = ViewProps & {
+  color: string;
+  fontSize?: number;
+};
+
 export type InstalledApp = {
   packageName: string;
   activityName: string;
@@ -38,6 +45,7 @@ export type WorkspaceLauncherNativeModule = {
   openDialer(): Promise<boolean>;
   openCamera(): Promise<boolean>;
   openSearch(): Promise<boolean>;
+  openClock(): Promise<boolean>;
   openAppInfo(packageName: string, activityName: string): Promise<boolean>;
   getAppShortcuts(packageName: string): Promise<AppShortcut[]>;
   startAppShortcut(packageName: string, shortcutId: string): Promise<boolean>;

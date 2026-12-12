@@ -2,6 +2,8 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const { version } = require('./package.json') as { version: string };
 
+const OTA_ORIGIN = 'https://app-ota.sanjayr-bit22.workers.dev';
+
 // Android needs a monotonically increasing integer. Deriving it from the semver keeps the
 // versionCode in step with the release tag instead of drifting as a hand-edited constant.
 function deriveVersionCode(semver: string): number {
@@ -17,6 +19,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: 'Numa Space',
   slug: 'numa-space',
   version,
+  runtimeVersion: {
+    policy: 'fingerprint',
+  },
+  updates: {
+    enabled: true,
+    url: `${OTA_ORIGIN}/numa-space/manifest`,
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: 0,
+    codeSigningCertificate: './certs/certificate.pem',
+    codeSigningMetadata: {
+      keyid: 'main',
+      alg: 'rsa-v1_5-sha256',
+    },
+  },
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   scheme: 'numaspace',

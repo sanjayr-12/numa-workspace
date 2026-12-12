@@ -7,9 +7,30 @@ on:
       - 'docs/**'
       - '**/*.md'
       - '.commandcode/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.commandcode/**'
   workflow_dispatch:
+    inputs:
+      build_mode:
+        description: Force the build path
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - native
+          - ota
+      channel:
+        description: Target OTA release channel
+        required: false
+        default: production
+        type: string
 
-# The check and build jobs need nothing but the repo. R2 credentials live only on the publish job.
+# Only the publish jobs receive R2 credentials. Everything else runs with the repo token.
 permissions:
   contents: read
 
@@ -20,6 +41,7 @@ concurrency:
 jobs:
   check:
     name: Check release version
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -53,18 +75,87 @@ jobs:
           fs.appendFileSync(out, `version=${commitVersion}\n`);
 
           if (isDispatch) {
-            console.log('Manual workflow_dispatch triggered; proceeding with release build.');
+            console.log('Manual workflow_dispatch triggered; the build mode determines the delivery path.');
           } else if (commitVersion) {
             console.log(`Extracted semantic version ${commitVersion} from commit subject.`);
           } else {
-            console.log('No semantic version in commit subject; skipping build and deployment.');
+            console.log('No semantic version in commit subject; native release is skipped.');
           }
           EOF
 
-  build:
-    name: Build release APK
+  pr-check:
+    name: Verify JS bundle
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Export Android bundle
+        run: pnpm exec expo export --platform android --output-dir ./ota-dist
+
+  detect:
+    name: Detect native or OTA
     needs: check
-    if: needs.check.outputs.should_release == 'true'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      mode: ${{ steps.detect.outputs.mode }}
+      runtime-version: ${{ steps.detect.outputs.runtime-version }}
+      ota-url: ${{ steps.detect.outputs.ota-url }}
+      version: ${{ steps.meta.outputs.version }}
+      commit-subject: ${{ steps.meta.outputs.commit_subject }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Detect native vs JS-only change
+        id: detect
+        uses: sanjayr-12/app-infra/actions/r2-ota-detect@6fd12d043ff7c7bea2e6a342707144618e855392
+        with:
+          platform: android
+          app-slug: numa-space
+          ota-url: https://app-ota.sanjayr-bit22.workers.dev
+          force-mode: ${{ github.event.inputs.build_mode || 'auto' }}
+
+      - name: Read app version and commit subject
+        id: meta
+        run: |
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "commit_subject=$(git log -1 --pretty=%s)" >> "$GITHUB_OUTPUT"
+
+  build-native:
+    name: Build native APK
+    needs: [check, detect]
+    if: needs.check.outputs.should_release == 'true' && github.event.inputs.build_mode != 'ota'
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -108,6 +199,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Verify OTA certificate
+        run: |
+          if [ ! -f certs/certificate.pem ]; then
+            echo "::error::certs/certificate.pem is missing. Generate the OTA signing key and commit the public certificate."
+            exit 1
+          fi
+          if ! head -n 1 certs/certificate.pem | grep -q -- '-----BEGIN CERTIFICATE-----'; then
+            echo "::error::certs/certificate.pem is not a PEM certificate."
+            exit 1
+          fi
+
       - name: Generate native project
         run: pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
         env:
@@ -119,21 +221,52 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
 
-      - name: Verify no forbidden permissions
+      - name: Verify built runtime version
+        env:
+          EXPECTED_RUNTIME_VERSION: ${{ needs.detect.outputs.runtime-version }}
         run: |
-          MANIFESTS=$(find android/app/src -name AndroidManifest.xml -type f)
-          echo "Checking:"
-          echo "$MANIFESTS"
-          FOUND=$(echo "$MANIFESTS" | xargs grep -hoE 'android:name="android\.permission\.[A-Z_]+"' \
-            | sed 's/.*permission\.//; s/"$//' | sort -u)
-          echo "Declared permissions:"
-          echo "${FOUND:-(none)}"
-          FORBIDDEN='SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|PACKAGE_USAGE_STATS|QUERY_ALL_PACKAGES|REQUEST_DELETE_PACKAGES|EXPAND_STATUS_BAR'
-          if echo "$FOUND" | grep -qE "$FORBIDDEN"; then
-            echo "::error::This app must not request sensitive permissions."
+          FINGERPRINT_FILE=$(find android/app/build -type f -name fingerprint -print -quit)
+          if [ -z "$FINGERPRINT_FILE" ]; then
+            echo "::error::Could not find the expo-updates fingerprint asset in the built APK."
             exit 1
           fi
-          echo "Permission check passed."
+          ACTUAL_RUNTIME_VERSION="$(cat "$FINGERPRINT_FILE")"
+          echo "Expected runtime version: $EXPECTED_RUNTIME_VERSION"
+          echo "Built runtime version:    $ACTUAL_RUNTIME_VERSION"
+          if [ "$ACTUAL_RUNTIME_VERSION" != "$EXPECTED_RUNTIME_VERSION" ]; then
+            echo "::error::Built runtime version does not match the detect job. OTA updates would target the wrong native runtime."
+            exit 1
+          fi
+
+      - name: Verify shipped permissions
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "::error::Neither ANDROID_HOME nor ANDROID_SDK_ROOT is set."
+            exit 1
+          fi
+          AAPT=$(find "$SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n1)
+          if [ -z "$AAPT" ]; then
+            AAPT=$(find "$SDK_ROOT/build-tools" -name aapt2 -type f | sort -V | tail -n1)
+          fi
+          if [ -z "$AAPT" ]; then
+            echo "::error::Neither aapt nor aapt2 was found; cannot verify the shipped permissions."
+            exit 1
+          fi
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          PERMISSIONS=$("$AAPT" dump permissions "$APK")
+          echo "$PERMISSIONS"
+          if ! echo "$PERMISSIONS" | grep -q 'android.permission.INTERNET'; then
+            echo "::error::Release APK is missing android.permission.INTERNET."
+            exit 1
+          fi
+          UNEXPECTED=$(echo "$PERMISSIONS" | grep -oE 'android\.permission\.[A-Z_]+' \
+            | sort -u | grep -vx 'android.permission.INTERNET' || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "::error::Release APK declares permissions other than INTERNET: $UNEXPECTED"
+            exit 1
+          fi
+          echo "Permission check passed: INTERNET only."
 
       - name: Rename artifact
         run: |
@@ -153,12 +286,47 @@ jobs:
       version: ${{ steps.version.outputs.value }}
       commit_subject: ${{ steps.version.outputs.commit_subject }}
 
-  publish:
-    name: Publish to R2
-    needs: [check, build]
+  build-ota:
+    name: Build JS OTA bundle
+    needs: [check, detect]
+    if: github.event.inputs.build_mode == 'ota' || needs.detect.outputs.mode == 'ota'
     runs-on: ubuntu-latest
-    # Default branch only, and only when the build job ran and succeeded.
-    if: needs.check.outputs.should_release == 'true' && needs.build.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Export Android bundle
+        run: pnpm exec expo export --platform android --output-dir ./ota-dist
+
+      - name: Upload OTA export
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: numa-space-ota
+          path: ./ota-dist
+          retention-days: 1
+          if-no-files-found: error
+
+  publish-native:
+    name: Publish APK to R2
+    needs: [check, build-native, detect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Default branch only, and only when the native build ran and succeeded.
+    if: needs.build-native.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
 
     steps:
       - name: Download artifact
@@ -167,31 +335,94 @@ jobs:
           name: numa-space-apk
           path: ./artifacts
 
+      - name: Verify OTA signing key
+        env:
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$OTA_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::OTA_SIGNING_PRIVATE_KEY is not configured. Add the code-signing private key as a repository secret before publishing."
+            exit 1
+          fi
+
       - name: Publish APK
-        uses: sanjayr-12/app-infra/actions/r2-publish@873d8e45564da4eae1973ed986630565bbd71bd7
+        uses: sanjayr-12/app-infra/actions/r2-publish@6fd12d043ff7c7bea2e6a342707144618e855392
         with:
           app-name: Numa Space
           app-slug: numa-space
           platform: android
           artifact-type: apk
-          artifact-path: ./artifacts/numa-space-${{ needs.build.outputs.version }}.apk
-          version: ${{ needs.build.outputs.version }}
+          artifact-path: ./artifacts/numa-space-${{ needs.build-native.outputs.version }}.apk
+          version: ${{ needs.build-native.outputs.version }}
           build-id: ${{ github.run_id }}-${{ github.run_attempt }}
           content-type: application/vnd.android.package-archive
           arch: arm64-v8a
-          commit-message: ${{ github.event.head_commit.message || needs.build.outputs.commit_subject }}
+          runtime-version: ${{ needs.detect.outputs.runtime-version }}
+          ota-channel: ${{ github.event.inputs.channel || 'production' }}
+          commit-message: ${{ github.event.head_commit.message || needs.build-native.outputs.commit_subject }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+
+  publish-ota:
+    name: Publish OTA to R2
+    needs: [check, detect, build-native, build-ota, publish-native]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Run after a native publish so a new runtime baseline cannot overwrite the advanced channel
+    # pointer. On JS-only commits the native jobs are skipped and this runs on its own.
+    if: >-
+      !cancelled() &&
+      needs.build-ota.result == 'success' &&
+      (needs.build-native.result == 'success' || needs.build-native.result == 'skipped') &&
+      (needs.publish-native.result == 'success' || needs.publish-native.result == 'skipped') &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+
+    steps:
+      - name: Download OTA export
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: numa-space-ota
+          path: ./ota-dist
+
+      - name: Verify OTA signing key
+        env:
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$OTA_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::OTA_SIGNING_PRIVATE_KEY is not configured. Add the code-signing private key as a repository secret before publishing."
+            exit 1
+          fi
+
+      - name: Publish signed OTA update
+        uses: sanjayr-12/app-infra/actions/r2-ota-publish@6fd12d043ff7c7bea2e6a342707144618e855392
+        with:
+          app-name: Numa Space
+          app-slug: numa-space
+          platform: android
+          runtime-version: ${{ needs.detect.outputs.runtime-version }}
+          build-id: ${{ github.run_id }}-${{ github.run_attempt }}
+          ota-url: ${{ needs.detect.outputs.ota-url }}
+          dist-path: ./ota-dist
+          channel: ${{ github.event.inputs.channel || 'production' }}
+          version: ${{ needs.detect.outputs.version }}
+          commit-message: ${{ github.event.head_commit.message || needs.detect.outputs.commit-subject }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
 
   github-release:
     name: Publish GitHub Release
-    needs: [check, build]
+    needs: [check, detect, build-native]
     runs-on: ubuntu-latest
-    # Default branch only, and only when the build job ran and succeeded.
-    if: needs.check.outputs.should_release == 'true' && needs.build.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Default branch only, and only when the native build ran and succeeded.
+    if: needs.build-native.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: write
 
@@ -205,15 +436,16 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
-          tag_name: v${{ needs.build.outputs.version }}
-          name: Numa Space v${{ needs.build.outputs.version }}
+          tag_name: v${{ needs.build-native.outputs.version }}
+          name: Numa Space v${{ needs.build-native.outputs.version }}
           body: |
             Android release build of Numa Space.
 
             **Package:** `com.numaspace.launcher`
             **ABI:** arm64-v8a
+            **Runtime version:** `${{ needs.detect.outputs.runtime-version }}`
             **Commit:** ${{ github.sha }}
-          files: ./artifacts/numa-space-${{ needs.build.outputs.version }}.apk
+          files: ./artifacts/numa-space-${{ needs.build-native.outputs.version }}.apk
           fail_on_unmatched_files: true
           # Re-publishing the same version replaces its asset instead of failing the run.
           overwrite_files: true

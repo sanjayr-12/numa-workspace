@@ -15,9 +15,12 @@ expo-env.d.ts
 *.jks
 *.p8
 *.p12
+*.pfx
 *.key
 *.mobileprovision
 *.keystore
+ota-keys/
+private-key.pem
 
 # Firebase / Google services — never commit credentials
 google-services.json
@@ -36,6 +39,11 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# The OTA public certificate must be committed; only its private key stays out.
+!certs/certificate.pem
+
+# OTA exports
+ota-dist/
 
 # local env files
 .env
@@ -46,6 +54,7 @@ yarn-error.*
 *.apk
 *.aab
 *.ipa
+*.zip
 
 # typescript
 *.tsbuildinfo

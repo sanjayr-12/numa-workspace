@@ -46,12 +46,14 @@ alternative in the PR description instead of adding the permission.
 **Before completing any task that touches the Android manifest**, verify:
 
 ```bash
-grep "uses-permission" android/app/src/main/AndroidManifest.xml
+grep "uses-permission" android/app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"'
 ```
 
 The only permitted entry is `android.permission.INTERNET`. `plugins/withLauncher.js` enforces this by
-stripping dependencies' permissions during prebuild — extend `FORBIDDEN_PERMISSIONS` rather than
-deleting anything from the generated manifest.
+adding `tools:node="remove"` for every name in `FORBIDDEN_PERMISSIONS` during prebuild, which strips a
+dependency's permission from the merged manifest (including expo-updates' `ACCESS_NETWORK_STATE`);
+extend `FORBIDDEN_PERMISSIONS` rather than deleting anything from the generated manifest. CI verifies
+the release APK itself with `aapt dump permissions`.
 
 ---
 
@@ -102,24 +104,51 @@ the developer to use. Never stage or commit it yourself.
 ### Release commits and CI/CD
 
 `.github/workflows/release-build.yml` gates APK builds, artifact uploads, Cloudflare R2 publishing,
-and GitHub Releases on semantic-version detection in the commit subject line (first line of the
-commit message) when pushing to `main`:
+GitHub Releases, and OTA publishing on semantic-version detection in the commit subject line (first
+line of the commit message) when pushing to `main`:
 
-- **Non-release commits (no semver in subject):** CI skips `build`, `publish`, and
-  `github-release` — no APK is built, uploaded, or deployed. Leave `package.json` `version`
-  untouched and do **not** mention unrelated `X.Y.Z` strings (SDK/dependency/prior versions) in
-  the commit subject line.
+- **Non-release commits (no semver in subject):** CI skips the native `build-native`,
+  `publish-native`, and `github-release` jobs — no APK is built, uploaded, or deployed. If the
+  secret-free `detect` job classifies the commit as JS-only and a native runtime with the same
+  fingerprint already exists, CI publishes a signed OTA update instead. Leave `package.json`
+  `version` untouched and do **not** mention unrelated `X.Y.Z` strings (SDK/dependency/prior
+  versions) in the commit subject line.
 - **Release commits (semver in subject):** Include the target semantic version (`X.Y.Z`, optional
   prerelease suffix or `v` prefix) in the commit subject line **and** bump `package.json`
   `version` to that exact same version (`app.config.ts` derives Android `versionCode` from
   `package.json`). CI fails fast before Gradle if the commit subject version and `package.json`
-  `version` do not match. Manual `workflow_dispatch` runs always build the version in
-  `package.json`.
+  `version` do not match. A manual `workflow_dispatch` builds the version in `package.json` unless
+  `build_mode: ota` forces the JS-only path; `build_mode: native` forces the native path.
+- **Native changes without a release version** are detected as native and publish nothing. Cut a
+  release to ship them. A JS-only commit cannot update an APK that predates `expo-updates`.
+
+### OTA updates
+
+The app uses `expo-updates` against the self-hosted Cloudflare Worker configured in
+`app.config.ts` (`updates.url`). Do not switch to EAS Update or add an `expo.dev` project ID.
+
+- `runtimeVersion` policy is `fingerprint`. Never hardcode a runtime version string. The CI
+  `detect` job computes the fingerprint with `@expo/fingerprint`, and `build-native` fails if the
+  fingerprint embedded by Gradle does not match.
+- `certs/certificate.pem` is public and must be committed. `private-key.pem`, `ota-keys/`, and any
+  other private key stay out of Git. The private key goes only in the `OTA_SIGNING_PRIVATE_KEY`
+  GitHub secret.
+- Keep `codeSigningMetadata` (`keyid: main`, `alg: rsa-v1_5-sha256`) aligned with
+  `r2-ota-publish`'s `ota-signing-key-id`.
+- The fingerprint does not hash certificate contents. Rotating the signing key requires shipping a
+  new APK; do not replace the certificate and publish OTA to an existing runtime.
+- Use the pinned `sanjayr-12/app-infra` actions from `.github/workflows/release-build.yml`; do not
+  write a second upload or signing path.
+- `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and
+  `publish-ota` do.
+- A release commit on an existing native runtime builds both the APK and the matching OTA bundle so
+  the channel pointer cannot lag the embedded bundle. Keep that ordering when editing the workflow.
 
 Commit message rules by request type:
 
 - Requested as **not a release** (or no release requested): keep `package.json` unchanged and suggest
-  a commit message with **no** version number so CI skips build & deploy.
+  a commit message with **no** version number so CI skips the native build and APK deploy (a JS-only
+  commit may still publish an OTA update).
   - Example: `fix: detect expo go reliably for demo preview mode`
 - Requested as a **patch / minor / major release**: bump `package.json` `version` accordingly and
   include that exact version at the end of the commit message so CI builds and deploys.
@@ -382,7 +411,8 @@ The product is defined by restraint. Treat visual additions as regressions unles
 - **Do not add a dependency** for something the platform or an existing dependency already does. Before
   adding one, state in your final message what it replaces and why the built-in option was insufficient.
 - Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering),
-  `expo-router` (navigation). There is no animation library, no state library, no icon pack, no UI kit.
+  `expo-router` (navigation), `expo-updates` (self-hosted OTA). There is no animation library, no
+  state library, no icon pack, no UI kit.
 - If you remove the last usage of a dependency, remove it from `package.json` in the same change.
 
 ---
@@ -398,7 +428,9 @@ A task is only complete when all of the following hold:
 5. Every new native function has: a Kotlin implementation, a TypeScript declaration, and a web stub.
 6. Layering rules in §5 are respected — no upward or sideways imports.
 7. No hardcoded colors or spacing outside `constants/theme.ts`.
-8. If native code or config plugins changed, your final message states that a rebuild is required.
+8. OTA changes keep `runtimeVersion` on the `fingerprint` policy, `updates.url` pointed at the
+   self-hosted Worker, and the public certificate committed with the matching `keyid`.
+9. If native code or config plugins changed, your final message states that a rebuild is required.
 
 Report what you changed and what you could not verify. Do not claim a native change works if you did not
 build it.

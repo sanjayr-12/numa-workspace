@@ -55,14 +55,28 @@ plugins/withLauncher.js      manifest config: <queries>, HOME intent, permission
 Persistence is `expo-sqlite/kv-store` behind `src/features/workspaces/repository.ts`. Workspaces store
 package names, never `ComponentName`, so they survive app updates that move a launcher activity.
 
-## Release
+## Release and OTA
 
-`.github/workflows/release-build.yml` checks the commit subject on `main` for a semantic version
-matching `package.json`: commits without a version skip building and deploying, while release
-commits (and manual `workflow_dispatch` runs) build the release APK, publish it to Cloudflare R2,
-and attach it to a GitHub Release tagged with the app version. The build job has no access to
-storage credentials; only the publish job does, and repository write access is scoped to the release
-job.
+`.github/workflows/release-build.yml` has two delivery paths, chosen by a secret-free `detect` job
+that fingerprints the native project:
+
+- **Native release:** a commit subject containing a semantic version matching `package.json`, or a
+  manual `workflow_dispatch` (unless `build_mode: ota`), builds the APK, publishes it to Cloudflare
+  R2, and attaches it to a GitHub Release. A release commit on an existing native runtime also
+  publishes the matching OTA bundle so the channel pointer cannot lag the embedded bundle.
+- **JS OTA:** a non-release push to `main` whose fingerprint matches an already published native
+  runtime exports the JS bundle and publishes a signed OTA update. Gradle does not run.
+
+A push that changes native code without a release version is detected as native and publishes
+nothing — cut a release to ship it. The first APK that includes `expo-updates` must be a native
+release; installs that predate it cannot receive OTA updates.
+
+OTA uses `expo-updates` against the self-hosted Worker at
+`https://app-ota.sanjayr-bit22.workers.dev` with the `fingerprint` runtime version policy. Every
+update is signed with the private key matching the public certificate committed at
+`certs/certificate.pem`; the private key lives only in the `OTA_SIGNING_PRIVATE_KEY` GitHub secret.
+The build jobs have no storage or signing credentials, and repository write access is scoped to the
+release job.
 
 ## License
 

@@ -103,7 +103,7 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
               />
             ))}
             {Array.from({ length: placeholders }).map((_, idx) => (
-              <View key={`spacer-${idx}`} style={styles.spacer} />
+              <View key={`spacer-${idx}`} style={[styles.tile, styles.spacer]} />
             ))}
           </View>
         );
@@ -123,6 +123,8 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
+    // Keep flex items equal width even when labels differ in length or trailing spacers sit empty.
+    minWidth: 0,
     minHeight: Grid.folderTileMinHeight,
     borderRadius: Radii.medium,
     borderWidth: StyleSheet.hairlineWidth,
@@ -137,7 +139,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   spacer: {
-    flex: 1,
+    borderColor: 'transparent',
   },
   pressed: {
     opacity: 0.55,

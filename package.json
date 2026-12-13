@@ -43,7 +43,9 @@
     "prebuild": "expo prebuild -p android --clean --no-install",
     "prepare": "husky",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "release:status": "node scripts/release.mjs status",
+    "release:prepare": "node scripts/release.mjs prepare"
   },
   "private": true,
   "packageManager": "pnpm@12.26.0",

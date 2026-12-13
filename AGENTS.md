@@ -101,26 +101,29 @@ inspection (`git status`, `git log`, `git diff`, `git show`) is fine.
 When a change is ready, report what changed and supply a one-line, all-lowercase commit message for
 the developer to use. Never stage or commit it yourself.
 
-### Release commits and CI/CD
+### Release management and CI/CD
 
-`.github/workflows/release-build.yml` routes every push to `main` through a secret-free `detect` job
-that compares the native fingerprint with the published runtime before deciding the delivery path:
+Releases are tag-triggered. Ordinary pushes to `main` do not build or deploy anything.
 
-- **Non-release commits (no semver in subject):** CI skips the native `build-native`,
-  `publish-native`, and `github-release` jobs — no APK is built, uploaded, or deployed. If the
-  `detect` job classifies the commit as JS-only and a native runtime with the same fingerprint
-  already exists, CI publishes a signed OTA update instead. Leave `package.json` `version`
-  untouched and do **not** mention unrelated `X.Y.Z` strings (SDK/dependency/prior versions) in
-  the commit subject line.
-- **Release commits (semver in subject):** Include the target semantic version (`X.Y.Z`, optional
-  prerelease suffix or `v` prefix) in the commit subject line **and** bump `package.json`
-  `version` to that exact same version (`app.config.ts` derives Android `versionCode` from
-  `package.json`). CI fails fast in `detect` if the commit subject version and `package.json`
-  `version` do not match. A release commit with native changes builds the APK and GitHub Release;
-  a JS-only release on an existing runtime publishes OTA only. A manual `workflow_dispatch` follows
-  the same routing; `build_mode: native` forces an APK and `build_mode: ota` forces the JS-only path.
-- **Native changes without a release version** are detected as native and publish nothing. Cut a
-  release to ship them. A JS-only commit cannot update an APK that predates `expo-updates`.
+- **Do not bump `package.json` `version` for individual fixes or features.** Add one
+  `.release/<slug>.md` declaration with `bump: patch | minor | major` and an optional `type`
+  (`feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `test`). The release script computes the
+  next version from all accumulated declarations; the highest bump wins.
+- Docs, tests, chores, and internal refactors with no user-visible behaviour do **not** get a
+  declaration and do not contribute to a release.
+- `pnpm release:status` is read-only. `pnpm release:prepare` bumps `package.json`, writes
+  `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, consumes the declarations, and prints the exact git
+  commands. It never commits, tags, pushes, or publishes.
+- The developer commits and pushes the release commit to `main`, then pushes the `vX.Y.Z` tag. The
+  tag is the only deployment trigger. CI verifies the tag version matches `package.json`
+  (`app.config.ts` derives Android `versionCode` from `package.json`).
+- A tag with native changes builds the APK, publishes it to R2, and attaches it to a GitHub Release
+  using `release-notes/vX.Y.Z.md` as the body. A JS-only tag on an existing runtime publishes a
+  signed OTA only. `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
+- OTA-only tags keep their notes in `CHANGELOG.md` and do not create an APK-less GitHub Release;
+  `releases/latest` must keep pointing at a real APK for the in-app update banner.
+- `release:prepare --tag` exists for an explicitly requested local tag. The agent must never run
+  `git tag`, commit, or push on its own.
 
 ### OTA updates
 
@@ -141,22 +144,18 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
   write a second upload or signing path.
 - `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and
   `publish-ota` do.
-- A JS-only release commit on an existing native runtime publishes OTA only; it does not rebuild
-  the APK. The OTA carries the new `package.json` version while the installed binary keeps its
-  native version. Force an APK with `build_mode: native` when a release needs a new binary.
+- A JS-only release tag on an existing native runtime publishes OTA only; it does not rebuild the
+  APK. The OTA carries the new `package.json` version while the installed binary keeps its native
+  version. Force an APK with `build_mode: native` when a release needs a new binary.
 
-Commit message rules by request type:
+Commit messages are Conventional Commits. Ordinary feature/fix commits carry **no version number**.
+The release commit is `chore(release): X.Y.Z`.
 
-- Requested as **not a release** (or no release requested): keep `package.json` unchanged and suggest
-  a commit message with **no** version number so CI skips the native build and APK deploy (a JS-only
-  commit may still publish an OTA update).
-  - Example: `fix: detect expo go reliably for demo preview mode`
-- Requested as a **patch / minor / major release**: bump `package.json` `version` accordingly and
-  include that exact version at the end of the commit message. A JS-only release on an existing
-  runtime publishes OTA; a release with native changes builds the APK.
-  - Patch example (`1.4.2` → `1.4.3`): `fix: open camera via main launcher activity and add intent queries for 1.4.3`
-  - Minor example (`1.3.x` → `1.4.0`): `feat: add workspace folders, monochrome icons, global scrollbar, and swipe gate for 1.4.0`
-  - Feature release example: `feat: add drag-to-reorder and sort options for workspaces in 1.4.6`
+- A user-facing feature/fix adds a `.release/*.md` declaration and uses `feat:` / `fix:`.
+- A change with no user-visible effect (docs/tests/chore/refactor) gets no declaration and no release.
+- If the user explicitly asks to prepare a release, run `pnpm release:prepare`, report the resulting
+  version and release notes, and print the commit/tag commands. Do not create the tag unless
+  explicitly requested; never commit, push, or publish.
 
 ---
 

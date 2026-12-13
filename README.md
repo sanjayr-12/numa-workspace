@@ -66,19 +66,26 @@ package names, never `ComponentName`, so they survive app updates that move a la
 
 ## Release and OTA
 
-`.github/workflows/release-build.yml` has two delivery paths, chosen by a secret-free `detect` job
-that fingerprints the native project:
+Releases are tag-triggered; ordinary pushes to `main` do not build or deploy anything.
 
-- **Native release:** a release commit whose fingerprint differs from the published runtime, or a
-  `build_mode: native` `workflow_dispatch`, builds the APK, publishes it to Cloudflare R2, and
-  attaches it to a GitHub Release.
-- **JS OTA:** a non-release push, or a release commit whose fingerprint matches an existing native
-  runtime, exports the JS bundle and publishes a signed OTA update. Gradle does not run. The OTA
-  carries the `package.json` version while the installed binary keeps its native version.
+Changes accumulate as `.release/*.md` declarations (`bump: patch | minor | major`). Run
+`pnpm release:status` to see the next version, then `pnpm release:prepare` when you want to release.
+That bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, and prints the git
+commands. It never commits, tags, or pushes.
 
-A push that changes native code without a release version is detected as native and publishes
-nothing — cut a release to ship it. The first APK that includes `expo-updates` must be a native
-release; installs that predate it cannot receive OTA updates.
+Commit and push the release commit to `main`, then push the `vX.Y.Z` tag. CI verifies the tag
+against `package.json` and chooses the delivery path with a secret-free `detect` job:
+
+- **Native:** a tag whose fingerprint differs from the published runtime builds the APK, publishes
+  it to Cloudflare R2, and attaches it to a GitHub Release using `release-notes/vX.Y.Z.md`.
+- **JS OTA:** a tag whose fingerprint matches an existing runtime exports the JS bundle and
+  publishes a signed OTA update. Gradle does not run. OTA-only tags keep their notes in
+  `CHANGELOG.md` and do not create an APK-less GitHub Release, so the in-app APK update banner keeps
+  pointing at a real APK.
+- `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
+
+The first APK that includes `expo-updates` must be a native release; installs that predate it cannot
+receive OTA updates.
 
 OTA uses `expo-updates` against the self-hosted Worker at
 `https://app-ota.sanjayr-bit22.workers.dev` with the `fingerprint` runtime version policy. Every

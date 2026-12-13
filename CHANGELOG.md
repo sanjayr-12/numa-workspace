@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 — 2026-12-13
+
+### Fixed
+
+- Keep the launcher open when BACK is pressed on Home instead of finishing the activity.
+- Hide the native status bar so the launcher top stays clean.
+
 ## 1.6.0 — 2026-12-13
 
 ### Added

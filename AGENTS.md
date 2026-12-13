@@ -248,8 +248,9 @@ module, and do not add a third-party native library without discussing it first.
   call returning a record (`getLauncherStatus`) instead, and read it after the first frame rather than
   in a `useState` initializer, so it cannot delay a navigation transition.
 - Never return icon bitmaps or base64 over the bridge. Icons are written as PNG files to
-  `cacheDir/app-icons/` and returned as `file://` URIs. Preserve this — it is what keeps the launcher's
-  cold start fast.
+  `cacheDir/app-icons-v2/` and returned as `file://` URIs. Preserve this — it is what keeps the
+  launcher's cold start fast. The `v2` suffix exists because the first greyscale renderer cached
+  coloured icons under the greyscale key; do not reuse the old directory.
 - Native code changes require a rebuild and are **not** picked up by Fast Refresh. Note this in your
   final message rather than attempting a build.
 - Do not edit `android/` by hand. It is generated and gitignored. All native configuration changes go
@@ -491,7 +492,8 @@ broken at least once.
   `Queues.DEFAULT` — that is a single serial thread shared with launching, so bulk work there delays
   `startMainActivity`.
 - Icons: `ICON_SIZE` stays 96, one bitmap per icon, no per-icon `mkdirs`, buffered output streams.
-  Never return bitmaps or base64 over the bridge.
+  Never return bitmaps or base64 over the bridge. Greyscale must be composited through a Canvas
+  layer; `Drawable.draw()` ignores a Paint argument.
 
 **Lists and components**
 

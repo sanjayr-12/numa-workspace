@@ -11,9 +11,9 @@ import java.io.File
 import java.io.FileOutputStream
 
 class IconCache(private val context: Context) {
-  // Resolved once. As a custom getter this rebuilt the File and ran mkdirs() on every access,
-  // i.e. twice per generated icon.
-  private val dir: File = File(context.cacheDir, "app-icons").apply { mkdirs() }
+  // v2: the first greyscale implementation never applied its colour filter, so every cached "-g"
+  // icon was actually colour. A new directory makes those stale files unreachable.
+  private val dir: File = File(context.cacheDir, "app-icons-v2").apply { mkdirs() }
 
   fun get(packageName: String, greyscale: Boolean): String? {
     val file = fileFor(packageName, greyscale)
@@ -41,13 +41,17 @@ class IconCache(private val context: Context) {
 
     if (greyscale) {
       paint.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+      // Drawable.draw() accepts only a Canvas, so the filter on this Paint is applied when the
+      // saved layer is composited. Passing Paint to draw() would silently do nothing.
+      canvas.saveLayer(null, paint)
     }
 
-    // The filter is on the paint, so this single draw already produces the desaturated result.
-    // A previous version drew a second bitmap through the same filter, which was a no-op that
-    // doubled peak memory on the default path.
     drawable.setBounds(0, 0, canvas.width, canvas.height)
     drawable.draw(canvas)
+
+    if (greyscale) {
+      canvas.restore()
+    }
 
     return persist(bitmap, packageName, greyscale)
   }

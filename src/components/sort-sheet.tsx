@@ -11,6 +11,7 @@ type SortSheetProps = {
   activeSort: SortOrder;
   onSelect: (sortOrder: SortOrder) => void;
   onClose: () => void;
+  onArrange?: () => void;
 };
 
 type SortRowProps = {
@@ -46,7 +47,7 @@ const SortRow = memo(function SortRow({ option, selected, onSelect }: SortRowPro
   );
 });
 
-export function SortSheet({ activeSort, onSelect, onClose }: SortSheetProps) {
+export function SortSheet({ activeSort, onSelect, onClose, onArrange }: SortSheetProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
 
@@ -68,7 +69,7 @@ export function SortSheet({ activeSort, onSelect, onClose }: SortSheetProps) {
           onPress={() => {}}>
           <View style={styles.header}>
             <ThemedText type="small" themeColor="textTertiary" style={styles.heading}>
-              SORT APPS
+              {onArrange ? 'HOME' : 'SORT APPS'}
             </ThemedText>
             <Pressable
               onPress={onClose}
@@ -83,6 +84,24 @@ export function SortSheet({ activeSort, onSelect, onClose }: SortSheetProps) {
           </View>
 
           <View style={styles.list}>
+            {onArrange ? (
+              <Pressable
+                onPress={() => {
+                  onArrange();
+                  onClose();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Arrange home, drag workspaces and apps to rearrange"
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <View style={styles.rowText}>
+                  <ThemedText type="default">Arrange home</ThemedText>
+                  <ThemedText type="small" themeColor="textTertiary">
+                    Drag workspaces and apps to rearrange
+                  </ThemedText>
+                </View>
+              </Pressable>
+            ) : null}
+
             {SORT_OPTIONS.map((option) => (
               <SortRow
                 key={option.id}

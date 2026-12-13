@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type MutableRefObject,
   type ReactElement,
 } from 'react';
 import {
@@ -18,6 +19,7 @@ import {
   StyleSheet,
   View,
   type FlatListProps,
+  type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ViewInstance,
@@ -34,6 +36,10 @@ import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
 
 export const APP_ROW_HEIGHT = 56;
+
+const BACKGROUND_EDIT_LONG_PRESS_MS = 350;
+const BACKGROUND_EDIT_MOVE_TOLERANCE_PX = 8;
+const BACKGROUND_EDIT_INTERACTIVE_WINDOW_MS = 800;
 
 export type AppGridItem = {
   packageName: string;
@@ -59,6 +65,11 @@ type AppGridProps = {
   paginationKey?: string;
   header?: ReactElement;
   footer?: ReactElement;
+  editing?: boolean;
+  onEnterEditMode?: () => void;
+  interactivePressRef?: MutableRefObject<number>;
+  dragLocked?: boolean;
+  shakeRotate?: Animated.AnimatedInterpolation<string | number> | null;
 };
 
 type AppRowProps = {
@@ -68,8 +79,11 @@ type AppRowProps = {
   isDragging: boolean;
   shiftY: number;
   dragTranslateY: Animated.Value;
+  editing: boolean;
+  shakeRotate: Animated.AnimatedInterpolation<string | number> | null;
   onPress: (item: AppGridItem) => void;
   onLongPress: (item: AppGridItem) => void;
+  onPressIn?: (item: AppGridItem) => void;
   onPressOut?: () => void;
   onPressMenu?: (item: AppGridItem) => void;
 };
@@ -110,8 +124,11 @@ const AppRow = memo(function AppRow({
   isDragging,
   shiftY,
   dragTranslateY,
+  editing,
+  shakeRotate,
   onPress,
   onLongPress,
+  onPressIn,
   onPressOut,
   onPressMenu,
 }: AppRowProps) {
@@ -127,39 +144,54 @@ const AppRow = memo(function AppRow({
     onLongPress(item);
   }, [item, onLongPress]);
 
+  const handlePressIn = useCallback(() => {
+    onPressIn?.(item);
+  }, [item, onPressIn]);
+
   const handleMenuPress = useCallback(() => {
     onPressMenu?.(item);
   }, [item, onPressMenu]);
 
+  const transform: (
+    | { translateY: Animated.Value | number }
+    | { rotate: Animated.AnimatedInterpolation<string | number> }
+  )[] = [];
+  if (isDragging) {
+    transform.push({ translateY: dragTranslateY });
+  } else if (shiftY !== 0) {
+    transform.push({ translateY: shiftY });
+  }
+  if (shakeRotate && !isDragging) {
+    transform.push({ rotate: shakeRotate });
+  }
+
   // Keep Animated.View mounted across idle and dragging states: swapping View <-> Animated.View
   // mid-press unmounts the Pressable under the finger and drops the cell on Android Fabric.
-  const animatedStyle = isDragging
-    ? [
-        styles.rowContainer,
-        styles.draggingRow,
-        {
-          backgroundColor: theme.backgroundElement,
-          transform: [{ translateY: dragTranslateY }],
-        },
-      ]
-    : shiftY !== 0
-      ? [styles.rowContainer, { transform: [{ translateY: shiftY }] }]
-      : styles.rowContainer;
+  const animatedStyle = [
+    styles.rowContainer,
+    isDragging && styles.draggingRow,
+    isDragging && { backgroundColor: theme.backgroundElement },
+    transform.length > 0 && { transform },
+  ];
 
   return (
     <Animated.View style={animatedStyle}>
       <Pressable
-        onPress={handlePress}
-        onLongPress={handleLongPress}
+        onPress={editing ? undefined : handlePress}
+        onLongPress={editing ? undefined : handleLongPress}
         delayLongPress={400}
+        onPressIn={handlePressIn}
         onPressOut={onPressOut}
         // A row whose label has not arrived cannot be identified or launched, so it is inert until
         // the installed-app list resolves.
         disabled={loading}
         accessibilityRole="button"
         accessibilityLabel={
-          item.label ? `${item.label}${item.unavailable ? ', unavailable' : ''}` : 'Loading app'
+          item.label
+            ? `${item.label}${item.unavailable ? ', unavailable' : ''}${editing ? ', rearrange mode' : ''}`
+            : 'Loading app'
         }
+        accessibilityHint={editing ? 'Drag to rearrange' : undefined}
         style={({ pressed }) => [styles.row, pressed && !isDragging && styles.pressed]}>
         {showIcons ? (
           icon ? (
@@ -191,7 +223,7 @@ const AppRow = memo(function AppRow({
         )}
       </Pressable>
 
-      {showMenuButton && onPressMenu && !loading ? (
+      {showMenuButton && !editing && onPressMenu && !loading ? (
         <Pressable
           onPress={handleMenuPress}
           accessibilityRole="button"
@@ -235,12 +267,30 @@ export function AppGrid({
   paginationKey,
   header,
   footer,
+  editing = false,
+  onEnterEditMode,
+  interactivePressRef,
+  dragLocked = false,
+  shakeRotate = null,
 }: AppGridProps) {
   const listRef = useRef<FlatList<AppGridItem>>(null);
   const dragContainerRef = useRef<ViewInstance>(null);
   const scrollOffsetRef = useRef(0);
   const boundsRef = useRef({ topY: 0, bottomY: 0 });
+  const backgroundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const backgroundStartRef = useRef({ x: 0, y: 0 });
   const [atBottom, setAtBottom] = useState(false);
+
+  const editingRef = useRef(editing);
+  const onEnterEditModeRef = useRef(onEnterEditMode);
+
+  useEffect(() => {
+    editingRef.current = editing;
+  }, [editing]);
+
+  useEffect(() => {
+    onEnterEditModeRef.current = onEnterEditMode;
+  }, [onEnterEditMode]);
 
   const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(items, paginationKey);
 
@@ -262,6 +312,63 @@ export function AppGrid({
   useEffect(() => {
     maxScrollRef.current = maxScroll;
   }, [maxScroll]);
+
+  const cancelBackgroundTimer = useCallback(() => {
+    if (backgroundTimerRef.current !== null) {
+      clearTimeout(backgroundTimerRef.current);
+      backgroundTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cancelBackgroundTimer, [cancelBackgroundTimer]);
+
+  const handleBackgroundTouchStart = useCallback(
+    (event: GestureResponderEvent) => {
+      if (!onEnterEditModeRef.current || editingRef.current) {
+        return;
+      }
+
+      cancelBackgroundTimer();
+      backgroundStartRef.current = {
+        x: event.nativeEvent.pageX,
+        y: event.nativeEvent.pageY,
+      };
+      backgroundTimerRef.current = setTimeout(() => {
+        backgroundTimerRef.current = null;
+        const lastInteractivePress = interactivePressRef?.current ?? 0;
+        if (
+          editingRef.current ||
+          (lastInteractivePress > 0 &&
+            Date.now() - lastInteractivePress < BACKGROUND_EDIT_INTERACTIVE_WINDOW_MS)
+        ) {
+          return;
+        }
+        onEnterEditModeRef.current?.();
+      }, BACKGROUND_EDIT_LONG_PRESS_MS);
+    },
+    [cancelBackgroundTimer, interactivePressRef]
+  );
+
+  const handleBackgroundTouchMove = useCallback(
+    (event: GestureResponderEvent) => {
+      if (backgroundTimerRef.current === null) {
+        return;
+      }
+      const dx = event.nativeEvent.pageX - backgroundStartRef.current.x;
+      const dy = event.nativeEvent.pageY - backgroundStartRef.current.y;
+      if (Math.hypot(dx, dy) > BACKGROUND_EDIT_MOVE_TOLERANCE_PX) {
+        cancelBackgroundTimer();
+      }
+    },
+    [cancelBackgroundTimer]
+  );
+
+  const handleBackgroundTouchEnd = useCallback(() => {
+    cancelBackgroundTimer();
+    if (interactivePressRef) {
+      interactivePressRef.current = 0;
+    }
+  }, [cancelBackgroundTimer, interactivePressRef]);
 
   const measureBounds = useCallback(() => {
     dragContainerRef.current?.measureInWindow((_x, y, _width, height) => {
@@ -323,16 +430,40 @@ export function AppGrid({
     rowHeight: APP_ROW_HEIGHT,
     enabled: Boolean(onReorder),
     onCommitOrder: handleCommitOrder,
-    onTapWithoutDrag: handleTapWithoutDrag,
+    onTapWithoutDrag: editing ? undefined : handleTapWithoutDrag,
     onDragStart,
     onArmChange: onDragActiveChange,
     getBounds,
   });
 
+  const handleRowPressIn = useCallback(
+    (item: AppGridItem) => {
+      if (interactivePressRef) {
+        interactivePressRef.current = Date.now();
+      }
+      if (dragLocked || !editingRef.current) {
+        return;
+      }
+      measureBounds();
+      startArmed(item.packageName);
+    },
+    [dragLocked, interactivePressRef, measureBounds, startArmed]
+  );
+
+  const handleRowPressOut = useCallback(() => {
+    if (interactivePressRef) {
+      interactivePressRef.current = 0;
+    }
+    if (onReorder) {
+      releaseIfUnmoved();
+    }
+  }, [interactivePressRef, onReorder, releaseIfUnmoved]);
+
+  const swipeUpEnabled = !dragPackage && !dragLocked && !editing && (!hasOverflow || atBottom);
   const swipeUpHandlers = useSwipeUp({
     onSwipeUp,
-    enabled: !dragPackage && (!hasOverflow || atBottom),
-    capture: !dragPackage && (!hasOverflow || atBottom),
+    enabled: swipeUpEnabled,
+    capture: swipeUpEnabled,
   });
 
   const syncScrollMetrics = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -378,13 +509,18 @@ export function AppGrid({
         <AppRow
           item={item}
           showIcons={showIcons}
-          showMenuButton={activeMenuPackage === item.packageName && !(isDragging && hasMoved)}
+          showMenuButton={
+            !editing && activeMenuPackage === item.packageName && !(isDragging && hasMoved)
+          }
           isDragging={isDragging}
           shiftY={shiftY}
           dragTranslateY={dragTranslateY}
+          editing={editing}
+          shakeRotate={shakeRotate}
           onPress={onPressItem}
           onLongPress={handleRowLongPress}
-          onPressOut={onReorder ? releaseIfUnmoved : undefined}
+          onPressIn={handleRowPressIn}
+          onPressOut={handleRowPressOut}
           onPressMenu={onPressMenu}
         />
       );
@@ -394,12 +530,14 @@ export function AppGrid({
       dragIndex,
       dragPackage,
       dragTranslateY,
+      editing,
       handleRowLongPress,
+      handleRowPressIn,
+      handleRowPressOut,
       hasMoved,
       onPressItem,
       onPressMenu,
-      onReorder,
-      releaseIfUnmoved,
+      shakeRotate,
       showIcons,
       targetIndex,
     ]
@@ -445,7 +583,14 @@ export function AppGrid({
 
   return (
     <DragPackageContext.Provider value={dragPackage}>
-      <View style={styles.container} onLayout={handleLayout} {...swipeUpHandlers}>
+      <View
+        style={styles.container}
+        onLayout={handleLayout}
+        {...swipeUpHandlers}
+        onTouchStart={handleBackgroundTouchStart}
+        onTouchMove={handleBackgroundTouchMove}
+        onTouchEnd={handleBackgroundTouchEnd}
+        onTouchCancel={handleBackgroundTouchEnd}>
         <View
           ref={dragContainerRef}
           style={styles.container}
@@ -461,7 +606,7 @@ export function AppGrid({
             getItemLayout={header ? undefined : getItemLayout}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
-            scrollEnabled={!dragPackage && (onSwipeUp ? hasOverflow : true)}
+            scrollEnabled={!dragPackage && !dragLocked && (onSwipeUp ? hasOverflow : true)}
             scrollEventThrottle={16}
             onContentSizeChange={onListContentSizeChange}
             onScroll={handleScroll}

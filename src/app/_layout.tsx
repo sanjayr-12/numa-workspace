@@ -1,7 +1,8 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
-import { useColorScheme } from 'react-native';
+import { StyleSheet, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
@@ -76,26 +77,34 @@ export default function RootLayout() {
   );
 
   return (
-    // initialMetrics skips the native insets round trip. Without it the whole navigator subtree
-    // renders nothing until that event arrives, on every cold start and every Home press.
-    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-      <ThemeProvider value={navigationTheme}>
-        <WorkspaceProvider>
-          <AppsProvider>
-            <SplashGate>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  // No animation. These screens are reached by tapping and should simply appear;
-                  // any transition here reads as lag on a launcher.
-                  animation: 'none',
-                  contentStyle,
-                }}
-              />
-            </SplashGate>
-          </AppsProvider>
-        </WorkspaceProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      {/* initialMetrics skips the native insets round trip. Without it the whole navigator subtree
+          renders nothing until that event arrives, on every cold start and every Home press. */}
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <ThemeProvider value={navigationTheme}>
+          <WorkspaceProvider>
+            <AppsProvider>
+              <SplashGate>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    // No animation. These screens are reached by tapping and should simply appear;
+                    // any transition here reads as lag on a launcher.
+                    animation: 'none',
+                    contentStyle,
+                  }}
+                />
+              </SplashGate>
+            </AppsProvider>
+          </WorkspaceProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

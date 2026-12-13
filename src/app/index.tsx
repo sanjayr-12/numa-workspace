@@ -13,6 +13,13 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
+import {
+  cancelAnimation,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
@@ -20,6 +27,7 @@ import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { ClockDisplay } from '@/components/clock-display';
+import { HomeArrangeView } from '@/components/home-arrange-view';
 import { QuickAction } from '@/components/quick-action';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SortSheet } from '@/components/sort-sheet';
@@ -58,6 +66,7 @@ export default function WorkspaceHomeScreen() {
     homeSortOrder,
     workspaces,
     reorderHomeApps,
+    reorderWorkspaces,
     setHomeSortOrder,
     removeHomeApp,
     onboarded,
@@ -72,6 +81,16 @@ export default function WorkspaceHomeScreen() {
   const [gateResetKey, setGateResetKey] = useState(0);
   const [homeSortVisible, setHomeSortVisible] = useState(false);
   const [isDraggingHomeApps, setIsDraggingHomeApps] = useState(false);
+  const [isDraggingWorkspaces, setIsDraggingWorkspaces] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [workspaceGridSize, setWorkspaceGridSize] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const interactivePressRef = useRef(0);
+  const shake = useSharedValue(0);
+  const isDragging = isDraggingHomeApps || isDraggingWorkspaces;
 
   const homeActions = useAppActions(appsByPackage);
   const allAppsActions = useAppActions(appsByPackage);
@@ -111,11 +130,58 @@ export default function WorkspaceHomeScreen() {
     setGateResetKey((current) => current + 1);
   }, [clearAllAppsMenu]);
 
+  const enterEditMode = useCallback(() => {
+    clearHomeMenu();
+    setHomeSortVisible(false);
+    interactivePressRef.current = 0;
+    setIsEditing(true);
+  }, [clearHomeMenu]);
+
+  const exitEditMode = useCallback(() => {
+    setIsEditing(false);
+    setIsDraggingHomeApps(false);
+    setIsDraggingWorkspaces(false);
+    interactivePressRef.current = 0;
+  }, []);
+
+  const markInteractivePress = useCallback(() => {
+    interactivePressRef.current = Date.now();
+  }, []);
+
+  useEffect(() => {
+    if (!isEditing || isDragging) {
+      cancelAnimation(shake);
+      shake.value = 0;
+      return;
+    }
+
+    shake.value = withRepeat(
+      withSequence(
+        withTiming(1, { duration: 90 }),
+        withTiming(-1, { duration: 180 }),
+        withTiming(0, { duration: 90 })
+      ),
+      -1
+    );
+
+    return () => {
+      cancelAnimation(shake);
+      shake.value = 0;
+    };
+  }, [isDragging, isEditing, shake]);
+
+  const handleWorkspaceGridSize = useCallback((size: { width: number; height: number }) => {
+    setWorkspaceGridSize((current) =>
+      current && current.width === size.width && current.height === size.height ? current : size
+    );
+  }, []);
+
   const goToWorkspace = useCallback(
     (animated = true) => {
       clearResetTimer();
       clearHomeMenu();
       setHomeSortVisible(false);
+      exitEditMode();
       if (pageRef.current === 0) {
         return;
       }
@@ -124,7 +190,7 @@ export default function WorkspaceHomeScreen() {
       pagerRef.current?.scrollTo({ x: 0, animated });
       resetGate();
     },
-    [clearHomeMenu, clearResetTimer, resetGate]
+    [clearHomeMenu, clearResetTimer, exitEditMode, resetGate]
   );
 
   useEffect(() => {
@@ -165,6 +231,7 @@ export default function WorkspaceHomeScreen() {
       if (nextState === 'background') {
         clearHomeMenu();
         setHomeSortVisible(false);
+        exitEditMode();
         if (pageRef.current !== 0) {
           clearResetTimer();
           resetTimerRef.current = setTimeout(() => {
@@ -187,10 +254,14 @@ export default function WorkspaceHomeScreen() {
       clearResetTimer();
       subscription.remove();
     };
-  }, [clearHomeMenu, clearResetTimer, goToWorkspace, syncStatus]);
+  }, [clearHomeMenu, clearResetTimer, exitEditMode, goToWorkspace, syncStatus]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isEditing) {
+        exitEditMode();
+        return true;
+      }
       if (homeSortVisible) {
         setHomeSortVisible(false);
         return true;
@@ -214,21 +285,24 @@ export default function WorkspaceHomeScreen() {
     allAppsMenuPackage,
     clearAllAppsMenu,
     clearHomeMenu,
+    exitEditMode,
     goToWorkspace,
     homeMenuPackage,
     homeSortVisible,
+    isEditing,
   ]);
 
   useFocusEffect(
     useCallback(() => {
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
+      exitEditMode();
       if (pageRef.current !== 0) {
         goToWorkspace(false);
       } else {
         clearHomeMenu();
       }
-    }, [clearHomeMenu, goToWorkspace])
+    }, [clearHomeMenu, exitEditMode, goToWorkspace])
   );
 
   const workspaceTiles = useMemo<WorkspaceTileItem[]>(
@@ -367,8 +441,9 @@ export default function WorkspaceHomeScreen() {
   const openOptions = useCallback(() => {
     clearAllAppsMenu();
     Keyboard.dismiss();
+    exitEditMode();
     router.push('/options');
-  }, [clearAllAppsMenu, router]);
+  }, [clearAllAppsMenu, exitEditMode, router]);
 
   const handleGateSolved = useCallback(() => {
     setAllAppsUnlocked(true);
@@ -385,20 +460,23 @@ export default function WorkspaceHomeScreen() {
       } else if (nextPage !== 0 && previousPage === 0) {
         clearHomeMenu();
         setHomeSortVisible(false);
+        exitEditMode();
       }
     },
-    [clearHomeMenu, resetGate, width]
+    [clearHomeMenu, exitEditMode, resetGate, width]
   );
 
   const handleSwipeUpSearch = useCallback(() => {
     clearHomeMenu();
+    exitEditMode();
     void openSearch();
-  }, [clearHomeMenu]);
+  }, [clearHomeMenu, exitEditMode]);
 
   const handleOpenClock = useCallback(() => {
     clearHomeMenu();
+    exitEditMode();
     void openClock();
-  }, [clearHomeMenu]);
+  }, [clearHomeMenu, exitEditMode]);
 
   const clockTitle = useMemo(() => <ClockDisplay nativeView={NativeClockView} />, []);
 
@@ -416,13 +494,21 @@ export default function WorkspaceHomeScreen() {
         workspaces={workspaceTiles}
         onPressWorkspace={openWorkspaceFolder}
         onLongPressWorkspace={openWorkspaceManage}
+        onPressInWorkspace={markInteractivePress}
+        onSizeChange={handleWorkspaceGridSize}
       />
     );
-  }, [workspaceTiles, openWorkspaceFolder, openWorkspaceManage]);
+  }, [
+    workspaceTiles,
+    openWorkspaceFolder,
+    openWorkspaceManage,
+    markInteractivePress,
+    handleWorkspaceGridSize,
+  ]);
 
   const activeActions = homeTarget ? homeActions : allAppsTarget ? allAppsActions : null;
   const activeIsHomeSheet = Boolean(homeTarget);
-  const canSortHome = homeApps.length >= 2;
+  const canSortHome = (homeApps.length >= 2 || workspaceTiles.length >= 2) && !isEditing;
 
   return (
     <ThemedView style={styles.container}>
@@ -430,7 +516,7 @@ export default function WorkspaceHomeScreen() {
         ref={pagerRef}
         horizontal
         pagingEnabled
-        scrollEnabled={!isDraggingHomeApps}
+        scrollEnabled={!isEditing && !isDraggingHomeApps && !isDraggingWorkspaces}
         showsHorizontalScrollIndicator={false}
         bounces={false}
         decelerationRate="fast"
@@ -444,14 +530,18 @@ export default function WorkspaceHomeScreen() {
               titleElement={clockTitle}
               onPressTitle={handleOpenClock}
               titleAccessibilityLabel="Open clock and alarms"
+              actionLabel={isEditing ? 'Done' : undefined}
               actionIcon={canSortHome ? UI_ICONS.sort : undefined}
-              onAction={canSortHome ? openHomeSort : undefined}
-              actionAccessibilityLabel="Sort home apps"
+              onAction={isEditing ? exitEditMode : canSortHome ? openHomeSort : undefined}
+              actionAccessibilityLabel={isEditing ? 'Done rearranging' : 'Sort or arrange home'}
             />
 
             {isNativeAvailable && !isDefaultLauncher ? (
               <Pressable
-                onPress={() => router.push('/onboarding')}
+                onPress={() => {
+                  exitEditMode();
+                  router.push('/onboarding');
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Set this app as your default home screen"
                 style={({ pressed }) => [styles.banner, pressed && styles.pressed]}>
@@ -470,25 +560,38 @@ export default function WorkspaceHomeScreen() {
             ) : null}
 
             <View style={styles.list}>
-              <AppGrid
-                items={homeItems}
-                showIcons={settings.showIcons}
-                onPressItem={handleLaunchHomeApp}
-                onLongPressItem={handleLongPressHomeApp}
-                onReorder={reorderHomeApps}
-                onDragStart={clearHomeMenu}
-                onDragActiveChange={setIsDraggingHomeApps}
-                activeMenuPackage={homeMenuPackage}
-                onPressMenu={openHomeActions}
-                emptyMessage={
-                  workspaceTiles.length > 0
-                    ? 'No home apps yet. Tap to add.'
-                    : 'No apps yet. Tap to add.'
-                }
-                onPressEmpty={openHomePicker}
-                onSwipeUp={handleSwipeUpSearch}
-                header={folderHeader}
-              />
+              {isEditing ? (
+                <HomeArrangeView
+                  workspaces={workspaceTiles}
+                  workspaceSize={workspaceGridSize}
+                  apps={homeItems}
+                  showIcons={settings.showIcons}
+                  onReorderWorkspaces={reorderWorkspaces}
+                  onReorderApps={reorderHomeApps}
+                  onWorkspaceDragActiveChange={setIsDraggingWorkspaces}
+                  onAppDragActiveChange={setIsDraggingHomeApps}
+                  shake={shake}
+                />
+              ) : (
+                <AppGrid
+                  items={homeItems}
+                  showIcons={settings.showIcons}
+                  onPressItem={handleLaunchHomeApp}
+                  onLongPressItem={handleLongPressHomeApp}
+                  onEnterEditMode={enterEditMode}
+                  interactivePressRef={interactivePressRef}
+                  activeMenuPackage={homeMenuPackage}
+                  onPressMenu={openHomeActions}
+                  emptyMessage={
+                    workspaceTiles.length > 0
+                      ? 'No home apps yet. Tap to add.'
+                      : 'No apps yet. Tap to add.'
+                  }
+                  onPressEmpty={openHomePicker}
+                  onSwipeUp={handleSwipeUpSearch}
+                  header={folderHeader}
+                />
+              )}
             </View>
 
             <View
@@ -533,6 +636,7 @@ export default function WorkspaceHomeScreen() {
           activeSort={homeSortOrder}
           onSelect={handleSelectHomeSort}
           onClose={closeHomeSort}
+          onArrange={enterEditMode}
         />
       ) : null}
 

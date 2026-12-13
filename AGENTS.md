@@ -103,22 +103,22 @@ the developer to use. Never stage or commit it yourself.
 
 ### Release commits and CI/CD
 
-`.github/workflows/release-build.yml` gates APK builds, artifact uploads, Cloudflare R2 publishing,
-GitHub Releases, and OTA publishing on semantic-version detection in the commit subject line (first
-line of the commit message) when pushing to `main`:
+`.github/workflows/release-build.yml` routes every push to `main` through a secret-free `detect` job
+that compares the native fingerprint with the published runtime before deciding the delivery path:
 
 - **Non-release commits (no semver in subject):** CI skips the native `build-native`,
   `publish-native`, and `github-release` jobs — no APK is built, uploaded, or deployed. If the
-  secret-free `detect` job classifies the commit as JS-only and a native runtime with the same
-  fingerprint already exists, CI publishes a signed OTA update instead. Leave `package.json`
-  `version` untouched and do **not** mention unrelated `X.Y.Z` strings (SDK/dependency/prior
-  versions) in the commit subject line.
+  `detect` job classifies the commit as JS-only and a native runtime with the same fingerprint
+  already exists, CI publishes a signed OTA update instead. Leave `package.json` `version`
+  untouched and do **not** mention unrelated `X.Y.Z` strings (SDK/dependency/prior versions) in
+  the commit subject line.
 - **Release commits (semver in subject):** Include the target semantic version (`X.Y.Z`, optional
   prerelease suffix or `v` prefix) in the commit subject line **and** bump `package.json`
   `version` to that exact same version (`app.config.ts` derives Android `versionCode` from
-  `package.json`). CI fails fast before Gradle if the commit subject version and `package.json`
-  `version` do not match. A manual `workflow_dispatch` builds the version in `package.json` unless
-  `build_mode: ota` forces the JS-only path; `build_mode: native` forces the native path.
+  `package.json`). CI fails fast in `detect` if the commit subject version and `package.json`
+  `version` do not match. A release commit with native changes builds the APK and GitHub Release;
+  a JS-only release on an existing runtime publishes OTA only. A manual `workflow_dispatch` follows
+  the same routing; `build_mode: native` forces an APK and `build_mode: ota` forces the JS-only path.
 - **Native changes without a release version** are detected as native and publish nothing. Cut a
   release to ship them. A JS-only commit cannot update an APK that predates `expo-updates`.
 
@@ -141,8 +141,9 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
   write a second upload or signing path.
 - `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and
   `publish-ota` do.
-- A release commit on an existing native runtime builds both the APK and the matching OTA bundle so
-  the channel pointer cannot lag the embedded bundle. Keep that ordering when editing the workflow.
+- A JS-only release commit on an existing native runtime publishes OTA only; it does not rebuild
+  the APK. The OTA carries the new `package.json` version while the installed binary keeps its
+  native version. Force an APK with `build_mode: native` when a release needs a new binary.
 
 Commit message rules by request type:
 
@@ -151,7 +152,8 @@ Commit message rules by request type:
   commit may still publish an OTA update).
   - Example: `fix: detect expo go reliably for demo preview mode`
 - Requested as a **patch / minor / major release**: bump `package.json` `version` accordingly and
-  include that exact version at the end of the commit message so CI builds and deploys.
+  include that exact version at the end of the commit message. A JS-only release on an existing
+  runtime publishes OTA; a release with native changes builds the APK.
   - Patch example (`1.4.2` → `1.4.3`): `fix: open camera via main launcher activity and add intent queries for 1.4.3`
   - Minor example (`1.3.x` → `1.4.0`): `feat: add workspace folders, monochrome icons, global scrollbar, and swipe gate for 1.4.0`
   - Feature release example: `feat: add drag-to-reorder and sort options for workspaces in 1.4.6`
@@ -310,6 +312,13 @@ workspace opens its dedicated folder screen (`/workspace/folder`) with a monochr
 button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in
 `Options` (and via long-pressing a folder tile on Home).
 
+Long-pressing a blank area of Home enters arrange mode: every workspace tile and home app row
+shakes, and each can be dragged within its own section. Arrange mode is a dedicated absolute-positioned
+view, not the normal grid/list: the dragged tile or row follows the pointer on the UI thread and the
+others spring into their new slots. Workspaces reorder only inside the workspace grid; home apps
+reorder only inside the app list, so the two surfaces never mix. The sort sheet's `Arrange home` row
+is the accessible entry point. Tap `Done` or press Back to leave.
+
 Two deliberate paths leave the Home surface:
 
 | Gesture                      | Result                                                                   |
@@ -359,8 +368,11 @@ needs no permission — do not "upgrade" it to `ACTION_CALL`.
 
 The product is defined by restraint. Treat visual additions as regressions unless justified.
 
-- **Motion budget: opacity only.** No entrance animations, no springs, no staggered grids, no parallax.
-  Press feedback is an opacity change. That is the entire interaction vocabulary.
+- **Motion budget: opacity only outside arrange mode.** No entrance animations, no staggered grids, no
+  parallax. Press feedback is an opacity change. The only exceptions are in Home arrange mode: one
+  shared native-driven shake rotation, stopped while dragging, plus the drag and settle motion of the
+  item being rearranged and the items springing to make room. Do not extend motion to other screens or
+  states.
 - **No** badges, notification dots, widgets, dock, search bar on the home screen, gamification, streaks,
   celebratory toasts, or decorative illustrations.
 - Colors and spacing come from `src/constants/theme.ts` (`Colors`, `Spacing`). **Never hardcode a hex
@@ -411,8 +423,14 @@ The product is defined by restraint. Treat visual additions as regressions unles
 - **Do not add a dependency** for something the platform or an existing dependency already does. Before
   adding one, state in your final message what it replaces and why the built-in option was insufficient.
 - Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering),
-  `expo-router` (navigation), `expo-updates` (self-hosted OTA). There is no animation library, no
-  state library, no icon pack, no UI kit.
+  `expo-router` (navigation), `expo-updates` (self-hosted OTA). There is no state library, no icon
+  pack, no UI kit.
+- The Home arrange drag uses the `react-native-reanimated` (4.8.0), `react-native-gesture-handler`
+  (3.5.1), and `react-native-worklets` (0.14.1) copies that `expo-router` / `expo` already autolink
+  and that the 1.5.0 native binary contains. `metro.config.js`, `babel.config.js`, and the
+  `tsconfig.json` `paths` resolve them from pnpm's `.pnpm/node_modules`. **Do not add them to
+  `package.json` in a JS-only release**: doing so changes the runtime fingerprint (`039f...` to
+  `48d...`) and forces a native build. Cut a native release if they must become direct dependencies.
 - If you remove the last usage of a dependency, remove it from `package.json` in the same change.
 
 ---
@@ -485,3 +503,8 @@ broken at least once.
 - One-shot timers must be cleared on unmount, and must not arm when there is no work to wait for.
 - `expo-image` icons use `cachePolicy="memory"`. The file already lives in `cacheDir`; a disk policy
   makes Glide keep a second copy of every icon.
+- The Home arrange-mode shake is one shared Reanimated value loop on the UI thread, created only while
+  editing and stopped/reset on exit or while dragging. Never create one loop per tile or row.
+- Arrange mode keeps the tiles/rows absolute and shares one reorder state per section. The dragged item
+  must follow the pointer on the UI thread and the others must spring, not jump through React state.
+  Do not put the arrange list in a `FlatList`; clipping is what made the old drag disappear.

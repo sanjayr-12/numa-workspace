@@ -15,6 +15,11 @@ There is no accessibility service, no draw-over-other-apps, no screen capture, n
 listener, no VPN, no usage stats, and no device admin provisioning. If a feature would need one of
 those, the feature is wrong — not the rule.
 
+Long-press a blank area of Home to enter arrange mode. Workspace folders and home apps shake; drag
+one and it follows your finger while the others make room. Each stays within its own section — a
+workspace cannot be dropped between home apps. The sort sheet's `Arrange home` row is the accessible
+entry point.
+
 ## Requirements
 
 - Node 22+
@@ -60,12 +65,12 @@ package names, never `ComponentName`, so they survive app updates that move a la
 `.github/workflows/release-build.yml` has two delivery paths, chosen by a secret-free `detect` job
 that fingerprints the native project:
 
-- **Native release:** a commit subject containing a semantic version matching `package.json`, or a
-  manual `workflow_dispatch` (unless `build_mode: ota`), builds the APK, publishes it to Cloudflare
-  R2, and attaches it to a GitHub Release. A release commit on an existing native runtime also
-  publishes the matching OTA bundle so the channel pointer cannot lag the embedded bundle.
-- **JS OTA:** a non-release push to `main` whose fingerprint matches an already published native
-  runtime exports the JS bundle and publishes a signed OTA update. Gradle does not run.
+- **Native release:** a release commit whose fingerprint differs from the published runtime, or a
+  `build_mode: native` `workflow_dispatch`, builds the APK, publishes it to Cloudflare R2, and
+  attaches it to a GitHub Release.
+- **JS OTA:** a non-release push, or a release commit whose fingerprint matches an existing native
+  runtime, exports the JS bundle and publishes a signed OTA update. Gradle does not run. The OTA
+  carries the `package.json` version while the installed binary keeps its native version.
 
 A push that changes native code without a release version is detected as native and publishes
 nothing — cut a release to ship it. The first APK that includes `expo-updates` must be a native

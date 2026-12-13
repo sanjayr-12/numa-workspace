@@ -236,6 +236,12 @@ export function useDragReorder<T extends DragItem>({
     setResponder(instance);
   }, [dragTranslateY, finishInteraction]);
 
+  useEffect(() => {
+    if (!enabled && stateRef.current.active) {
+      finishInteraction();
+    }
+  }, [enabled, finishInteraction]);
+
   const handleTouchStart = useCallback((event: GestureResponderEvent) => {
     lastTouchRef.current = {
       pageX: event.nativeEvent.pageX,

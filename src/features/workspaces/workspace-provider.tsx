@@ -37,6 +37,7 @@ type Action =
   | { type: 'create'; workspace: Workspace }
   | { type: 'update'; id: string; name?: string; icon?: WorkspaceIconId }
   | { type: 'delete'; id: string }
+  | { type: 'reorderWorkspaces'; orderedIds: string[] }
   | { type: 'setHomeApps'; appPackages: string[] }
   | { type: 'reorderHomeApps'; appPackages: string[] }
   | { type: 'setHomeSortOrder'; sortOrder: SortOrder }
@@ -105,6 +106,24 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         ...state,
         workspaces: state.workspaces.filter((workspace) => workspace.id !== action.id),
       };
+    }
+    case 'reorderWorkspaces': {
+      if (action.orderedIds.length !== state.workspaces.length) {
+        return state;
+      }
+      const byId = new Map(state.workspaces.map((workspace) => [workspace.id, workspace]));
+      const next: Workspace[] = [];
+      for (const id of action.orderedIds) {
+        const workspace = byId.get(id);
+        if (!workspace) {
+          return state;
+        }
+        next.push(workspace);
+      }
+      if (next.every((workspace, index) => workspace === state.workspaces[index])) {
+        return state;
+      }
+      return { ...state, workspaces: next };
     }
     case 'setHomeApps': {
       if (samePackages(state.homeApps, action.appPackages)) {
@@ -238,6 +257,7 @@ type WorkspaceContextValue = WorkspaceState & {
   createWorkspace: (name: string, icon?: WorkspaceIconId) => Workspace;
   updateWorkspace: (id: string, patch: { name?: string; icon?: WorkspaceIconId }) => void;
   deleteWorkspace: (id: string) => void;
+  reorderWorkspaces: (orderedIds: string[]) => void;
   setHomeApps: (appPackages: string[]) => void;
   reorderHomeApps: (appPackages: string[]) => void;
   setHomeSortOrder: (sortOrder: SortOrder) => void;
@@ -283,6 +303,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
 
   const deleteWorkspace = useCallback((id: string) => {
     dispatch({ type: 'delete', id });
+  }, []);
+
+  const reorderWorkspaces = useCallback((orderedIds: string[]) => {
+    dispatch({ type: 'reorderWorkspaces', orderedIds });
   }, []);
 
   const setHomeApps = useCallback((appPackages: string[]) => {
@@ -341,6 +365,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       createWorkspace,
       updateWorkspace,
       deleteWorkspace,
+      reorderWorkspaces,
       setHomeApps,
       reorderHomeApps,
       setHomeSortOrder,
@@ -362,6 +387,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       createWorkspace,
       updateWorkspace,
       deleteWorkspace,
+      reorderWorkspaces,
       setHomeApps,
       reorderHomeApps,
       setHomeSortOrder,

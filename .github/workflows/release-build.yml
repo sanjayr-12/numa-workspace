@@ -137,6 +137,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Read and verify version
+        id: meta
+        env:
+          COMMIT_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ -n "$COMMIT_VERSION" ] && [ "$COMMIT_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Commit semantic version ($COMMIT_VERSION) does not match package.json version ($PKG_VERSION). Bump package.json before releasing."
+            exit 1
+          fi
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit_subject=$(git log -1 --pretty=%s)" >> "$GITHUB_OUTPUT"
+
       - name: Detect native vs JS-only change
         id: detect
         uses: sanjayr-12/app-infra/actions/r2-ota-detect@6fd12d043ff7c7bea2e6a342707144618e855392
@@ -146,16 +159,12 @@ jobs:
           ota-url: https://app-ota.sanjayr-bit22.workers.dev
           force-mode: ${{ github.event.inputs.build_mode || 'auto' }}
 
-      - name: Read app version and commit subject
-        id: meta
-        run: |
-          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-          echo "commit_subject=$(git log -1 --pretty=%s)" >> "$GITHUB_OUTPUT"
-
   build-native:
     name: Build native APK
     needs: [check, detect]
-    if: needs.check.outputs.should_release == 'true' && github.event.inputs.build_mode != 'ota'
+    # A release commit routes through detect: native changes build the APK, a JS-only change on an
+    # existing runtime publishes OTA only. Force an APK with build_mode: native.
+    if: needs.check.outputs.should_release == 'true' && (needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native')
     runs-on: ubuntu-latest
     timeout-minutes: 60
 

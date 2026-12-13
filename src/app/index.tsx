@@ -258,41 +258,46 @@ export default function WorkspaceHomeScreen() {
     };
   }, [clearHomeMenu, clearResetTimer, exitEditMode, goToWorkspace, syncStatus]);
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (isEditing) {
-        exitEditMode();
+  // Keep the listener focused on Home so pushed screens (Options, settings, a workspace folder)
+  // still receive their own BACK; at the Home root, consume BACK so Android never finishes the
+  // launcher and leaves the user on a blank wallpaper.
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (isEditing) {
+          exitEditMode();
+          return true;
+        }
+        if (homeSortVisible) {
+          setHomeSortVisible(false);
+          return true;
+        }
+        if (pageRef.current === 0 && homeMenuPackage !== null) {
+          clearHomeMenu();
+          return true;
+        }
+        if (pageRef.current !== 0 && allAppsMenuPackage !== null) {
+          clearAllAppsMenu();
+          return true;
+        }
+        if (pageRef.current !== 0) {
+          goToWorkspace(true);
+          return true;
+        }
         return true;
-      }
-      if (homeSortVisible) {
-        setHomeSortVisible(false);
-        return true;
-      }
-      if (pageRef.current === 0 && homeMenuPackage !== null) {
-        clearHomeMenu();
-        return true;
-      }
-      if (pageRef.current !== 0 && allAppsMenuPackage !== null) {
-        clearAllAppsMenu();
-        return true;
-      }
-      if (pageRef.current !== 0) {
-        goToWorkspace(true);
-        return true;
-      }
-      return false;
-    });
-    return () => subscription.remove();
-  }, [
-    allAppsMenuPackage,
-    clearAllAppsMenu,
-    clearHomeMenu,
-    exitEditMode,
-    goToWorkspace,
-    homeMenuPackage,
-    homeSortVisible,
-    isEditing,
-  ]);
+      });
+      return () => subscription.remove();
+    }, [
+      allAppsMenuPackage,
+      clearAllAppsMenu,
+      clearHomeMenu,
+      exitEditMode,
+      goToWorkspace,
+      homeMenuPackage,
+      homeSortVisible,
+      isEditing,
+    ])
+  );
 
   useFocusEffect(
     useCallback(() => {

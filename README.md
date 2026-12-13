@@ -20,6 +20,10 @@ one and it follows your finger while the others make room. Each stays within its
 workspace cannot be dropped between home apps. The sort sheet's `Arrange home` row is the accessible
 entry point.
 
+When a newer version exists, Home shows one update banner. For a downloaded OTA, `Restart` applies it
+immediately. For a newer APK release, `Download` opens the signed APK in the system browser and the
+Android installer asks you to update. Numa Space never requests the install-packages permission.
+
 ## Requirements
 
 - Node 22+

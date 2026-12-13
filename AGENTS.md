@@ -319,6 +319,11 @@ others spring into their new slots. Workspaces reorder only inside the workspace
 reorder only inside the app list, so the two surfaces never mix. The sort sheet's `Arrange home` row
 is the accessible entry point. Tap `Done` or press Back to leave.
 
+Home also shows one update banner when a newer version exists. A pending OTA offers `Restart`
+(`Updates.reloadAsync`) so the launcher never needs a manual force-stop. A newer native release
+offers `Download`, which opens that release's APK in the system browser; Android's installer asks
+for the install. The app does not request the install-packages permission.
+
 Two deliberate paths leave the Home surface:
 
 | Gesture                      | Result                                                                   |
@@ -423,14 +428,17 @@ The product is defined by restraint. Treat visual additions as regressions unles
 - **Do not add a dependency** for something the platform or an existing dependency already does. Before
   adding one, state in your final message what it replaces and why the built-in option was insufficient.
 - Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering),
-  `expo-router` (navigation), `expo-updates` (self-hosted OTA). There is no state library, no icon
-  pack, no UI kit.
-- The Home arrange drag uses the `react-native-reanimated` (4.8.0), `react-native-gesture-handler`
-  (3.5.1), and `react-native-worklets` (0.14.1) copies that `expo-router` / `expo` already autolink
-  and that the 1.5.0 native binary contains. `metro.config.js`, `babel.config.js`, and the
-  `tsconfig.json` `paths` resolve them from pnpm's `.pnpm/node_modules`. **Do not add them to
-  `package.json` in a JS-only release**: doing so changes the runtime fingerprint (`039f...` to
-  `48d...`) and forces a native build. Cut a native release if they must become direct dependencies.
+  `expo-router` (navigation), `expo-updates` (self-hosted OTA), `expo-application` (installed
+  version), `expo-linking` (release page), and the SDK-matched `react-native-reanimated` (4.7.1),
+  `react-native-gesture-handler` (3.3.0), and `react-native-worklets` (0.13.0) for the Home arrange
+  drag. There is no state library, no icon pack, no UI kit.
+- Keep `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-worklets` pinned
+  to the versions `pnpm exec expo install` resolves for the installed Expo SDK, so Expo Go and the
+  native APK run the same native copies.
+- The update banner checks `expo-updates` and the public GitHub release only on launch and app
+  foreground, with a 15-minute in-memory cooldown. The APK action opens the GitHub APK asset in the
+  system browser: the app intentionally has no `REQUEST_INSTALL_PACKAGES` permission, so Android's
+  download manager and package installer own the download/install consent.
 - If you remove the last usage of a dependency, remove it from `package.json` in the same change.
 
 ---
@@ -508,3 +516,5 @@ broken at least once.
 - Arrange mode keeps the tiles/rows absolute and shares one reorder state per section. The dragged item
   must follow the pointer on the UI thread and the others must spring, not jump through React state.
   Do not put the arrange list in a `FlatList`; clipping is what made the old drag disappear.
+- The update banner checks only on launch and app foreground, with a 15-minute cooldown. Never add a
+  timer or interval for update checks; foreground is the only recheck event.

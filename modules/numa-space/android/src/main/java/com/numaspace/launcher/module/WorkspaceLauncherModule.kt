@@ -356,17 +356,11 @@ class WorkspaceLauncherModule : Module() {
   }
 
   /**
-   * Opens whatever the user has set as their dialer. ACTION_DIAL only fills the number pad, which
-   * is exactly the "just let me make a call" behaviour a launcher needs — it never places a call
-   * on its own and needs no permission.
+   * Opens the default phone app's home entry point, matching the system home screen's phone icon.
+   * It never places a call and needs no CALL_PHONE permission; ACTION_DIAL is only a fallback for
+   * a phone app without a launchable main activity.
    */
   private fun openDialer(): Boolean {
-    val withNumberPad = Intent(Intent.ACTION_DIAL)
-    if (startIntentSafely(withNumberPad)) {
-      return true
-    }
-
-    // Some OEM skins expose only the main entry point of the phone app.
     val defaultDialer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
     } else {
@@ -381,9 +375,7 @@ class WorkspaceLauncherModule : Module() {
       return true
     }
 
-    val mainIntent = Intent(Intent.ACTION_MAIN)
-      .addCategory(Intent.CATEGORY_APP_MESSAGING)
-    return startIntentSafely(mainIntent, isMainLaunch = true)
+    return startIntentSafely(Intent(Intent.ACTION_DIAL))
   }
 
   /**

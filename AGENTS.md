@@ -351,8 +351,9 @@ answering a generated arithmetic question. Rules that must not regress:
   without solving the puzzle so Settings and leaving the launcher are never gated.
 
 The phone shortcut is exempt from every gate on purpose: emergency access must never require
-solving a puzzle. `openDialer` uses `ACTION_DIAL`, which only opens the number pad and therefore
-needs no permission — do not "upgrade" it to `ACTION_CALL`.
+solving a puzzle. `openDialer` opens the default phone app's main entry point (the same screen as the
+system home phone icon) and falls back to `ACTION_DIAL`; it never places a call and needs no
+`CALL_PHONE` permission. Do not "upgrade" it to `ACTION_CALL`.
 
 ---
 

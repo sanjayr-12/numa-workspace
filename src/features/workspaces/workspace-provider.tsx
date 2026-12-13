@@ -46,6 +46,7 @@ type Action =
   | { type: 'reorderWorkspaceApps'; id: string; appPackages: string[] }
   | { type: 'setWorkspaceSortOrder'; id: string; sortOrder: SortOrder }
   | { type: 'removeWorkspaceApp'; id: string; packageName: string }
+  | { type: 'pruneMissingApps'; installedPackages: string[] }
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'setOnboarded'; value: boolean };
@@ -220,6 +221,25 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         ),
       };
     }
+    case 'pruneMissingApps': {
+      const installed = new Set(action.installedPackages);
+      const homeApps = state.homeApps.filter((packageName) => installed.has(packageName));
+      let changed = homeApps.length !== state.homeApps.length;
+      const workspaces = state.workspaces.map((workspace) => {
+        const appPackages = workspace.appPackages.filter((packageName) =>
+          installed.has(packageName)
+        );
+        if (appPackages.length === workspace.appPackages.length) {
+          return workspace;
+        }
+        changed = true;
+        return { ...workspace, appPackages };
+      });
+      if (!changed) {
+        return state;
+      }
+      return { ...state, homeApps, workspaces };
+    }
     case 'toggleIcons': {
       return {
         ...state,
@@ -266,6 +286,7 @@ type WorkspaceContextValue = WorkspaceState & {
   reorderWorkspaceApps: (id: string, appPackages: string[]) => void;
   setWorkspaceSortOrder: (id: string, sortOrder: SortOrder) => void;
   removeWorkspaceApp: (id: string, packageName: string) => void;
+  pruneMissingApps: (installedPackages: string[]) => void;
   toggleIcons: () => void;
   toggleGreyscale: () => void;
   completeOnboarding: () => void;
@@ -341,6 +362,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'removeWorkspaceApp', id, packageName });
   }, []);
 
+  const pruneMissingApps = useCallback((installedPackages: string[]) => {
+    dispatch({ type: 'pruneMissingApps', installedPackages });
+  }, []);
+
   const toggleIcons = useCallback(() => {
     dispatch({ type: 'toggleIcons' });
   }, []);
@@ -374,6 +399,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       reorderWorkspaceApps,
       setWorkspaceSortOrder,
       removeWorkspaceApp,
+      pruneMissingApps,
       toggleIcons,
       toggleGreyscale,
       completeOnboarding,
@@ -396,6 +422,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       reorderWorkspaceApps,
       setWorkspaceSortOrder,
       removeWorkspaceApp,
+      pruneMissingApps,
       toggleIcons,
       toggleGreyscale,
       completeOnboarding,

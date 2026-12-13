@@ -70,25 +70,27 @@ export default function WorkspaceFolderScreen() {
     if (!workspace) {
       return [];
     }
+    const packages = ready
+      ? workspace.appPackages.filter((packageName) => appsByPackage.has(packageName))
+      : workspace.appPackages;
     return sortPackages(
-      workspace.appPackages,
+      packages,
       workspace.sortOrder,
       (packageName) => appsByPackage.get(packageName)?.label ?? packageName
     );
-  }, [appsByPackage, workspace]);
+  }, [appsByPackage, ready, workspace]);
 
   const items = useMemo<AppGridItem[]>(
     () =>
       sortedPackages.map((packageName) => {
         const app = appsByPackage.get(packageName);
-        const label = app ? app.label : ready ? packageName : null;
         return {
           packageName,
-          label,
-          unavailable: ready && !app,
+          label: app?.label ?? null,
+          unavailable: false,
         };
       }),
-    [sortedPackages, appsByPackage, ready]
+    [sortedPackages, appsByPackage]
   );
 
   const goBack = useCallback(() => {

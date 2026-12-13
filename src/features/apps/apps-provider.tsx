@@ -55,7 +55,7 @@ function sameInstalledApps(a: readonly InstalledApp[], b: readonly InstalledApp[
 const AppsContext = createContext<AppsContextValue | null>(null);
 
 export function AppsProvider({ children }: PropsWithChildren) {
-  const { settings } = useWorkspaces();
+  const { settings, pruneMissingApps } = useWorkspaces();
   const greyscale = settings.greyscaleIcons;
 
   const [apps, setApps] = useState<InstalledApp[]>([]);
@@ -83,26 +83,35 @@ export function AppsProvider({ children }: PropsWithChildren) {
       }
       setApps(result);
       setReady(true);
+      if (result.length > 0) {
+        pruneMissingApps(result.map((app) => app.packageName));
+      }
     });
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [pruneMissingApps]);
 
-  const refresh = useCallback((packages?: readonly string[]) => {
-    if (packages && packages.length > 0) {
-      invalidateIconsForPackages(packages);
-    } else {
-      clearIconCache();
-      void clearNativeIconCache();
-    }
+  const refresh = useCallback(
+    (packages?: readonly string[]) => {
+      if (packages && packages.length > 0) {
+        invalidateIconsForPackages(packages);
+      } else {
+        clearIconCache();
+        void clearNativeIconCache();
+      }
 
-    invalidateInstalledApps();
-    void loadInstalledApps().then((next) => {
-      setApps((prev) => (sameInstalledApps(prev, next) ? prev : next));
-    });
-  }, []);
+      invalidateInstalledApps();
+      void loadInstalledApps().then((next) => {
+        setApps((prev) => (sameInstalledApps(prev, next) ? prev : next));
+        if (next.length > 0) {
+          pruneMissingApps(next.map((app) => app.packageName));
+        }
+      });
+    },
+    [pruneMissingApps]
+  );
 
   // Background Play Store updates fire LauncherApps.Callback repeatedly. Deferring the refresh
   // until the launcher actually returns to foreground avoids waking JS or touching icons while idle.

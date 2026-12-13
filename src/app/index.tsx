@@ -313,33 +313,35 @@ export default function WorkspaceHomeScreen() {
         id: workspace.id,
         name: workspace.name,
         icon: workspace.icon,
-        appCount: workspace.appPackages.length,
+        appCount: ready
+          ? workspace.appPackages.filter((packageName) => appsByPackage.has(packageName)).length
+          : workspace.appPackages.length,
       })),
-    [workspaces]
+    [appsByPackage, ready, workspaces]
   );
 
-  const sortedHomePackages = useMemo(
-    () =>
-      sortPackages(
-        homeApps,
-        homeSortOrder,
-        (packageName) => appsByPackage.get(packageName)?.label ?? packageName
-      ),
-    [appsByPackage, homeApps, homeSortOrder]
-  );
+  const sortedHomePackages = useMemo(() => {
+    const packages = ready
+      ? homeApps.filter((packageName) => appsByPackage.has(packageName))
+      : homeApps;
+    return sortPackages(
+      packages,
+      homeSortOrder,
+      (packageName) => appsByPackage.get(packageName)?.label ?? packageName
+    );
+  }, [appsByPackage, homeApps, homeSortOrder, ready]);
 
   const homeItems = useMemo<AppGridItem[]>(
     () =>
       sortedHomePackages.map((packageName) => {
         const app = appsByPackage.get(packageName);
-        const label = app ? app.label : ready ? packageName : null;
         return {
           packageName,
-          label,
-          unavailable: ready && !app,
+          label: app?.label ?? null,
+          unavailable: false,
         };
       }),
-    [sortedHomePackages, appsByPackage, ready]
+    [sortedHomePackages, appsByPackage]
   );
 
   const allAppItems = useMemo<AllAppsItem[]>(

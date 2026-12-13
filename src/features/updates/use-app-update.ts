@@ -10,6 +10,7 @@ import { fetchLatestRelease, isNewerVersion, type LatestRelease } from './github
 import type { AppUpdate } from './types';
 
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
+const FOREGROUND_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
 function manifestVersion(update: Updates.UpdateInfo | undefined): string | undefined {
   const manifest = update?.manifest;
@@ -47,13 +48,48 @@ export function useAppUpdate() {
   );
 
   useEffect(() => {
-    checkForUpdates(true);
+    if (isDemoMode) {
+      return;
+    }
+
+    let interval: ReturnType<typeof setInterval> | null = null;
+
+    const startInterval = () => {
+      if (interval !== null) {
+        return;
+      }
+      // Zero-server real-time is impossible, so one foreground-only hourly check is the
+      // compromise. It is cleared on background and unmount so it never wakes the app.
+      interval = setInterval(() => {
+        checkForUpdates(true);
+      }, FOREGROUND_CHECK_INTERVAL_MS);
+    };
+
+    const stopInterval = () => {
+      if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    if (AppState.currentState === 'active') {
+      checkForUpdates(true);
+      startInterval();
+    }
+
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         checkForUpdates();
+        startInterval();
+      } else {
+        stopInterval();
       }
     });
-    return () => subscription.remove();
+
+    return () => {
+      stopInterval();
+      subscription.remove();
+    };
   }, [checkForUpdates]);
 
   const update = useMemo<AppUpdate | null>(() => {

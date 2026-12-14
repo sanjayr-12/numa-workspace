@@ -7,6 +7,7 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from 'react';
 
 import type { SortOrder } from '@/constants/sort';
@@ -14,6 +15,7 @@ import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/worksp
 
 import {
   createWorkspace as buildWorkspace,
+  needsInitialSettingsWrite,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
@@ -305,14 +307,20 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 export function WorkspaceProvider({ children }: PropsWithChildren) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
 
-  // Last state written to storage, so the effect below only touches changed slices. `null`
-  // means nothing has been persisted yet, which is the case on a fresh install or migration.
+  // Last state written to storage, so the effect below only touches changed slices. The initial
+  // write is skipped for already-migrated installs; it is a read-only launch otherwise. A fresh
+  // install or an old settings version still writes once so the migration sticks.
   const persisted = useRef<WorkspaceState | null>(null);
+  const [initialWriteNeeded] = useState(() => needsInitialSettingsWrite());
 
   useEffect(() => {
+    if (persisted.current === null && !initialWriteNeeded) {
+      persisted.current = state;
+      return;
+    }
     persist(state, persisted.current);
     persisted.current = state;
-  }, [state]);
+  }, [initialWriteNeeded, state]);
 
   const createWorkspace = useCallback(
     (name: string, icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON) => {

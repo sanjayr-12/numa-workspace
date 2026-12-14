@@ -52,7 +52,7 @@ export type AppGridItem = {
 type AppGridProps = {
   items: AppGridItem[];
   showIcons: boolean;
-  onPressItem: (item: AppGridItem) => void;
+  onPressItem: (item: AppGridItem, event?: GestureResponderEvent) => void;
   onLongPressItem: (item: AppGridItem) => void;
   onReorder?: (orderedPackages: string[]) => void;
   onDragStart?: () => void;
@@ -81,7 +81,7 @@ type AppRowProps = {
   dragTranslateY: Animated.Value;
   editing: boolean;
   shakeRotate: Animated.AnimatedInterpolation<string | number> | null;
-  onPress: (item: AppGridItem) => void;
+  onPress: (item: AppGridItem, event?: GestureResponderEvent) => void;
   onLongPress: (item: AppGridItem) => void;
   onPressIn?: (item: AppGridItem) => void;
   onPressOut?: () => void;
@@ -136,9 +136,12 @@ const AppRow = memo(function AppRow({
   const icon = useIconUri(showIcons ? item.packageName : null);
   const loading = item.label === null;
 
-  const handlePress = useCallback(() => {
-    onPress(item);
-  }, [item, onPress]);
+  const handlePress = useCallback(
+    (event: GestureResponderEvent) => {
+      onPress(item, event);
+    },
+    [item, onPress]
+  );
 
   const handleLongPress = useCallback(() => {
     onLongPress(item);
@@ -251,7 +254,7 @@ function getItemLayout(_: ArrayLike<AppGridItem> | null | undefined, index: numb
   return { length: APP_ROW_HEIGHT, offset: APP_ROW_HEIGHT * index, index };
 }
 
-export function AppGrid({
+export const AppGrid = memo(function AppGrid({
   items,
   showIcons,
   onPressItem,
@@ -640,7 +643,7 @@ export function AppGrid({
       </View>
     </DragPackageContext.Provider>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

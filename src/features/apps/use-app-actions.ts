@@ -15,10 +15,12 @@ export type ActionTarget = {
   unavailable?: boolean;
 };
 
+const EMPTY_SHORTCUTS: AppShortcut[] = [];
+
 export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
   const [menuPackage, setMenuPackage] = useState<string | null>(null);
   const [target, setTarget] = useState<ActionTarget | null>(null);
-  const [shortcuts, setShortcuts] = useState<AppShortcut[]>([]);
+  const [shortcuts, setShortcuts] = useState<AppShortcut[]>(EMPTY_SHORTCUTS);
 
   const targetPackage = target && !target.unavailable ? target.packageName : null;
 
@@ -46,7 +48,7 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
   const clearMenu = useCallback(() => {
     setMenuPackage(null);
     setTarget(null);
-    setShortcuts([]);
+    setShortcuts(EMPTY_SHORTCUTS);
   }, []);
 
   const openActions = useCallback(
@@ -54,7 +56,7 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
       if (!item.label) {
         return;
       }
-      setShortcuts([]);
+      setShortcuts(EMPTY_SHORTCUTS);
       setTarget({
         packageName: item.packageName,
         label: item.label,
@@ -66,7 +68,7 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
 
   const closeActions = useCallback(() => {
     setTarget(null);
-    setShortcuts([]);
+    setShortcuts(EMPTY_SHORTCUTS);
     setMenuPackage(null);
   }, []);
 

@@ -101,13 +101,18 @@ export async function clearNativeIconCache(): Promise<void> {
   }
 }
 
-export async function launchApp(packageName: string, activityName: string): Promise<boolean> {
+export async function launchApp(
+  packageName: string,
+  activityName: string,
+  sourceX?: number,
+  sourceY?: number
+): Promise<boolean> {
   if (!module) {
     return false;
   }
 
   try {
-    return await module.launchApp(packageName, activityName);
+    return await module.launchApp(packageName, activityName, sourceX, sourceY);
   } catch (error) {
     console.warn('Unable to launch app', packageName, error);
     return false;

@@ -1,7 +1,6 @@
 package com.numaspace.launcher.module
 
 import android.app.Activity
-import android.app.ActivityOptions
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -9,6 +8,7 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Process
@@ -19,7 +19,9 @@ import android.telecom.TelecomManager
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -34,6 +36,9 @@ class WorkspaceLauncherModule : Module() {
   private var appsCallback: LauncherApps.Callback? = null
   private val pendingChangedPackages = linkedSetOf<String>()
   private var appsDebounceJob: Job? = null
+  private val appsLock = Any()
+  private var appsCache: List<InstalledAppRecord>? = null
+  private var appsJob: Deferred<List<InstalledAppRecord>>? = null
 
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
@@ -43,7 +48,7 @@ class WorkspaceLauncherModule : Module() {
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
     AsyncFunction("getInstalledApps") {
-      queryLauncherApps()
+      installedApps()
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("getIcons") { packageNames: List<String>, greyscale: Boolean ->
@@ -54,8 +59,8 @@ class WorkspaceLauncherModule : Module() {
 
     // Launching runs on MAIN where the foreground Activity lives, avoiding background thread hops
     // and non-Activity transition delays.
-    AsyncFunction("launchApp") { packageName: String, activityName: String ->
-      launchApp(packageName, activityName)
+    AsyncFunction("launchApp") { packageName: String, activityName: String, sourceX: Double?, sourceY: Double? ->
+      launchApp(packageName, activityName, sourceX, sourceY)
     }.runOnQueue(Queues.MAIN)
 
     // The phone is the one app that must always remain reachable, so it is exposed separately
@@ -166,11 +171,23 @@ class WorkspaceLauncherModule : Module() {
         callbacks.registerCallback(callback)
         appsCallback = callback
       }
+
+      // Start the package scan at process start so the splash is not waiting for it after the
+      // first React frame. The JS call joins this job; the result is cached until the callback
+      // reports a package change.
+      appContext.backgroundCoroutineScope.launch {
+        runCatching { installedApps() }
+      }
     }
 
     OnDestroy {
       appsDebounceJob?.cancel()
       appsDebounceJob = null
+      appsJob?.cancel()
+      appsJob = null
+      synchronized(appsLock) {
+        appsCache = null
+      }
       synchronized(pendingChangedPackages) {
         pendingChangedPackages.clear()
       }
@@ -224,6 +241,11 @@ class WorkspaceLauncherModule : Module() {
           copy
         }
         iconCache.invalidate(batch)
+        synchronized(appsLock) {
+          appsCache = null
+          appsJob?.cancel()
+          appsJob = null
+        }
         sendEvent("onAppsChanged", mapOf("packages" to batch))
       }
     }
@@ -232,7 +254,8 @@ class WorkspaceLauncherModule : Module() {
   private fun queryLauncherApps(): List<InstalledAppRecord> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val resolved: List<ResolveInfo> = pm.queryIntentActivities(intent, 0)
+    val resolved: List<ResolveInfo> =
+      pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
 
     val self = context.packageName
     val seen = HashSet<String>(resolved.size)
@@ -258,10 +281,34 @@ class WorkspaceLauncherModule : Module() {
       .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
   }
 
-  private fun startIntentSafely(intent: Intent, isMainLaunch: Boolean = false): Boolean {
+  private suspend fun installedApps(): List<InstalledAppRecord> {
+    synchronized(appsLock) { appsCache }?.let { return it }
+    val job = synchronized(appsLock) {
+      appsJob ?: appContext.backgroundCoroutineScope.async {
+        queryLauncherApps()
+      }.also { appsJob = it }
+    }
+    val apps = job.await()
+    synchronized(appsLock) {
+      appsCache = apps
+      if (appsJob === job) {
+        appsJob = null
+      }
+    }
+    return apps
+  }
+
+  private fun startIntentSafely(
+    intent: Intent,
+    isMainLaunch: Boolean = false,
+    sourceBounds: Rect? = null
+  ): Boolean {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (isMainLaunch) {
       intent.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    }
+    if (sourceBounds != null) {
+      intent.sourceBounds = sourceBounds
     }
     val activity = appContext.currentActivity
     if (activity != null) {
@@ -273,27 +320,22 @@ class WorkspaceLauncherModule : Module() {
     return runCatching { context.startActivity(intent) }.isSuccess
   }
 
-  private fun launchPackage(packageName: String): Boolean {
+  private fun launchPackage(packageName: String, sourceBounds: Rect? = null): Boolean {
     val apps = launcherApps
     if (apps != null) {
       val activityInfo = runCatching {
         apps.getActivityList(packageName, userHandle).firstOrNull()
       }.getOrNull()
       if (activityInfo != null) {
-        val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-          ActivityOptions.makeBasic().toBundle()
-        } else {
-          null
-        }
         val started = runCatching {
-          apps.startMainActivity(activityInfo.componentName, userHandle, null, options)
+          apps.startMainActivity(activityInfo.componentName, userHandle, sourceBounds, null)
         }.isSuccess
         if (started) return true
       }
     }
 
     val fallback = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
-    return startIntentSafely(fallback, isMainLaunch = true)
+    return startIntentSafely(fallback, isMainLaunch = true, sourceBounds = sourceBounds)
   }
 
   private fun resolvePreferredPackage(
@@ -331,28 +373,34 @@ class WorkspaceLauncherModule : Module() {
     return systemApp?.packageName
   }
 
-  private fun launchApp(packageName: String, activityName: String): Boolean {
+  private fun launchApp(
+    packageName: String,
+    activityName: String,
+    sourceX: Double?,
+    sourceY: Double?
+  ): Boolean {
+    val sourceBounds = toSourceBounds(sourceX, sourceY)
     val apps = launcherApps
     if (apps != null && activityName.isNotEmpty()) {
-      val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        ActivityOptions.makeBasic().toBundle()
-      } else {
-        null
-      }
       val started = runCatching {
         apps.startMainActivity(
           ComponentName(packageName, activityName),
           userHandle,
-          null,
-          options
+          sourceBounds,
+          null
         )
       }.isSuccess
       if (started) return true
     }
 
-    val fallback = context.packageManager.getLaunchIntentForPackage(packageName)
-      ?: return false
-    return startIntentSafely(fallback, isMainLaunch = true)
+    return launchPackage(packageName, sourceBounds)
+  }
+
+  private fun toSourceBounds(sourceX: Double?, sourceY: Double?): Rect? {
+    if (sourceX == null || sourceY == null) return null
+    val x = sourceX.toInt()
+    val y = sourceY.toInt()
+    return Rect(x, y, x + 1, y + 1)
   }
 
   /**
@@ -458,17 +506,12 @@ class WorkspaceLauncherModule : Module() {
   private fun openAppInfo(packageName: String, activityName: String): Boolean {
     val apps = launcherApps
     if (apps != null && activityName.isNotEmpty()) {
-      val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        ActivityOptions.makeBasic().toBundle()
-      } else {
-        null
-      }
       val started = runCatching {
         apps.startAppDetailsActivity(
           ComponentName(packageName, activityName),
           userHandle,
           null,
-          options
+          null
         )
       }.isSuccess
       if (started) return true
@@ -528,14 +571,8 @@ class WorkspaceLauncherModule : Module() {
       return false
     }
 
-    val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      ActivityOptions.makeBasic().toBundle()
-    } else {
-      null
-    }
-
     return runCatching {
-      apps.startShortcut(packageName, shortcutId, null, options, userHandle)
+      apps.startShortcut(packageName, shortcutId, null, null, userHandle)
     }.isSuccess
   }
 

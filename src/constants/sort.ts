@@ -32,6 +32,8 @@ export function sortPackages(
   }
   const direction = sortOrder === 'az' ? 1 : -1;
   return [...appPackages].sort(
-    (a, b) => direction * getLabel(a).localeCompare(getLabel(b), undefined, { sensitivity: 'base' })
+    (a, b) => direction * NAME_COLLATOR.compare(getLabel(a), getLabel(b))
   );
 }
+
+const NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });

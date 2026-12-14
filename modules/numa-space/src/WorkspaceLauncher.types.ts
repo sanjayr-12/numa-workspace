@@ -41,7 +41,12 @@ export type WorkspaceLauncherNativeModule = {
   getInstalledApps(): Promise<InstalledApp[]>;
   getIcons(packageNames: string[], greyscale: boolean): Promise<Record<string, string>>;
   clearIconCache(): Promise<void>;
-  launchApp(packageName: string, activityName: string): Promise<boolean>;
+  launchApp(
+    packageName: string,
+    activityName: string,
+    sourceX?: number,
+    sourceY?: number
+  ): Promise<boolean>;
   openDialer(): Promise<boolean>;
   openCamera(): Promise<boolean>;
   openSearch(): Promise<boolean>;

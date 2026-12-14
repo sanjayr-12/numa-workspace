@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppActionsSheet } from '@/components/app-actions-sheet';
@@ -137,7 +137,7 @@ export default function WorkspaceFolderScreen() {
   );
 
   const handleLaunch = useCallback(
-    async (item: AppGridItem) => {
+    async (item: AppGridItem, event?: GestureResponderEvent) => {
       if (!workspaceId) {
         return;
       }
@@ -147,7 +147,12 @@ export default function WorkspaceFolderScreen() {
         router.push(`/picker?workspaceId=${workspaceId}`);
         return;
       }
-      const launched = await launchApp(app.packageName, app.activityName);
+      const launched = await launchApp(
+        app.packageName,
+        app.activityName,
+        event?.nativeEvent.pageX,
+        event?.nativeEvent.pageY
+      );
       if (!launched) {
         router.push(`/workspace/manage?workspaceId=${workspaceId}`);
       }

@@ -28,7 +28,11 @@ export function useAppUpdate() {
   const checkRelease = useCallback(async () => {
     const release = await fetchLatestRelease();
     if (release) {
-      setLatestRelease(release);
+      setLatestRelease((current) =>
+        current?.version === release.version && current.apkUrl === release.apkUrl
+          ? current
+          : release
+      );
     }
   }, []);
 

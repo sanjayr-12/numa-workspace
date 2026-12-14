@@ -1,6 +1,14 @@
 import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import {
+  Animated,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type GestureResponderEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
@@ -20,7 +28,7 @@ export type AllAppsItem = {
 
 type AllAppsPanelProps = {
   items: readonly AllAppsItem[];
-  onPressApp: (packageName: string) => void;
+  onPressApp: (packageName: string, event?: GestureResponderEvent) => void;
   activeMenuPackage?: string | null;
   onLongPressApp?: (item: AllAppsItem) => void;
   onPressAppMenu?: (item: AllAppsItem) => void;
@@ -29,7 +37,7 @@ type AllAppsPanelProps = {
 type AllAppsRowProps = {
   item: AllAppsItem;
   showMenuButton: boolean;
-  onPress: (packageName: string) => void;
+  onPress: (packageName: string, event?: GestureResponderEvent) => void;
   onLongPress?: (item: AllAppsItem) => void;
   onPressMenu?: (item: AllAppsItem) => void;
 };
@@ -43,9 +51,12 @@ const AllAppsRow = memo(function AllAppsRow({
 }: AllAppsRowProps) {
   const theme = useTheme();
 
-  const handlePress = useCallback(() => {
-    onPress(item.packageName);
-  }, [item.packageName, onPress]);
+  const handlePress = useCallback(
+    (event: GestureResponderEvent) => {
+      onPress(item.packageName, event);
+    },
+    [item.packageName, onPress]
+  );
 
   const handleLongPress = useCallback(() => {
     onLongPress?.(item);
@@ -96,7 +107,7 @@ function getItemLayout(_: ArrayLike<AllAppsItem> | null | undefined, index: numb
   return { length: ALL_APPS_ROW_HEIGHT, offset: ALL_APPS_ROW_HEIGHT * index, index };
 }
 
-export function AllAppsPanel({
+export const AllAppsPanel = memo(function AllAppsPanel({
   items,
   onPressApp,
   activeMenuPackage,
@@ -235,7 +246,7 @@ export function AllAppsPanel({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

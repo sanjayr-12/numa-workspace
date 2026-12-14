@@ -126,6 +126,12 @@ export function writeHomeSortOrder(sortOrder: SortOrder): void {
   Storage.setItemSync(KEY_HOME_SORT, sortOrder);
 }
 
+export function needsInitialSettingsWrite(): boolean {
+  const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
+  const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
+  return !Number.isFinite(version) || version < SETTINGS_VERSION;
+}
+
 export function readSettings(): Settings {
   const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
   const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;

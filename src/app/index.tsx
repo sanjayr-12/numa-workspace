@@ -9,6 +9,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   View,
+  type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
@@ -359,14 +360,19 @@ export default function WorkspaceHomeScreen() {
   );
 
   const handleLaunchHomeApp = useCallback(
-    async (item: AppGridItem) => {
+    async (item: AppGridItem, event?: GestureResponderEvent) => {
       clearHomeMenu();
       const app = appsByPackage.get(item.packageName);
       if (!app) {
         router.push('/picker');
         return;
       }
-      const launched = await launchApp(app.packageName, app.activityName);
+      const launched = await launchApp(
+        app.packageName,
+        app.activityName,
+        event?.nativeEvent.pageX,
+        event?.nativeEvent.pageY
+      );
       if (!launched) {
         router.push('/picker');
       }
@@ -382,13 +388,18 @@ export default function WorkspaceHomeScreen() {
   );
 
   const handleLaunchInstalledApp = useCallback(
-    async (packageName: string) => {
+    async (packageName: string, event?: GestureResponderEvent) => {
       clearAllAppsMenu();
       const app = appsByPackage.get(packageName);
       if (!app) {
         return;
       }
-      await launchApp(app.packageName, app.activityName);
+      await launchApp(
+        app.packageName,
+        app.activityName,
+        event?.nativeEvent.pageX,
+        event?.nativeEvent.pageY
+      );
     },
     [appsByPackage, clearAllAppsMenu]
   );

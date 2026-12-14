@@ -44,6 +44,7 @@
     "prepare": "husky",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "docs:check": "node scripts/check-docs.mjs",
     "release:status": "node scripts/release.mjs status",
     "release:prepare": "node scripts/release.mjs prepare"
   },

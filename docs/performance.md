@@ -1,0 +1,38 @@
+# Performance and battery
+
+Read this before changing rendering, lists, persistence, native work, or anything that runs over time. `AGENTS.md` is the contract; this doc is the detail.
+
+This is a launcher. It runs as the user's home screen, so a dropped frame is felt constantly, and a wasted wake-up costs battery on every charge cycle. These rules exist because each one was measurably broken at least once.
+
+## Persistence and state
+
+- The reducer in `workspace-provider.tsx` must stay **pure**. React invokes reducers more than once per dispatch (eagerly for bail-out, again in the render phase, twice in dev), so any I/O there multiplies. Persist in an effect, and only write the slices that changed.
+- Dispatch actions must return the **same state object** when nothing changed, so React bails without a render, a write, or a context broadcast.
+- Context `useMemo` deps are **slices**, never the whole state object. Depending on `state` guarantees the memo never hits, because the reducer replaces it on every action.
+- Never do I/O in a `useState` initializer, a reducer, or a component body. Read after the first frame with `requestAnimationFrame`.
+
+## Native
+
+- A sync `Function` is only for instant reads. Anything touching `PackageManager`, the filesystem, or a role is `AsyncFunction`.
+- Never call several sync natives in a row for one screen. Expose one call returning a record (`getLauncherStatus`) and cache the result in JS so the UI can paint before the bridge answers.
+- Bulk work (icon encode, package scan) runs on `appContext.backgroundCoroutineScope`. **Never** on `Queues.DEFAULT` — that is a single serial thread shared with launching, so bulk work there delays `startMainActivity`.
+- Icons: `ICON_SIZE` stays 96, one bitmap per icon, no per-icon `mkdirs`, buffered output streams. Never return bitmaps or base64 over the bridge. Greyscale must be composited through a Canvas layer; `Drawable.draw()` ignores a Paint argument.
+
+## Lists and components
+
+- Any `FlatList` with fixed-height rows needs `getItemLayout` and `removeClippedSubviews`. Use an exact `height`, not `minHeight`, or the layout cannot be predicted.
+- `renderItem` is a `useCallback`. Inline arrows defeat cell identity for every visible row.
+- `memo` shared leaf components that take primitives (`ScreenHeader`, `QuickAction`, `OptionRow`).
+- Pass stable callbacks. An inline arrow to a memoized child makes the memo useless.
+- A hook's subscribe function passed to `useSyncExternalStore` must have a stable identity, or React tears down and re-subscribes on every render.
+- Do not mount a component that renders `null` when hidden. Gate it at the call site.
+
+## Battery
+
+- Never add polling, `setInterval`, a repeating `setTimeout`, a foreground service, a wake lock, or a `UsageStats` listener. Package changes come from `LauncherApps.Callback`, which is a push. The update banner's single hourly foreground check is the only permitted exception; clear it on background/unmount and never run it more often than hourly.
+- Playback is detected with `AudioManager.registerAudioPlaybackCallback` (API 26, no permission), a push callback. Register it only while **Music waves** is enabled and Home is visible; unregister on disable, background, and unmount. The wave's native frame loop runs only while media is playing. Do not poll `isMusicActive()` or add a media-session/notification listener.
+- One-shot timers must be cleared on unmount, and must not arm when there is no work to wait for.
+- `expo-image` icons use `cachePolicy="memory"`. The file already lives in `cacheDir`; a disk policy makes Glide keep a second copy of every icon.
+- The Home arrange-mode shake is one shared Reanimated value loop on the UI thread, created only while editing and stopped/reset on exit or while dragging. Never create one loop per tile or row.
+- Arrange mode keeps the tiles/rows absolute and shares one reorder state per section. The dragged item must follow the pointer on the UI thread and the others must spring, not jump through React state. Do not put the arrange list in a `FlatList`; clipping is what made the old drag disappear.
+- The update banner checks on launch, app foreground, and one hourly foreground-only timer. The timer must be cleared on background/unmount and never run more often than hourly. This is the only permitted polling in the app.

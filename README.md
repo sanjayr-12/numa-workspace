@@ -112,4 +112,5 @@ the full text.
 Because the license is copyleft, any redistributed or modified version must also be released under
 the GPL.
 
-See `AGENTS.md` for the rules this repository is built under.
+See `AGENTS.md` for the contract this repository is built under; `docs/` holds the detailed
+architecture, product, design, native, performance, and release runbooks.

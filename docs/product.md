@@ -1,0 +1,59 @@
+# Product behavior
+
+Read this before changing Home, workspaces, settings, the all-apps gate, the update banner, or Music waves. `AGENTS.md` is the contract; this doc is the detail.
+
+## Home
+
+Home shows the user's created workspace folders as a monochrome grid (`2` columns for up to 4 workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. Tapping a workspace opens its dedicated folder screen (`/workspace/folder`) with a monochrome Back icon button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in `Options` (and via long-pressing a folder tile on Home).
+
+Long-pressing a blank area of Home enters arrange mode: every workspace tile and home app row shakes, and each can be dragged within its own section. Arrange mode is a dedicated absolute-positioned view, not the normal grid/list: the dragged tile or row follows the pointer on the UI thread and the others spring into their new slots. Workspaces reorder only inside the workspace grid; home apps reorder only inside the app list, so the two surfaces never mix. The sort sheet's `Arrange home` row is the accessible entry point. Tap `Done` or press Back to leave.
+
+Two deliberate paths leave the Home surface:
+
+| Gesture                      | Result                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| Swipe up (on Home)           | `openSearch()` — opens default search / Google Search                    |
+| Swipe left (to right screen) | `ChallengeGate` inline → unlocks All Apps inline; header links `Options` |
+| Phone / Camera buttons       | `openDialer()` / `openCamera()` — always available, never gated          |
+
+## The all-apps gate
+
+**The gate is the whole point of the app's friction model.** Reaching the full app list requires answering a generated arithmetic question. The user can opt out in Settings (`disableFriction`), but turning it on requires solving the same generated challenge in a modal; turning friction back on is immediate. The default stays friction-on, and disabling it is an explicit user choice, not a regression.
+
+Rules that must not regress:
+
+- Workspace lists scroll **vertically** inside a **horizontal** pager. Keeping the axes independent is what stops the two gestures from fighting; do not make the pager vertical.
+- Scrollable lists and views share the global themed scrollbar (`src/components/scrollbar.tsx` / `ThemedScrollView`) and incremental pagination (`usePagination`) where long lists appear.
+- Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong answer issues a _new_ question rather than locking the user out — this is a speed bump, not a security control.
+- To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the screen; it consumes `Challenge` only.
+- The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly linkable `/all-apps` route. When `disableFriction` is on, the panel renders without the gate.
+- `Options` (Add apps to Home, New workspace, Settings) stays reachable from the gated screen header without solving the puzzle so Settings and leaving the launcher are never gated.
+
+The phone shortcut is exempt from every gate on purpose: emergency access must never require solving a puzzle. `openDialer` opens the default phone app's main entry point (the same screen as the system home phone icon) and falls back to `ACTION_DIAL`; it never places a call and needs no `CALL_PHONE` permission. Do not "upgrade" it to `ACTION_CALL`.
+
+## Settings shape
+
+| Field             | Default | Meaning                                                                                     |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------- |
+| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.           |
+| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                                     |
+| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly.       |
+| `nowPlaying`      | `false` | Opt-in Home wave while media plays; off keeps the playback callback and animation inactive. |
+
+Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason.
+
+## Leaving the workspace
+
+Settings must always offer a way out (`Change home screen` → `openHomeSettings`). A user who sets this app as their launcher and wants to switch back has no other route, so this section must not be removed or hidden behind a condition. The Kotlin side tries the Home picker, then Default apps, then all of Settings.
+
+## Update banner
+
+Home shows one update banner when a newer version exists. A pending OTA offers `Restart` (`Updates.reloadAsync`) so the launcher never needs a manual force-stop. A newer native release offers `Download`, which opens that release's APK in the system browser; Android's installer asks for the install. The app does not request the install-packages permission.
+
+The banner checks `expo-updates` and the public GitHub release on launch, app foreground, and one hourly foreground-only timer. The timer is cleared on background and unmount; never run it in the background or more often than hourly. The APK action opens the GitHub APK asset in the system browser: the app intentionally has no `REQUEST_INSTALL_PACKAGES` permission, so Android's download manager and package installer own the download/install consent.
+
+## Music waves
+
+When **Music waves** is enabled in Settings, Home page 0 shows a quiet native wave strip above the Phone/Camera footer while a media player is playing. It is off by default, hidden in arrange mode and on All Apps, and stops when playback pauses or stops, the app backgrounds, or the setting is disabled. It reads no audio samples and no media metadata.
+
+Playback is detected with `AudioManager.registerAudioPlaybackCallback` (API 26, no permission), a push callback. Register it only while the setting is enabled and Home is visible; unregister on disable, background, and unmount. The wave's native frame loop runs only while media is playing. Do not poll `isMusicActive()` or add a media-session/notification listener.

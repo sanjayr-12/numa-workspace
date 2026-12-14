@@ -1,0 +1,14 @@
+# Design and UI rules
+
+Read this before adding a visual element, animation, screen, or interaction. `AGENTS.md` is the contract; this doc is the detail.
+
+The product is defined by restraint. Treat visual additions as regressions unless justified.
+
+- **Motion budget: opacity only outside arrange mode.** No entrance animations, no staggered grids, no parallax. Press feedback is an opacity change. The exceptions are in Home arrange mode (one shared native-driven shake rotation, stopped while dragging, plus the drag and settle motion of the item being rearranged and the items springing to make room) and the opt-in now-playing wave: a native Canvas strip that animates only while a media player is playing, only on Home page 0, and only when **Music waves** is enabled. The wave stops when playback pauses or stops, the setting is off, All Apps is shown, arrange mode starts, or the app backgrounds. Do not extend motion to any other screen or state.
+- **No** badges, notification dots, widgets, dock, search bar on the home screen, gamification, streaks, celebratory toasts, or decorative illustrations.
+- Colors and spacing come from `src/constants/theme.ts` (`Colors`, `Spacing`). **Never hardcode a hex value or a pixel spacing in a component** — add a token instead.
+- Use `ThemedView` / `ThemedText` and `useTheme()` so light and dark mode work without per-screen logic.
+- **Every screen uses `<Screen>` and `<ScreenHeader>` from `src/components/screen.tsx`.** The status-bar inset is applied in exactly one place — never call `useSafeAreaInsets().top` in a screen, and never hand-roll a header. Per-screen header padding is what caused titles to collide with the phone's status bar. Bottom insets are still per-screen (scroll content or footer), because only the screen knows what sits at the bottom.
+- Icons are rendered with `expo-image` (installed app icons from `file://` URIs, workspace folder icons from bundled monochrome PNG templates with `tintColor`). Do not add an icon-font dependency or colorful workspace icons.
+- Every interactive element needs an `accessibilityLabel` and a minimum 44×44 touch target.
+- Empty states are a single quiet line of text. Never a doodle.

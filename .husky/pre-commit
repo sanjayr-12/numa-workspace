@@ -8,3 +8,4 @@
 
 pnpm exec lint-staged || exit 1
 pnpm exec tsc --noEmit || exit 1
+node scripts/check-docs.mjs || exit 1

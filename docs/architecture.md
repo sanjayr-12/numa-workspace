@@ -1,0 +1,82 @@
+# Architecture
+
+Read this before adding files, changing layering, persistence, routing, or dependencies. `AGENTS.md` is the contract; this doc is the detail.
+
+## Directory structure
+
+The layout is fixed. Do not invent top-level directories. Do not move files between layers without updating this doc.
+
+```
+app.config.ts                 Expo config (dynamic). NOT app.json — it was deleted deliberately.
+plugins/withLauncher.js       Config plugin: <queries>, HOME intent, launcher attributes, permission stripping.
+modules/numa-space/           Local Expo Module (Kotlin). The only place native code lives.
+src/
+  app/                        expo-router routes ONLY. Screens are thin — no native calls, no business logic.
+  features/
+    apps/                     Installed-app index: native module wrapper, icon store, context provider.
+    workspaces/               Domain: types, persistence repository, hooks.
+    challenge/                Generated arithmetic gate for the all-apps drawer.
+    now-playing/              Media playback watcher and the opt-in Home wave.
+  components/                 Shared, reusable UI. No screen-specific components.
+  constants/                  theme.ts (colors, spacing, fonts, metrics), sort.ts, ui-icons.ts, workspace-icons.ts.
+  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).
+assets/                       Images, monochrome workspace icons. Referenced via @/assets/*.
+docs/                         Harness knowledge base. Linked from AGENTS.md.
+```
+
+## Where does a new file go?
+
+| Kind of code                   | Location                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| A new screen                   | `src/app/<route>.tsx` (must be a route; see Routing)                         |
+| Reusable UI used by 2+ screens | `src/components/<name>.tsx`                                                  |
+| UI used by exactly one screen  | Keep it local to that screen's file, or `src/features/<feature>/components/` |
+| Business logic / data access   | `src/features/<feature>/`                                                    |
+| Domain types                   | `src/features/<feature>/types.ts`                                            |
+| Native Android code            | `modules/numa-space/android/`                                                |
+| Manifest/native config changes | `plugins/withLauncher.js`                                                    |
+
+## Layering and dependency direction
+
+Dependencies flow **one way only**:
+
+```
+src/app/  →  src/features/**  →  modules/numa-space
+   ↓              ↓
+src/components/  src/constants, src/hooks
+```
+
+- `src/app/**` may import from `features`, `components`, `constants`, `hooks`.
+- `src/features/**` may import from `constants`, `hooks`, and the native module. **Never** from `src/app/`.
+- `src/components/**` may import from `constants` and `hooks`. **Never** from `features` or `src/app/`.
+  A shared component receives data through props; it does not reach into a feature's state.
+- `src/constants/**` and `src/hooks/**` import from neither.
+
+Never import a route file from anywhere. Routes are entry points, not modules.
+
+## State and persistence
+
+- **Persistence** is `expo-sqlite/kv-store`, accessed only through `src/features/workspaces/repository.ts`. No other file may import the store directly.
+- Storage keys are namespaced and versioned: `mw.<entity>.v1`. Bump the suffix on a breaking shape change.
+- Prefer the **synchronous** getters (`getItemSync`) for anything needed to paint the first frame. A launcher must never show an empty grid while awaiting storage.
+- **Workspace app identity is the package name**, never a `ComponentName`. A workspace must survive an app update that moves its launcher activity. Resolve the activity at launch time.
+- UI state is local React state plus context with `useReducer`. **Do not add a state management library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient.
+- Keep derived state derived. Do not store what can be computed (e.g. folder counts or filtered lists).
+- `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in `repository.ts` so existing installs adopt it once; otherwise a persisted old default is indistinguishable from a deliberate user choice.
+- Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`).
+
+## Routing
+
+- Every file in `src/app/` is a route. `_layout.tsx` defines a navigator.
+- Route files contain **no** business logic and **no** direct native module calls. They compose components and call hooks from `src/features/`.
+- This is a launcher, not a multi-tab app. **Do not add `NativeTabs`, a tab bar, a drawer, or an app drawer.** The Home screen is a single surface by design.
+- Navigation import: `Link`, `router`, `useLocalSearchParams` from `expo-router`.
+- `typedRoutes` is enabled — run `pnpm exec tsc --noEmit` after adding or renaming a route, because route types are generated.
+
+## Dependencies
+
+- Install Expo-ecosystem packages with `pnpm exec expo install`.
+- **Do not add a dependency** for something the platform or an existing dependency already does. Before adding one, state in your final message what it replaces and why the built-in option was insufficient.
+- Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering), `expo-router` (navigation), `expo-updates` (self-hosted OTA), `expo-application` (installed version), `expo-linking` (release page), and the SDK-matched `react-native-reanimated` (4.7.1), `react-native-gesture-handler` (3.3.0), and `react-native-worklets` (0.13.0) for the Home arrange drag. There is no state library, no icon pack, no UI kit.
+- Keep `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-worklets` pinned to the versions `pnpm exec expo install` resolves for the installed Expo SDK, so Expo Go and the native APK run the same native copies.
+- If you remove the last usage of a dependency, remove it from `package.json` in the same change.

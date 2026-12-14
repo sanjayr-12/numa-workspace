@@ -255,8 +255,7 @@ class WorkspaceLauncherModule : Module() {
   private fun queryLauncherApps(): List<InstalledAppRecord> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val resolved: List<ResolveInfo> =
-      pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    val resolved: List<ResolveInfo> = pm.queryIntentActivities(intent, 0)
 
     val self = context.packageName
     val seen = HashSet<String>(resolved.size)

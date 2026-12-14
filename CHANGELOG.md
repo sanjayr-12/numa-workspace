@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.1 — 2026-12-14
+
+### Fixed
+
+- Keep a single pin in its original position on Home or in a workspace when saving the app picker while an app is uninstalled.
+
+### Performance
+
+- Show onboarding and an empty Home sooner. Reduce icon loading during quick scrolls and repeated update checks when returning to Home.
+
 ## 1.7.0 — 2026-12-14
 
 ### Added

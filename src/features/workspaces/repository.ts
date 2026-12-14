@@ -193,7 +193,7 @@ function parseStringArray(raw: string): string[] {
     if (!Array.isArray(parsed)) {
       return [];
     }
-    return parsed.filter((item): item is string => typeof item === 'string');
+    return [...new Set(parsed.filter((item): item is string => typeof item === 'string'))];
   } catch {
     return [];
   }
@@ -242,7 +242,7 @@ function normalizeWorkspace(value: unknown): Workspace | null {
     name: candidate.name,
     icon: isWorkspaceIconId(candidate.icon) ? candidate.icon : DEFAULT_WORKSPACE_ICON,
     sortOrder: isSortOrder(candidate.sortOrder) ? candidate.sortOrder : DEFAULT_SORT_ORDER,
-    appPackages: candidate.appPackages,
+    appPackages: [...new Set(candidate.appPackages)],
     createdAt: candidate.createdAt,
   };
 }

@@ -6,7 +6,7 @@ const MAX_CACHE_ENTRIES = 400;
 const FLUSH_DELAY_MS = 100;
 
 const cache = new Map<string, string>();
-const pending = new Set<string>();
+const inFlight = new Map<string, symbol>();
 const queue = new Set<string>();
 // Subscribers are keyed by package only, never by variant, so a variant switch keeps the
 // existing listeners attached and simply re-resolves them.
@@ -14,7 +14,7 @@ const listeners = new Map<string, Set<() => void>>();
 
 let loader: Loader | null = null;
 let greyscaleVariant = true;
-let scheduled = false;
+let active = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function keyFor(packageName: string, greyscale: boolean): string {
@@ -44,45 +44,59 @@ function notify(packageName: string): void {
   }
 }
 
+function cancelFlush(): void {
+  if (timer !== null) {
+    clearTimeout(timer);
+    timer = null;
+  }
+}
+
 function scheduleFlush(): void {
-  if (scheduled) {
+  const load = loader;
+  if (!active || !load || timer !== null || queue.size === 0) {
     return;
   }
-  scheduled = true;
 
   timer = setTimeout(async () => {
-    scheduled = false;
     timer = null;
-
-    const activeLoader = loader;
-    if (!activeLoader) {
-      // Children subscribe before the provider's effect installs the loader, so leave the queue
-      // intact and retry once configureIconStore runs.
-      return;
-    }
-
     const batch = [...queue];
     queue.clear();
-    if (batch.length === 0) {
-      return;
+    const variant = greyscaleVariant;
+    // A package can be invalidated and requested again while its old batch is decoding.
+    const batchId = Symbol();
+    for (const pkg of batch) {
+      inFlight.set(keyFor(pkg, variant), batchId);
     }
 
-    const requestedGreyscale = greyscaleVariant;
-
+    let result: Record<string, string> = {};
     try {
-      const result = await activeLoader(batch, requestedGreyscale);
-      for (const [packageName, uri] of Object.entries(result)) {
-        remember(keyFor(packageName, requestedGreyscale), uri);
-      }
+      result = await load(batch, variant);
     } catch (error) {
       console.warn('Unable to load app icons', error);
     }
-
-    for (const packageName of batch) {
-      pending.delete(keyFor(packageName, requestedGreyscale));
-      notify(packageName);
+    for (const pkg of batch) {
+      const key = keyFor(pkg, variant);
+      if (inFlight.get(key) !== batchId) {
+        continue;
+      }
+      inFlight.delete(key);
+      if (result[pkg]) {
+        remember(key, result[pkg]);
+        if (variant === greyscaleVariant) {
+          notify(pkg);
+        }
+      }
     }
   }, FLUSH_DELAY_MS);
+}
+
+export function setIconLoadingActive(next: boolean): void {
+  active = next;
+  if (active) {
+    scheduleFlush();
+  } else {
+    cancelFlush();
+  }
 }
 
 export function configureIconStore(next: Loader): void {
@@ -95,10 +109,8 @@ export function setIconVariant(greyscale: boolean): void {
     return;
   }
   greyscaleVariant = greyscale;
-  // Clearing the queue without clearing `pending` stranded those keys, so the affected rows
-  // never requested again and stayed iconless until a full cache clear.
   queue.clear();
-  pending.clear();
+  cancelFlush();
 
   for (const packageName of listeners.keys()) {
     notify(packageName);
@@ -106,12 +118,11 @@ export function setIconVariant(greyscale: boolean): void {
   }
 }
 
-export function requestIcon(packageName: string): void {
+function requestIcon(packageName: string): void {
   const key = keyFor(packageName, greyscaleVariant);
-  if (cache.has(key) || pending.has(key)) {
+  if (cache.has(key) || inFlight.has(key)) {
     return;
   }
-  pending.add(key);
   queue.add(packageName);
   scheduleFlush();
 }
@@ -138,6 +149,10 @@ export function subscribeIcon(packageName: string, listener: () => void): () => 
     current.delete(listener);
     if (current.size === 0) {
       listeners.delete(packageName);
+      queue.delete(packageName);
+      if (queue.size === 0) {
+        cancelFlush();
+      }
     }
   };
 }
@@ -146,8 +161,8 @@ export function invalidateIconsForPackages(packageNames: readonly string[]): voi
   for (const packageName of packageNames) {
     cache.delete(keyFor(packageName, true));
     cache.delete(keyFor(packageName, false));
-    pending.delete(keyFor(packageName, true));
-    pending.delete(keyFor(packageName, false));
+    inFlight.delete(keyFor(packageName, true));
+    inFlight.delete(keyFor(packageName, false));
     queue.delete(packageName);
     if (listeners.has(packageName)) {
       notify(packageName);
@@ -158,14 +173,11 @@ export function invalidateIconsForPackages(packageNames: readonly string[]): voi
 
 export function clearIconCache(): void {
   cache.clear();
-  pending.clear();
+  inFlight.clear();
   queue.clear();
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
-    scheduled = false;
-  }
+  cancelFlush();
   for (const packageName of listeners.keys()) {
     notify(packageName);
+    requestIcon(packageName);
   }
 }

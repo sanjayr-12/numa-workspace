@@ -152,10 +152,8 @@ export default function PickerScreen() {
       return;
     }
 
-    const known = new Set(apps.map((app) => app.packageName));
-    // Keep previously saved packages that are currently uninstalled so re-installing restores them.
-    const retained = initialPackages.filter((name) => !known.has(name));
-    const nextPackages = [...retained, ...selected];
+    // The selection already includes saved packages that are temporarily uninstalled.
+    const nextPackages = [...selected];
 
     if (workspace) {
       setWorkspaceApps(workspace.id, nextPackages);
@@ -163,16 +161,7 @@ export default function PickerScreen() {
       setHomeApps(nextPackages);
     }
     router.back();
-  }, [
-    apps,
-    initialPackages,
-    params.workspaceId,
-    router,
-    selected,
-    setHomeApps,
-    setWorkspaceApps,
-    workspace,
-  ]);
+  }, [params.workspaceId, router, selected, setHomeApps, setWorkspaceApps, workspace]);
 
   const renderItem = useCallback(
     ({ item }: { item: InstalledApp }) => (

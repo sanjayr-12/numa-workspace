@@ -145,6 +145,9 @@ export function useDragReorder<T extends DragItem>({
   }, [dragTranslateY]);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     const instance = PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponderCapture: (event) => {
@@ -234,7 +237,7 @@ export function useDragReorder<T extends DragItem>({
     });
 
     setResponder(instance);
-  }, [dragTranslateY, finishInteraction]);
+  }, [enabled, dragTranslateY, finishInteraction]);
 
   useEffect(() => {
     if (!enabled && stateRef.current.active) {
@@ -306,13 +309,15 @@ export function useDragReorder<T extends DragItem>({
     targetIndex,
     hasMoved,
     dragTranslateY,
-    dragHandlers: responder ? responder.panHandlers : {},
-    touchTrackingHandlers: {
-      onTouchStart: handleTouchStart,
-      onTouchMove: handleTouchMove,
-      onTouchEnd: releaseIfUnmoved,
-      onTouchCancel: releaseIfUnmoved,
-    },
+    dragHandlers: enabled && responder ? responder.panHandlers : {},
+    touchTrackingHandlers: enabled
+      ? {
+          onTouchStart: handleTouchStart,
+          onTouchMove: handleTouchMove,
+          onTouchEnd: releaseIfUnmoved,
+          onTouchCancel: releaseIfUnmoved,
+        }
+      : undefined,
     startArmed,
     releaseIfUnmoved,
   };

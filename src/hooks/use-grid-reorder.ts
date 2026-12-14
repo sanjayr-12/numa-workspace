@@ -125,6 +125,9 @@ export function useGridReorder<T extends GridItem>({
   }, [dragTranslation]);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     const instance = PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponderCapture: (event) => {
@@ -201,7 +204,7 @@ export function useGridReorder<T extends GridItem>({
     });
 
     setResponder(instance);
-  }, [dragTranslation, finishInteraction]);
+  }, [enabled, dragTranslation, finishInteraction]);
 
   useEffect(() => {
     if (!enabled && stateRef.current.active) {
@@ -260,7 +263,7 @@ export function useGridReorder<T extends GridItem>({
     targetIndex,
     hasMoved,
     dragTranslation,
-    panHandlers: responder?.panHandlers ?? {},
+    panHandlers: enabled ? responder?.panHandlers : undefined,
     arm,
     releaseIfUnmoved,
   };

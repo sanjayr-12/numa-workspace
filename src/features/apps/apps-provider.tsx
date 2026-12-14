@@ -16,6 +16,7 @@ import {
   clearIconCache,
   configureIconStore,
   invalidateIconsForPackages,
+  setIconLoadingActive,
   setIconVariant,
 } from './icon-store';
 import {
@@ -94,8 +95,7 @@ export function AppsProvider({ children }: PropsWithChildren) {
     if (packages && packages.length > 0) {
       invalidateIconsForPackages(packages);
     } else {
-      clearIconCache();
-      void clearNativeIconCache();
+      void clearNativeIconCache().then(clearIconCache);
     }
 
     invalidateInstalledApps();
@@ -107,8 +107,11 @@ export function AppsProvider({ children }: PropsWithChildren) {
   // Background Play Store updates fire LauncherApps.Callback repeatedly. Deferring the refresh
   // until the launcher actually returns to foreground avoids waking JS or touching icons while idle.
   useEffect(() => {
+    appStateRef.current = AppState.currentState;
+    setIconLoadingActive(appStateRef.current === 'active');
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       appStateRef.current = nextState;
+      setIconLoadingActive(nextState === 'active');
       if (nextState === 'active' && dirtyPackagesRef.current !== null) {
         const batch = [...dirtyPackagesRef.current];
         dirtyPackagesRef.current = null;
@@ -130,6 +133,7 @@ export function AppsProvider({ children }: PropsWithChildren) {
     });
 
     return () => {
+      setIconLoadingActive(false);
       appStateSub.remove();
       appsSub.remove();
     };

@@ -21,6 +21,7 @@ export function useSwipeUp({ onSwipeUp, enabled = true, capture = false }: UseSw
   const enabledRef = useRef(enabled);
   const captureRef = useRef(capture);
   const [responder, setResponder] = useState<PanResponderInstance | null>(null);
+  const hasAction = Boolean(onSwipeUp);
 
   useEffect(() => {
     onSwipeUpRef.current = onSwipeUp;
@@ -29,6 +30,9 @@ export function useSwipeUp({ onSwipeUp, enabled = true, capture = false }: UseSw
   }, [onSwipeUp, enabled, capture]);
 
   useEffect(() => {
+    if (!hasAction) {
+      return;
+    }
     let triggered = false;
 
     const instance = PanResponder.create({
@@ -75,7 +79,7 @@ export function useSwipeUp({ onSwipeUp, enabled = true, capture = false }: UseSw
     });
 
     setResponder(instance);
-  }, []);
+  }, [hasAction]);
 
   return onSwipeUp && responder ? responder.panHandlers : {};
 }

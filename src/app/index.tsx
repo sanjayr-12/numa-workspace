@@ -350,15 +350,6 @@ export default function WorkspaceHomeScreen() {
     [sortedHomePackages, appsByPackage]
   );
 
-  const allAppItems = useMemo<AllAppsItem[]>(
-    () =>
-      apps.map((app) => ({
-        packageName: app.packageName,
-        label: app.label,
-      })),
-    [apps]
-  );
-
   const handleLaunchHomeApp = useCallback(
     async (item: AppGridItem, event?: GestureResponderEvent) => {
       clearHomeMenu();
@@ -671,7 +662,7 @@ export default function WorkspaceHomeScreen() {
 
             {settings.disableFriction || allAppsUnlocked ? (
               <AllAppsPanel
-                items={allAppItems}
+                items={apps}
                 onPressApp={handleLaunchInstalledApp}
                 activeMenuPackage={allAppsMenuPackage}
                 onLongPressApp={handleLongPressInstalledApp}

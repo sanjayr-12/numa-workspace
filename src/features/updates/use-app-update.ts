@@ -1,7 +1,7 @@
 import { nativeApplicationVersion } from 'expo-application';
 import * as Linking from 'expo-linking';
 import * as Updates from 'expo-updates';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { isDemoMode } from '@/constants/demo';
@@ -9,8 +9,28 @@ import { isDemoMode } from '@/constants/demo';
 import { fetchLatestRelease, isNewerVersion, type LatestRelease } from './github-release';
 import type { AppUpdate } from './types';
 
-const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 const FOREGROUND_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+
+// Home can remount during onboarding. Share the check and its result across those mounts.
+let lastCheckAt = 0;
+let releaseRequest: Promise<LatestRelease | null> | undefined;
+
+function checkUpdates(now: number): Promise<LatestRelease | null> {
+  const elapsed = now - lastCheckAt;
+  if (releaseRequest && elapsed >= 0 && elapsed < FOREGROUND_CHECK_INTERVAL_MS) {
+    return releaseRequest;
+  }
+
+  const checkedOnLaunch =
+    !releaseRequest &&
+    Updates.checkAutomatically === Updates.UpdatesCheckAutomaticallyValue.ON_LOAD;
+  if (Updates.isEnabled && !checkedOnLaunch) {
+    void Updates.checkForUpdateAsync().catch(() => {});
+  }
+  lastCheckAt = now;
+  releaseRequest = fetchLatestRelease();
+  return releaseRequest;
+}
 
 function manifestVersion(update: Updates.UpdateInfo | undefined): string | undefined {
   const manifest = update?.manifest;
@@ -23,78 +43,47 @@ function manifestVersion(update: Updates.UpdateInfo | undefined): string | undef
 export function useAppUpdate() {
   const { availableUpdate, isUpdateAvailable, isUpdatePending } = Updates.useUpdates();
   const [latestRelease, setLatestRelease] = useState<LatestRelease | null>(null);
-  const lastCheckRef = useRef(0);
-
-  const checkRelease = useCallback(async () => {
-    const release = await fetchLatestRelease();
-    if (release) {
-      setLatestRelease((current) =>
-        current?.version === release.version && current.apkUrl === release.apkUrl
-          ? current
-          : release
-      );
-    }
-  }, []);
-
-  const checkForUpdates = useCallback(
-    (force = false) => {
-      if (isDemoMode) {
-        return;
-      }
-      if (!force && Date.now() - lastCheckRef.current < CHECK_INTERVAL_MS) {
-        return;
-      }
-      lastCheckRef.current = Date.now();
-      Updates.checkForUpdateAsync().catch(() => {});
-      void checkRelease();
-    },
-    [checkRelease]
-  );
 
   useEffect(() => {
     if (isDemoMode) {
       return;
     }
 
-    let interval: ReturnType<typeof setInterval> | null = null;
+    let mounted = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let observed: Promise<LatestRelease | null> | undefined;
 
-    const startInterval = () => {
-      if (interval !== null) {
+    const scheduleCheck = () => {
+      clearTimeout(timer);
+      if (AppState.currentState !== 'active') {
         return;
       }
-      // Zero-server real-time is impossible, so one foreground-only hourly check is the
-      // compromise. It is cleared on background and unmount so it never wakes the app.
-      interval = setInterval(() => {
-        checkForUpdates(true);
-      }, FOREGROUND_CHECK_INTERVAL_MS);
+
+      const now = Date.now();
+      const request = checkUpdates(now);
+      if (request !== observed) {
+        observed = request;
+        void request.then((release) => {
+          if (mounted && observed === request && release) {
+            setLatestRelease((current) =>
+              current?.version === release.version && current.apkUrl === release.apkUrl
+                ? current
+                : release
+            );
+          }
+        });
+      }
+      timer = setTimeout(scheduleCheck, FOREGROUND_CHECK_INTERVAL_MS - (now - lastCheckAt));
     };
 
-    const stopInterval = () => {
-      if (interval !== null) {
-        clearInterval(interval);
-        interval = null;
-      }
-    };
-
-    if (AppState.currentState === 'active') {
-      checkForUpdates(true);
-      startInterval();
-    }
-
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        checkForUpdates();
-        startInterval();
-      } else {
-        stopInterval();
-      }
-    });
-
+    scheduleCheck();
+    const subscription = AppState.addEventListener('change', scheduleCheck);
     return () => {
-      stopInterval();
+      mounted = false;
+      clearTimeout(timer);
       subscription.remove();
     };
-  }, [checkForUpdates]);
+  }, []);
 
   const update = useMemo<AppUpdate | null>(() => {
     if (
@@ -119,10 +108,12 @@ export function useAppUpdate() {
 
   const restart = useCallback(async () => {
     try {
-      await Updates.fetchUpdateAsync();
+      if (!isUpdatePending) {
+        await Updates.fetchUpdateAsync();
+      }
       await Updates.reloadAsync();
     } catch {}
-  }, []);
+  }, [isUpdatePending]);
 
   const download = useCallback(async () => {
     if (!update?.url) {

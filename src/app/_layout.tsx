@@ -9,7 +9,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import { Colors } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { isNativeAvailable } from '@/features/apps/launcher';
-import { WorkspaceProvider } from '@/features/workspaces/workspace-provider';
+import { WorkspaceProvider, useWorkspaces } from '@/features/workspaces/workspace-provider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -18,36 +18,27 @@ const SPLASH_WATCHDOG_MS = 1500;
 /** Hides the splash only once the first grid can be painted, so labels never pop in. */
 function SplashGate({ children }: PropsWithChildren) {
   const { ready } = useApps();
+  const { onboarded, homeApps, workspaces } = useWorkspaces();
   const hidden = useRef(false);
+  const waitingForLabels =
+    isNativeAvailable && onboarded && (homeApps.length > 0 || workspaces.length > 0) && !ready;
 
   useEffect(() => {
     if (hidden.current) {
       return;
     }
-
-    // `ready` flips after the installed-app query resolves. Without the native module there is
-    // nothing to wait for, so release immediately rather than sitting on the splash.
-    if (ready || !isNativeAvailable) {
+    const hide = () => {
       hidden.current = true;
       SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [ready]);
-
-  useEffect(() => {
-    // Only arm the watchdog when there is actually native work to wait on.
-    if (!isNativeAvailable) {
+    };
+    if (!waitingForLabels) {
+      hide();
       return;
     }
 
-    const timeout = setTimeout(() => {
-      if (!hidden.current) {
-        hidden.current = true;
-        SplashScreen.hideAsync().catch(() => {});
-      }
-    }, SPLASH_WATCHDOG_MS);
-
+    const timeout = setTimeout(hide, SPLASH_WATCHDOG_MS);
     return () => clearTimeout(timeout);
-  }, []);
+  }, [waitingForLabels]);
 
   return children;
 }

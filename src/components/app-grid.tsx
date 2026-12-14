@@ -590,10 +590,10 @@ export const AppGrid = memo(function AppGrid({
         style={styles.container}
         onLayout={handleLayout}
         {...swipeUpHandlers}
-        onTouchStart={handleBackgroundTouchStart}
-        onTouchMove={handleBackgroundTouchMove}
-        onTouchEnd={handleBackgroundTouchEnd}
-        onTouchCancel={handleBackgroundTouchEnd}>
+        onTouchStart={onEnterEditMode ? handleBackgroundTouchStart : undefined}
+        onTouchMove={onEnterEditMode ? handleBackgroundTouchMove : undefined}
+        onTouchEnd={onEnterEditMode ? handleBackgroundTouchEnd : undefined}
+        onTouchCancel={onEnterEditMode ? handleBackgroundTouchEnd : undefined}>
         <View
           ref={dragContainerRef}
           style={styles.container}
@@ -605,7 +605,7 @@ export const AppGrid = memo(function AppGrid({
             extraData={`${activeMenuPackage ?? ''}-${dragPackage ?? ''}-${dragIndex}-${targetIndex}-${hasMoved ? 1 : 0}`}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
-            CellRendererComponent={DragCell}
+            CellRendererComponent={onReorder ? DragCell : undefined}
             getItemLayout={header ? undefined : getItemLayout}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}

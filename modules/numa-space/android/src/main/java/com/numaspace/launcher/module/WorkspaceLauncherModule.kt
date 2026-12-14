@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class WorkspaceLauncherModule : Module() {
   private val context
@@ -48,7 +49,7 @@ class WorkspaceLauncherModule : Module() {
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
     AsyncFunction("getInstalledApps") {
-      installedApps()
+      runBlocking { installedApps() }
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("getIcons") { packageNames: List<String>, greyscale: Boolean ->

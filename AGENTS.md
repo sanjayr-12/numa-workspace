@@ -189,6 +189,7 @@ src/
     apps/                     Installed-app index: native module wrapper, icon store, context provider.
     workspaces/               Domain: types, persistence repository, hooks.
     challenge/                Generated arithmetic gate for the all-apps drawer.
+    now-playing/              Media playback watcher and the opt-in Home wave.
   components/                 Shared, reusable UI. No screen-specific components.
   constants/                  theme.ts (colors, spacing, fonts, metrics), sort.ts, ui-icons.ts, workspace-icons.ts.
   hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).
@@ -287,11 +288,12 @@ module, and do not add a third-party native library without discussing it first.
 
 ### Settings shape
 
-| Field             | Default | Meaning                                                                               |
-| ----------------- | ------- | ------------------------------------------------------------------------------------- |
-| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.     |
-| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                               |
-| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly. |
+| Field             | Default | Meaning                                                                                     |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------- |
+| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.           |
+| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                                     |
+| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly.       |
+| `nowPlaying`      | `false` | Opt-in Home wave while media plays; off keeps the playback callback and animation inactive. |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show
 names — the picker is text-only for exactly this reason.
@@ -324,6 +326,11 @@ Home also shows one update banner when a newer version exists. A pending OTA off
 (`Updates.reloadAsync`) so the launcher never needs a manual force-stop. A newer native release
 offers `Download`, which opens that release's APK in the system browser; Android's installer asks
 for the install. The app does not request the install-packages permission.
+
+When **Music waves** is enabled in Settings, Home page 0 shows a quiet native wave strip above the
+Phone/Camera footer while a media player is playing. It is off by default, hidden in arrange mode and
+on All Apps, and stops when playback pauses or stops, the app backgrounds, or the setting is disabled.
+It reads no audio samples and no media metadata.
 
 Two deliberate paths leave the Home surface:
 
@@ -379,10 +386,13 @@ system home phone icon) and falls back to `ACTION_DIAL`; it never places a call 
 The product is defined by restraint. Treat visual additions as regressions unless justified.
 
 - **Motion budget: opacity only outside arrange mode.** No entrance animations, no staggered grids, no
-  parallax. Press feedback is an opacity change. The only exceptions are in Home arrange mode: one
-  shared native-driven shake rotation, stopped while dragging, plus the drag and settle motion of the
-  item being rearranged and the items springing to make room. Do not extend motion to other screens or
-  states.
+  parallax. Press feedback is an opacity change. The exceptions are in Home arrange mode (one shared
+  native-driven shake rotation, stopped while dragging, plus the drag and settle motion of the item
+  being rearranged and the items springing to make room) and the opt-in now-playing wave: a native
+  Canvas strip that animates only while a media player is playing, only on Home page 0, and only when
+  **Music waves** is enabled. The wave stops when playback pauses or stops, the setting is off, All
+  Apps is shown, arrange mode starts, or the app backgrounds. Do not extend motion to any other screen
+  or state.
 - **No** badges, notification dots, widgets, dock, search bar on the home screen, gamification, streaks,
   celebratory toasts, or decorative illustrations.
 - Colors and spacing come from `src/constants/theme.ts` (`Colors`, `Spacing`). **Never hardcode a hex
@@ -517,6 +527,10 @@ broken at least once.
   `UsageStats` listener. Package changes come from `LauncherApps.Callback`, which is a push. The
   update banner's single hourly foreground check is the only permitted exception; clear it on
   background/unmount and never run it more often than hourly.
+- Playback is detected with `AudioManager.registerAudioPlaybackCallback` (API 26, no permission), a
+  push callback. Register it only while **Music waves** is enabled and Home is visible; unregister on
+  disable, background, and unmount. The wave's native frame loop runs only while media is playing. Do
+  not poll `isMusicActive()` or add a media-session/notification listener.
 - One-shot timers must be cleared on unmount, and must not arm when there is no work to wait for.
 - `expo-image` icons use `cachePolicy="memory"`. The file already lives in `cacheDir`; a disk policy
   makes Glide keep a second copy of every icon.

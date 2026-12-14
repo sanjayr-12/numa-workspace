@@ -58,6 +58,7 @@ export const Grid = {
   pickerOptionSize: 48,
   folderTileMinHeight: 88,
   pageSize: 24,
+  nowPlayingHeight: 64,
 } as const;
 
 export const ScrollbarMetrics = {

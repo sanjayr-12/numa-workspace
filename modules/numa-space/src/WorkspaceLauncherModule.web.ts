@@ -57,6 +57,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
   async requestDefaultLauncher(): Promise<void> {}
 
   async openHomeSettings(): Promise<void> {}
+
+  async startNowPlaying(): Promise<void> {}
+
+  async stopNowPlaying(): Promise<void> {}
 }
 
 export default registerWebModule(WorkspaceLauncherModuleWeb, 'WorkspaceLauncher');

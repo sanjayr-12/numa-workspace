@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeModal } from '@/components/challenge-modal';
@@ -23,7 +23,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaces();
+  const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction, toggleNowPlaying } =
+    useWorkspaces();
 
   // Seeded from the cached status so the section paints immediately, then refreshed after the
   // first frame: resolving the HOME intent must not block the push transition.
@@ -139,6 +140,22 @@ export default function SettingsScreen() {
               value={settings.greyscaleIcons}
               onValueChange={toggleGreyscale}
               accessibilityLabel="Greyscale icons"
+            />
+          </View>
+        ) : null}
+
+        {Platform.OS === 'android' && Number(Platform.Version) >= 26 ? (
+          <View style={styles.switchRow}>
+            <View style={styles.switchLabel}>
+              <ThemedText type="small">Music waves</ThemedText>
+              <ThemedText type="small" themeColor="textTertiary">
+                Shows a quiet wave while music plays. Off saves battery.
+              </ThemedText>
+            </View>
+            <Switch
+              value={settings.nowPlaying}
+              onValueChange={toggleNowPlaying}
+              accessibilityLabel="Music waves"
             />
           </View>
         ) : null}

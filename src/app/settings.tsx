@@ -22,7 +22,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const theme = useTheme();
 
-  const { settings, toggleIcons, toggleGreyscale } = useWorkspaces();
+  const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaces();
 
   // Seeded from the cached status so the section paints immediately, then refreshed after the
   // first frame: resolving the HOME intent must not block the push transition.
@@ -120,6 +120,24 @@ export default function SettingsScreen() {
             />
           </View>
         ) : null}
+
+        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+          ALL APPS
+        </ThemedText>
+
+        <View style={styles.switchRow}>
+          <View style={styles.switchLabel}>
+            <ThemedText type="small">Disable friction</ThemedText>
+            <ThemedText type="small" themeColor="textTertiary">
+              Open All Apps directly. Off keeps the math question before the list.
+            </ThemedText>
+          </View>
+          <Switch
+            value={settings.disableFriction}
+            onValueChange={toggleDisableFriction}
+            accessibilityLabel="Disable friction"
+          />
+        </View>
 
         <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
           LEAVE WORKSPACE

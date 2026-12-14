@@ -27,6 +27,7 @@ const SETTINGS_VERSION = 3;
 const DEFAULT_SETTINGS: Settings = {
   showIcons: false,
   greyscaleIcons: true,
+  disableFriction: false,
 };
 
 function createId(): string {
@@ -153,6 +154,10 @@ export function readSettings(): Settings {
         typeof candidate.greyscaleIcons === 'boolean'
           ? candidate.greyscaleIcons
           : DEFAULT_SETTINGS.greyscaleIcons,
+      disableFriction:
+        typeof candidate.disableFriction === 'boolean'
+          ? candidate.disableFriction
+          : DEFAULT_SETTINGS.disableFriction,
     };
   } catch {
     return DEFAULT_SETTINGS;

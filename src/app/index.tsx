@@ -658,7 +658,7 @@ export default function WorkspaceHomeScreen() {
               actionAccessibilityLabel="Open options"
             />
 
-            {allAppsUnlocked ? (
+            {settings.disableFriction || allAppsUnlocked ? (
               <AllAppsPanel
                 items={allAppItems}
                 onPressApp={handleLaunchInstalledApp}

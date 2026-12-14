@@ -49,6 +49,7 @@ type Action =
   | { type: 'pruneMissingApps'; installedPackages: string[] }
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
+  | { type: 'toggleDisableFriction' }
   | { type: 'setOnboarded'; value: boolean };
 
 /**
@@ -252,6 +253,12 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         settings: { ...state.settings, greyscaleIcons: !state.settings.greyscaleIcons },
       };
     }
+    case 'toggleDisableFriction': {
+      return {
+        ...state,
+        settings: { ...state.settings, disableFriction: !state.settings.disableFriction },
+      };
+    }
     case 'setOnboarded': {
       if (state.onboarded === action.value) {
         return state;
@@ -289,6 +296,7 @@ type WorkspaceContextValue = WorkspaceState & {
   pruneMissingApps: (installedPackages: string[]) => void;
   toggleIcons: () => void;
   toggleGreyscale: () => void;
+  toggleDisableFriction: () => void;
   completeOnboarding: () => void;
 };
 
@@ -374,6 +382,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'toggleGreyscale' });
   }, []);
 
+  const toggleDisableFriction = useCallback(() => {
+    dispatch({ type: 'toggleDisableFriction' });
+  }, []);
+
   const completeOnboarding = useCallback(() => {
     dispatch({ type: 'setOnboarded', value: true });
   }, []);
@@ -402,6 +414,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       pruneMissingApps,
       toggleIcons,
       toggleGreyscale,
+      toggleDisableFriction,
       completeOnboarding,
     }),
     [
@@ -425,6 +438,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       pruneMissingApps,
       toggleIcons,
       toggleGreyscale,
+      toggleDisableFriction,
       completeOnboarding,
     ]
   );

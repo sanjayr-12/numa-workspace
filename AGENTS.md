@@ -287,10 +287,11 @@ module, and do not add a third-party native library without discussing it first.
 
 ### Settings shape
 
-| Field            | Default | Meaning                                                                           |
-| ---------------- | ------- | --------------------------------------------------------------------------------- |
-| `showIcons`      | `false` | Off means apps render as names only and **no** icon is requested over the bridge. |
-| `greyscaleIcons` | `true`  | Only meaningful when `showIcons` is on.                                           |
+| Field             | Default | Meaning                                                                           |
+| ----------------- | ------- | --------------------------------------------------------------------------------- |
+| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge. |
+| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                           |
+| `disableFriction` | `false` | Off keeps the math gate; on opens All Apps directly.                              |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show
 names — the picker is text-only for exactly this reason.
@@ -333,7 +334,9 @@ Two deliberate paths leave the Home surface:
 | Phone / Camera buttons       | `openDialer()` / `openCamera()` — always available, never gated          |
 
 **The gate is the whole point of the app's friction model.** Reaching the full app list requires
-answering a generated arithmetic question. Rules that must not regress:
+answering a generated arithmetic question. The user can opt out in Settings (`disableFriction`); the
+default stays friction-on, and disabling it is an explicit user choice, not a regression. Rules
+that must not regress:
 
 - Workspace lists scroll **vertically** inside a **horizontal** pager. Keeping the axes
   independent is what stops the two gestures from fighting; do not make the pager vertical.
@@ -346,7 +349,7 @@ answering a generated arithmetic question. Rules that must not regress:
   screen; it consumes `Challenge` only.
 - The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and
   re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly
-  linkable `/all-apps` route.
+  linkable `/all-apps` route. When `disableFriction` is on, the panel renders without the gate.
 - `Options` (Add apps to Home, New workspace, Settings) stays reachable from the gated screen header
   without solving the puzzle so Settings and leaving the launcher are never gated.
 

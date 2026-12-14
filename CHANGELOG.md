@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 — 2026-12-14
+
+### Fixed
+
+- Ensure devices running the 1.8.0 preview build can install this update without uninstalling.
+
 ## 1.7.1 — 2026-12-14
 
 ### Fixed

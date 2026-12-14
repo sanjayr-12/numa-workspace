@@ -12,7 +12,8 @@ type: fix
 Apply greyscale through a Canvas layer and invalidate the stale coloured icon cache.
 ```
 
-- `bump` is required: `patch`, `minor`, or `major` (SemVer; the highest wins).
+- `bump` is required unless `version` is set: `patch`, `minor`, or `major` (SemVer; the highest wins).
+- `version` is optional: an exact `X.Y.Z` target that must be newer than the current `package.json` version. When set, it overrides `bump`; use it to skip a reserved version or repair the release sequence.
 - `type` is optional: `feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, or `test`.
 - The body is the release note. Keep it to one or two user-facing sentences.
 - Docs, tests, chores, and internal refactors with no user-visible behaviour do not need a file.

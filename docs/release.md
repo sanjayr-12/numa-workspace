@@ -6,7 +6,7 @@ Releases are tag-triggered. Ordinary pushes to `main` do not build or deploy any
 
 ## Ledger
 
-- **Do not bump `package.json` `version` for individual fixes or features.** Add one `.release/<slug>.md` declaration with `bump: patch | minor | major` and an optional `type` (`feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `test`). The release script computes the next version from all accumulated declarations; the highest bump wins.
+- **Do not bump `package.json` `version` for individual fixes or features.** Add one `.release/<slug>.md` declaration with `bump: patch | minor | major` and an optional `type` (`feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `test`). The release script computes the next version from all accumulated declarations; the highest bump wins. An optional `version: X.Y.Z` pins an exact target (still validated as newer than the current version) when a version must be skipped.
 - Docs, tests, chores, and internal refactors with no user-visible behaviour do **not** get a declaration and do not contribute to a release.
 - `pnpm release:status` is read-only. `pnpm release:prepare` bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, consumes the declarations, and prints the exact git commands. It never commits, tags, pushes, or publishes.
 - The developer commits and pushes the release commit to `main`, then pushes the `vX.Y.Z` tag. The tag is the only deployment trigger. CI verifies the tag version matches `package.json` (`app.config.ts` derives Android `versionCode` from `package.json`).

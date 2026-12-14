@@ -40,12 +40,24 @@ function readPackage() {
   return JSON.parse(readFileSync(packagePath, 'utf8'));
 }
 
-function parseVersion(value) {
+function parseVersion(value, label = 'package.json version') {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value.trim());
   if (!match) {
-    fail(`package.json version "${value}" is not a plain X.Y.Z semantic version`);
+    fail(`${label} "${value}" is not a plain X.Y.Z semantic version`);
   }
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+}
+
+function isNewerVersion(candidate, current) {
+  const next = parseVersion(candidate, 'next version');
+  const running = parseVersion(current);
+  if (next.major !== running.major) {
+    return next.major > running.major;
+  }
+  if (next.minor !== running.minor) {
+    return next.minor > running.minor;
+  }
+  return next.patch > running.patch;
 }
 
 function nextVersion(version, bump) {
@@ -93,8 +105,14 @@ function readEntry(name) {
     meta[key] = value;
   }
 
-  if (!(meta.bump in BUMP_RANK)) {
+  if (meta.bump !== undefined && !(meta.bump in BUMP_RANK)) {
     fail(`.release/${name} must declare bump: patch, minor, or major`);
+  }
+  if (!meta.version && !(meta.bump in BUMP_RANK)) {
+    fail(`.release/${name} must declare bump: patch, minor, or major`);
+  }
+  if (meta.version) {
+    parseVersion(meta.version, `.release/${name} version`);
   }
 
   const body = match[2].trim();
@@ -102,14 +120,31 @@ function readEntry(name) {
     fail(`.release/${name} needs a release note body`);
   }
 
-  return { name, bump: meta.bump, type: meta.type || 'chore', body };
+  return {
+    name,
+    bump: meta.bump ?? null,
+    version: meta.version || null,
+    type: meta.type || 'chore',
+    body,
+  };
 }
 
 function highestBump(entries) {
   return entries.reduce(
-    (highest, entry) => (BUMP_RANK[entry.bump] > BUMP_RANK[highest] ? entry.bump : highest),
+    (highest, entry) =>
+      entry.bump && BUMP_RANK[entry.bump] > BUMP_RANK[highest] ? entry.bump : highest,
     'patch'
   );
+}
+
+function explicitVersion(entries) {
+  const versions = [
+    ...new Set(entries.filter((entry) => entry.version).map((entry) => entry.version)),
+  ];
+  if (versions.length > 1) {
+    fail(`release declarations target conflicting versions: ${versions.join(', ')}`);
+  }
+  return versions[0] ?? null;
 }
 
 function renderSection(version, date, entries) {
@@ -148,13 +183,18 @@ function printStatus() {
   }
 
   const bump = highestBump(entries);
-  const next = nextVersion(version, bump);
+  const target = explicitVersion(entries);
+  const next = target ?? nextVersion(version, bump);
+  if (!isNewerVersion(next, version)) {
+    fail(`next version ${next} must be newer than current version ${version}`);
+  }
   console.log('Accumulated changes:');
   for (const entry of entries) {
-    console.log(`  ${entry.bump.padEnd(5)} ${entry.type.padEnd(8)} .release/${entry.name}`);
+    const label = entry.version ? `v${entry.version}` : entry.bump;
+    console.log(`  ${label.padEnd(8)} ${entry.type.padEnd(8)} .release/${entry.name}`);
   }
-  console.log(`Next version: ${next} (${bump})`);
-  return { version, entries, bump, next };
+  console.log(`Next version: ${next} (${target ? 'explicit target' : bump})`);
+  return { version, entries, bump, next, explicit: Boolean(target) };
 }
 
 function updateChangelog(section) {
@@ -173,7 +213,7 @@ function prepare({ createTag }) {
     fail('nothing to release; add a .release/*.md declaration first');
   }
 
-  const { version, bump, next, entries } = status;
+  const { version, bump, next, entries, explicit } = status;
   const date = new Date().toISOString().slice(0, 10);
   const section = renderSection(next, date, entries);
   const pkg = readPackage();
@@ -190,7 +230,7 @@ function prepare({ createTag }) {
     execFileSync('git', ['tag', `v${next}`], { cwd: root, stdio: 'inherit' });
   }
 
-  console.log(`Prepared ${version} -> ${next} (${bump}).`);
+  console.log(`Prepared ${version} -> ${next} (${explicit ? 'explicit target' : bump}).`);
   console.log(`Consumed ${entries.length} release declaration(s).`);
   if (createTag) {
     console.log(`Created local tag v${next}. It has not been pushed.`);

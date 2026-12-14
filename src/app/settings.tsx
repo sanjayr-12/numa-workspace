@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ChallengeModal } from '@/components/challenge-modal';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
@@ -28,6 +29,27 @@ export default function SettingsScreen() {
   // first frame: resolving the HOME intent must not block the push transition.
   const [isDefault, setIsDefault] = useState(() => getCachedLauncherStatus().isDefault);
   const [isStale, setIsStale] = useState(() => getCachedLauncherStatus().isStale);
+  const [disableFrictionVisible, setDisableFrictionVisible] = useState(false);
+
+  const handleDisableFrictionChange = useCallback(
+    (value: boolean) => {
+      if (!value) {
+        toggleDisableFriction();
+        return;
+      }
+      setDisableFrictionVisible(true);
+    },
+    [toggleDisableFriction]
+  );
+
+  const handleDisableFrictionSolved = useCallback(() => {
+    toggleDisableFriction();
+    setDisableFrictionVisible(false);
+  }, [toggleDisableFriction]);
+
+  const handleDisableFrictionClose = useCallback(() => {
+    setDisableFrictionVisible(false);
+  }, []);
 
   const readStatus = useCallback(() => {
     void refreshLauncherStatus().then((status) => {
@@ -129,12 +151,12 @@ export default function SettingsScreen() {
           <View style={styles.switchLabel}>
             <ThemedText type="small">Disable friction</ThemedText>
             <ThemedText type="small" themeColor="textTertiary">
-              Open All Apps directly. Off keeps the math question before the list.
+              Open All Apps directly. Turning this on requires the math question.
             </ThemedText>
           </View>
           <Switch
             value={settings.disableFriction}
-            onValueChange={toggleDisableFriction}
+            onValueChange={handleDisableFrictionChange}
             accessibilityLabel="Disable friction"
           />
         </View>
@@ -169,6 +191,13 @@ export default function SettingsScreen() {
           is transmitted anywhere.
         </ThemedText>
       </ThemedScrollView>
+
+      {disableFrictionVisible ? (
+        <ChallengeModal
+          onSolved={handleDisableFrictionSolved}
+          onClose={handleDisableFrictionClose}
+        />
+      ) : null}
     </Screen>
   );
 }

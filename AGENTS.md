@@ -287,11 +287,11 @@ module, and do not add a third-party native library without discussing it first.
 
 ### Settings shape
 
-| Field             | Default | Meaning                                                                           |
-| ----------------- | ------- | --------------------------------------------------------------------------------- |
-| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge. |
-| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                           |
-| `disableFriction` | `false` | Off keeps the math gate; on opens All Apps directly.                              |
+| Field             | Default | Meaning                                                                               |
+| ----------------- | ------- | ------------------------------------------------------------------------------------- |
+| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.     |
+| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                               |
+| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly. |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show
 names — the picker is text-only for exactly this reason.
@@ -334,9 +334,10 @@ Two deliberate paths leave the Home surface:
 | Phone / Camera buttons       | `openDialer()` / `openCamera()` — always available, never gated          |
 
 **The gate is the whole point of the app's friction model.** Reaching the full app list requires
-answering a generated arithmetic question. The user can opt out in Settings (`disableFriction`); the
-default stays friction-on, and disabling it is an explicit user choice, not a regression. Rules
-that must not regress:
+answering a generated arithmetic question. The user can opt out in Settings (`disableFriction`), but
+turning it on requires solving the same generated challenge in a modal; turning friction back on is
+immediate. The default stays friction-on, and disabling it is an explicit user choice, not a
+regression. Rules that must not regress:
 
 - Workspace lists scroll **vertically** inside a **horizontal** pager. Keeping the axes
   independent is what stops the two gestures from fighting; do not make the pager vertical.

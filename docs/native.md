@@ -7,18 +7,12 @@ All Android-specific capability lives in `modules/numa-space/`. Do not add a sec
 - **Kotlin** lives in `modules/numa-space/android/src/main/java/com/numaspace/launcher/module/`.
 - **TypeScript interface** lives in `modules/numa-space/src/`. Every public function must be declared in `WorkspaceLauncherModule.ts` and typed in `WorkspaceLauncher.types.ts`.
 - **Web stub is mandatory.** `WorkspaceLauncherModule.web.ts` must implement every function with a safe no-op (`[]`, `{}`, `false`). Without it, web builds and typecheck break.
-- **Native views** use the same pattern: a Kotlin `ExpoView`, a TS wrapper with `requireNativeView`, a `.web.tsx` stub, and a `View(...)` registration in the module definition. `WorkspaceClockView` and `NowPlayingWaveView` are the examples.
+- **Native views** use the same pattern: a Kotlin `ExpoView`, a TS wrapper with `requireNativeView`, a `.web.tsx` stub, and a `View(...)` registration in the module definition. `WorkspaceClockView` is the example.
 - Sync vs async: use `Function` only for instant, non-blocking reads (`getLauncherStatus`). Anything that touches `PackageManager`, the filesystem, or another app's icon must be `AsyncFunction`.
 - A sync `Function` blocks the JS thread. Never call several in a row for one screen — expose a single call returning a record (`getLauncherStatus`) instead, and read it after the first frame rather than in a `useState` initializer, so it cannot delay a navigation transition.
 - Never return icon bitmaps or base64 over the bridge. Icons are written as PNG files to `cacheDir/app-icons-v2/` and returned as `file://` URIs. Preserve this — it is what keeps the launcher's cold start fast. The `v2` suffix exists because the first greyscale renderer cached coloured icons under the greyscale key; do not reuse the old directory.
 - Native code changes require a rebuild and are **not** picked up by Fast Refresh. Note this in your final message rather than attempting a build.
 - Do not edit `android/` by hand. It is generated and gitignored. All native configuration changes go through `plugins/withLauncher.js` or `app.config.ts`.
-
-## Audio playback watcher
-
-`AudioManager.registerAudioPlaybackCallback` (API 26, no permission) is a push callback. Register it only while **Music waves** is enabled and Home is visible; unregister on disable, background, and unmount. The native frame loop runs only while media is playing. Do not poll `isMusicActive()` or add a media-session/notification listener.
-
-The public `AudioPlaybackConfiguration` exposes `getAudioAttributes()` and `getAudioDeviceInfo()`; player state is not public. Use the media usage plus `AudioManager.isMusicActive()` when the callback fires.
 
 ## Expo Go demo data
 

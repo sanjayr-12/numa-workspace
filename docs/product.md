@@ -1,6 +1,6 @@
 # Product behavior
 
-Read this before changing Home, workspaces, settings, the all-apps gate, the update banner, or Music waves. `AGENTS.md` is the contract; this doc is the detail.
+Read this before changing Home, workspaces, settings, the all-apps gate, or the update banner. `AGENTS.md` is the contract; this doc is the detail.
 
 ## Home
 
@@ -33,12 +33,11 @@ The phone shortcut is exempt from every gate on purpose: emergency access must n
 
 ## Settings shape
 
-| Field             | Default | Meaning                                                                                     |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------- |
-| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.           |
-| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                                     |
-| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly.       |
-| `nowPlaying`      | `false` | Opt-in Home wave while media plays; off keeps the playback callback and animation inactive. |
+| Field             | Default | Meaning                                                                               |
+| ----------------- | ------- | ------------------------------------------------------------------------------------- |
+| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.     |
+| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                               |
+| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly. |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason.
 
@@ -51,9 +50,3 @@ Settings must always offer a way out (`Change home screen` → `openHomeSettings
 Home shows one update banner when a newer version exists. A pending OTA offers `Restart` (`Updates.reloadAsync`) so the launcher never needs a manual force-stop. A newer native release offers `Download`, which opens that release's APK in the system browser; Android's installer asks for the install. The app does not request the install-packages permission.
 
 The banner checks `expo-updates` and the public GitHub release on launch, app foreground, and one hourly foreground-only timer. The timer is cleared on background and unmount; never run it in the background or more often than hourly. The APK action opens the GitHub APK asset in the system browser: the app intentionally has no `REQUEST_INSTALL_PACKAGES` permission, so Android's download manager and package installer own the download/install consent.
-
-## Music waves
-
-When **Music waves** is enabled in Settings, Home page 0 shows a quiet native wave strip above the Phone/Camera footer while a media player is playing. It is off by default, hidden in arrange mode and on All Apps, and stops when playback pauses or stops, the app backgrounds, or the setting is disabled. It reads no audio samples and no media metadata.
-
-Playback is detected with `AudioManager.registerAudioPlaybackCallback` (API 26, no permission), a push callback. Register it only while the setting is enabled and Home is visible; unregister on disable, background, and unmount. The wave's native frame loop runs only while media is playing. Do not poll `isMusicActive()` or add a media-session/notification listener.

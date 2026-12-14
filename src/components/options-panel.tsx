@@ -117,7 +117,7 @@ export function OptionsPanel({
         />
         <OptionRow
           label="Settings"
-          description="Icons, music, home screen"
+          description="Icons, home screen, privacy"
           onPress={onOpenSettings}
         />
 

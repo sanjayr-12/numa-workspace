@@ -9,13 +9,8 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Rect
-import android.media.AudioAttributes
-import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.Process
 import android.provider.AlarmClock
 import android.provider.MediaStore
@@ -38,11 +33,6 @@ class WorkspaceLauncherModule : Module() {
   private val iconCache by lazy { IconCache(context) }
   private val launcherApps by lazy { context.getSystemService(LauncherApps::class.java) }
   private val userHandle by lazy { Process.myUserHandle() }
-  private val audioManager by lazy { context.getSystemService(AudioManager::class.java) }
-
-  private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
-  private var nowPlayingPlaying = false
-  private var nowPlayingIntensity = 0f
 
   private var appsCallback: LauncherApps.Callback? = null
   private val pendingChangedPackages = linkedSetOf<String>()
@@ -54,7 +44,7 @@ class WorkspaceLauncherModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
 
-    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged", "onPlaybackChanged")
+    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged")
 
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
@@ -124,14 +114,6 @@ class WorkspaceLauncherModule : Module() {
       openHomeSettings()
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("startNowPlaying") {
-      startNowPlaying()
-    }.runOnQueue(Queues.MAIN)
-
-    AsyncFunction("stopNowPlaying") {
-      stopNowPlaying()
-    }.runOnQueue(Queues.MAIN)
-
     AsyncFunction("clearIconCache") {
       iconCache.clear()
     }.runOnQueue(appContext.backgroundCoroutineScope)
@@ -148,22 +130,6 @@ class WorkspaceLauncherModule : Module() {
       Prop("fontSize") { view: WorkspaceClockView, fontSize: Float? ->
         if (fontSize != null) {
           view.setFontSizeSp(fontSize)
-        }
-      }
-    }
-
-    View(NowPlayingWaveView::class) {
-      Name("NowPlayingWaveView")
-
-      Prop("color") { view: NowPlayingWaveView, color: String? ->
-        if (!color.isNullOrEmpty()) {
-          view.setColorHex(color)
-        }
-      }
-
-      Prop("intensity") { view: NowPlayingWaveView, intensity: Float? ->
-        if (intensity != null) {
-          view.setIntensity(intensity)
         }
       }
     }
@@ -228,7 +194,6 @@ class WorkspaceLauncherModule : Module() {
       }
       appsCallback?.let { launcherApps?.unregisterCallback(it) }
       appsCallback = null
-      stopNowPlaying()
     }
 
     OnNewIntent {
@@ -609,60 +574,6 @@ class WorkspaceLauncherModule : Module() {
     return runCatching {
       apps.startShortcut(packageName, shortcutId, null, null, userHandle)
     }.isSuccess
-  }
-
-  private fun startNowPlaying() {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-      return
-    }
-    val manager = audioManager ?: return
-    if (playbackCallback != null) {
-      return
-    }
-
-    val callback = object : AudioManager.AudioPlaybackCallback() {
-      override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
-        publishNowPlaying(configs)
-      }
-    }
-
-    val registered = runCatching {
-      manager.registerAudioPlaybackCallback(callback, Handler(Looper.getMainLooper()))
-    }.isSuccess
-    if (!registered) {
-      return
-    }
-
-    playbackCallback = callback
-    publishNowPlaying(runCatching { manager.activePlaybackConfigurations }.getOrNull().orEmpty())
-  }
-
-  private fun stopNowPlaying() {
-    val callback = playbackCallback ?: return
-    playbackCallback = null
-    runCatching { audioManager?.unregisterAudioPlaybackCallback(callback) }
-    nowPlayingPlaying = false
-    nowPlayingIntensity = 0f
-  }
-
-  private fun publishNowPlaying(configs: List<AudioPlaybackConfiguration>?) {
-    val manager = audioManager
-    val hasMedia = configs.orEmpty().any { config ->
-      config.audioAttributes?.usage == AudioAttributes.USAGE_MEDIA
-    }
-    val playing = hasMedia && manager?.isMusicActive() == true
-    val intensity = if (manager == null) {
-      0f
-    } else {
-      val max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-      (manager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max).coerceIn(0f, 1f)
-    }
-    if (playing == nowPlayingPlaying && intensity == nowPlayingIntensity) {
-      return
-    }
-    nowPlayingPlaying = playing
-    nowPlayingIntensity = intensity
-    sendEvent("onPlaybackChanged", mapOf("playing" to playing, "intensity" to intensity))
   }
 
   private fun isDefaultLauncher(): Boolean {

@@ -30,7 +30,6 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 ## Battery
 
 - Never add polling, `setInterval`, a repeating `setTimeout`, a foreground service, a wake lock, or a `UsageStats` listener. Package changes come from `LauncherApps.Callback`, which is a push. The update banner's single hourly foreground check is the only permitted exception; clear it on background/unmount and never run it more often than hourly.
-- Playback is detected with `AudioManager.registerAudioPlaybackCallback` (API 26, no permission), a push callback. Register it only while **Music waves** is enabled and Home is visible; unregister on disable, background, and unmount. The wave's native frame loop runs only while media is playing. Do not poll `isMusicActive()` or add a media-session/notification listener.
 - One-shot timers must be cleared on unmount, and must not arm when there is no work to wait for.
 - `expo-image` icons use `cachePolicy="memory"`. The file already lives in `cacheDir`; a disk policy makes Glide keep a second copy of every icon.
 - The Home arrange-mode shake is one shared Reanimated value loop on the UI thread, created only while editing and stopped/reset on exit or while dragging. Never create one loop per tile or row.

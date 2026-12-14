@@ -24,10 +24,6 @@ When a newer version exists, Home shows one update banner. For a downloaded OTA,
 immediately. For a newer APK release, `Download` opens the signed APK in the system browser and the
 Android installer asks you to update. Numa Space never requests the install-packages permission.
 
-An optional **Music waves** setting shows a quiet native wave on Home while a media player is
-playing. It is off by default, reads no audio samples or media metadata, and stops when playback
-stops.
-
 ## Requirements
 
 - Node 22+
@@ -58,7 +54,6 @@ not pick it up.
 ```
 src/app/                     expo-router screens (thin)
 src/features/apps/           installed-app index and icon cache
-src/features/now-playing/    playback watcher and the opt-in Home wave
 src/features/workspaces/     domain types, persistence, state
 src/components/              shared UI
 src/constants/               design tokens

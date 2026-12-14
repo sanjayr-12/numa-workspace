@@ -5,11 +5,6 @@ export type WorkspaceClockViewProps = ViewProps & {
   fontSize?: number;
 };
 
-export type NowPlayingWaveViewProps = ViewProps & {
-  color: string;
-  intensity?: number;
-};
-
 export type InstalledApp = {
   packageName: string;
   activityName: string;
@@ -36,16 +31,10 @@ export type AppsChangedEvent = {
   packages: string[];
 };
 
-export type NowPlayingEvent = {
-  playing: boolean;
-  intensity: number;
-};
-
 export type WorkspaceLauncherModuleEvents = {
   onHomePressed: () => void;
   onDefaultLauncherResult: (params: DefaultLauncherResultEvent) => void;
   onAppsChanged: (params?: AppsChangedEvent) => void;
-  onPlaybackChanged: (params: NowPlayingEvent) => void;
 };
 
 export type WorkspaceLauncherNativeModule = {
@@ -68,8 +57,6 @@ export type WorkspaceLauncherNativeModule = {
   getLauncherStatus(): Promise<LauncherStatus>;
   requestDefaultLauncher(): Promise<void>;
   openHomeSettings(): Promise<void>;
-  startNowPlaying(): Promise<void>;
-  stopNowPlaying(): Promise<void>;
   addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(
     eventName: EventName,
     listener: WorkspaceLauncherModuleEvents[EventName]

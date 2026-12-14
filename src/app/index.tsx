@@ -29,7 +29,6 @@ import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { ClockDisplay } from '@/components/clock-display';
 import { HomeArrangeView } from '@/components/home-arrange-view';
-import { NowPlayingWave } from '@/components/now-playing-wave';
 import { QuickAction } from '@/components/quick-action';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SortSheet } from '@/components/sort-sheet';
@@ -46,7 +45,6 @@ import {
   isNativeAvailable,
   launchApp,
   NativeClockView,
-  NativeNowPlayingWaveView,
   openCamera,
   openClock,
   openDialer,
@@ -54,18 +52,15 @@ import {
   refreshLauncherStatus,
 } from '@/features/apps/launcher';
 import { useAppActions } from '@/features/apps/use-app-actions';
-import { useNowPlaying } from '@/features/now-playing/use-now-playing';
 import { useAppUpdate } from '@/features/updates/use-app-update';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
-import { useTheme } from '@/hooks/use-theme';
 
 const BACKGROUND_GATE_RESET_DELAY_MS = 350;
 
 export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const theme = useTheme();
   const { width } = useWindowDimensions();
 
   const {
@@ -120,7 +115,6 @@ export default function WorkspaceHomeScreen() {
 
   const pagerRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
-  const [page, setPage] = useState(0);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const appStateRef = useRef(AppState.currentState);
 
@@ -196,7 +190,6 @@ export default function WorkspaceHomeScreen() {
       }
       Keyboard.dismiss();
       pageRef.current = 0;
-      setPage(0);
       pagerRef.current?.scrollTo({ x: 0, animated });
       resetGate();
     },
@@ -481,7 +474,6 @@ export default function WorkspaceHomeScreen() {
       const nextPage = width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0;
       const previousPage = pageRef.current;
       pageRef.current = nextPage;
-      setPage(nextPage);
       if (nextPage === 0 && previousPage !== 0) {
         Keyboard.dismiss();
         resetGate();
@@ -507,10 +499,6 @@ export default function WorkspaceHomeScreen() {
   }, [clearHomeMenu, exitEditMode]);
 
   const clockTitle = useMemo(() => <ClockDisplay nativeView={NativeClockView} />, []);
-
-  const { playing: isNowPlaying, intensity: nowPlayingIntensity } = useNowPlaying(
-    settings.nowPlaying && page === 0 && !isEditing
-  );
 
   const footerSwipeUpHandlers = useSwipeUp({
     onSwipeUp: handleSwipeUpSearch,
@@ -658,14 +646,6 @@ export default function WorkspaceHomeScreen() {
                 />
               )}
             </View>
-
-            {isNowPlaying ? (
-              <NowPlayingWave
-                nativeView={NativeNowPlayingWaveView}
-                color={theme.text}
-                intensity={nowPlayingIntensity}
-              />
-            ) : null}
 
             <View
               {...footerSwipeUpHandlers}

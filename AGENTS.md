@@ -79,7 +79,7 @@ commit, or publish on your own. See `docs/release.md` and `.release/README.md`.
 
 ```
 src/app/            expo-router routes only; thin screens
-src/features/       apps, workspaces, challenge, now-playing
+src/features/       apps, workspaces, challenge
 src/components/     shared reusable UI
 src/constants/      theme, sort, icons
 src/hooks/          cross-cutting hooks
@@ -92,9 +92,9 @@ docs/               detailed knowledge base (read by area)
 | ------------------------------------- | ---------------------- |
 | Any task                              | `AGENTS.md`            |
 | Files, layering, state, routing, deps | `docs/architecture.md` |
-| Home, settings, gate, update, waves   | `docs/product.md`      |
+| Home, settings, gate, update          | `docs/product.md`      |
 | UI, motion, theme, accessibility      | `docs/design.md`       |
-| Kotlin, module, views, audio, rebuild | `docs/native.md`       |
+| Kotlin, module, views, rebuild        | `docs/native.md`       |
 | Rendering, lists, battery             | `docs/performance.md`  |
 | Release, tag, CI, OTA                 | `docs/release.md`      |
 
@@ -110,11 +110,11 @@ docs/               detailed knowledge base (read by area)
 - **Routes are thin:** no business logic, no direct native calls. Do not add tabs, a drawer, or an
   app drawer; Home is a single surface.
 - **Design restraint:** colors and spacing only from `src/constants/theme.ts`; every screen uses
-  `Screen`/`ScreenHeader`; every interactive element has a label and 44×44 target; motion outside
-  arrange mode is limited to the opt-in now-playing wave. See `docs/design.md`.
+  `Screen`/`ScreenHeader`; every interactive element has a label and 44×44 target; motion is limited
+  to Home arrange mode. See `docs/design.md`.
 - **Performance:** no polling, `setInterval`, foreground service, wake lock, or `UsageStats`.
-  Package and playback changes are push callbacks. Animate only while visible and active. The one
-  hourly foreground update check is the only polling exception. See `docs/performance.md`.
+  Package changes are push callbacks. Animate only while visible and active. The one hourly
+  foreground update check is the only polling exception. See `docs/performance.md`.
 - **Product:** the all-apps gate is the friction model; phone/camera are never gated; Settings always
   offers `Change home screen`. See `docs/product.md`.
 

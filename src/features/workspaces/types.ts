@@ -14,5 +14,4 @@ export type Settings = {
   showIcons: boolean;
   greyscaleIcons: boolean;
   disableFriction: boolean;
-  nowPlaying: boolean;
 };

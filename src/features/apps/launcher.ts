@@ -1,5 +1,4 @@
 import { isDemoMode } from '@/constants/demo';
-import NowPlayingWaveView from '@modules/numa-space/src/NowPlayingWaveView';
 import WorkspaceClockView from '@modules/numa-space/src/WorkspaceClockView';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
@@ -26,7 +25,6 @@ const module: WorkspaceLauncherNativeModule | null = isDemoMode
 
 export const isNativeAvailable = module !== null;
 export const NativeClockView = isDemoMode ? null : WorkspaceClockView;
-export const NativeNowPlayingWaveView = isDemoMode ? null : NowPlayingWaveView;
 
 // Read on every Home press. Serving the last known value synchronously lets the banner paint
 // immediately; the async refresh catches up a frame later.
@@ -233,30 +231,6 @@ export async function openHomeSettings(): Promise<void> {
     await module.openHomeSettings();
   } catch (error) {
     console.warn('Unable to open Home settings', error);
-  }
-}
-
-export async function startNowPlaying(): Promise<void> {
-  if (!module) {
-    return;
-  }
-
-  try {
-    await module.startNowPlaying();
-  } catch (error) {
-    console.warn('Unable to start now playing', error);
-  }
-}
-
-export async function stopNowPlaying(): Promise<void> {
-  if (!module) {
-    return;
-  }
-
-  try {
-    await module.stopNowPlaying();
-  } catch (error) {
-    console.warn('Unable to stop now playing', error);
   }
 }
 

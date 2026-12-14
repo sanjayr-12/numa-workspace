@@ -74,10 +74,6 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
 
     async openHomeSettings() {},
 
-    async startNowPlaying() {},
-
-    async stopNowPlaying() {},
-
     addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(
       _eventName: EventName,
       _listener: WorkspaceLauncherModuleEvents[EventName]

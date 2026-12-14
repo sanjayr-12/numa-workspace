@@ -51,7 +51,6 @@ type Action =
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'toggleDisableFriction' }
-  | { type: 'toggleNowPlaying' }
   | { type: 'setOnboarded'; value: boolean };
 
 /**
@@ -242,12 +241,6 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         settings: { ...state.settings, disableFriction: !state.settings.disableFriction },
       };
     }
-    case 'toggleNowPlaying': {
-      return {
-        ...state,
-        settings: { ...state.settings, nowPlaying: !state.settings.nowPlaying },
-      };
-    }
     case 'setOnboarded': {
       if (state.onboarded === action.value) {
         return state;
@@ -285,7 +278,6 @@ type WorkspaceContextValue = WorkspaceState & {
   toggleIcons: () => void;
   toggleGreyscale: () => void;
   toggleDisableFriction: () => void;
-  toggleNowPlaying: () => void;
   completeOnboarding: () => void;
 };
 
@@ -377,10 +369,6 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'toggleDisableFriction' });
   }, []);
 
-  const toggleNowPlaying = useCallback(() => {
-    dispatch({ type: 'toggleNowPlaying' });
-  }, []);
-
   const completeOnboarding = useCallback(() => {
     dispatch({ type: 'setOnboarded', value: true });
   }, []);
@@ -409,7 +397,6 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       toggleIcons,
       toggleGreyscale,
       toggleDisableFriction,
-      toggleNowPlaying,
       completeOnboarding,
     }),
     [
@@ -433,7 +420,6 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       toggleIcons,
       toggleGreyscale,
       toggleDisableFriction,
-      toggleNowPlaying,
       completeOnboarding,
     ]
   );

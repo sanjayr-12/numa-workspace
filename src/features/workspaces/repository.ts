@@ -28,7 +28,6 @@ const DEFAULT_SETTINGS: Settings = {
   showIcons: false,
   greyscaleIcons: true,
   disableFriction: false,
-  nowPlaying: false,
 };
 
 function createId(): string {
@@ -165,10 +164,6 @@ export function readSettings(): Settings {
         typeof candidate.disableFriction === 'boolean'
           ? candidate.disableFriction
           : DEFAULT_SETTINGS.disableFriction,
-      nowPlaying:
-        typeof candidate.nowPlaying === 'boolean'
-          ? candidate.nowPlaying
-          : DEFAULT_SETTINGS.nowPlaying,
     };
   } catch {
     return DEFAULT_SETTINGS;

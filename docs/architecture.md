@@ -16,7 +16,6 @@ src/
     apps/                     Installed-app index: native module wrapper, icon store, context provider.
     workspaces/               Domain: types, persistence repository, hooks.
     challenge/                Generated arithmetic gate for the all-apps drawer.
-    now-playing/              Media playback watcher and the opt-in Home wave.
   components/                 Shared, reusable UI. No screen-specific components.
   constants/                  theme.ts (colors, spacing, fonts, metrics), sort.ts, ui-icons.ts, workspace-icons.ts.
   hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).

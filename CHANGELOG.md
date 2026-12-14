@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-12-14
+
+### Added
+
+- Add an optional Home wave that appears only while music is playing.
+
 ## 1.7.0 — 2026-12-14
 
 ### Added

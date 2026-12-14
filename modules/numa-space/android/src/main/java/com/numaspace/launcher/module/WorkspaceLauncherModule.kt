@@ -646,11 +646,11 @@ class WorkspaceLauncherModule : Module() {
   }
 
   private fun publishNowPlaying(configs: List<AudioPlaybackConfiguration>?) {
-    val playing = configs.orEmpty().any { config ->
-      config.playerState == AudioPlaybackConfiguration.PLAYER_STATE_STARTED &&
-        config.audioAttributes?.usage == AudioAttributes.USAGE_MEDIA
-    }
     val manager = audioManager
+    val hasMedia = configs.orEmpty().any { config ->
+      config.audioAttributes?.usage == AudioAttributes.USAGE_MEDIA
+    }
+    val playing = hasMedia && manager?.isMusicActive() == true
     val intensity = if (manager == null) {
       0f
     } else {

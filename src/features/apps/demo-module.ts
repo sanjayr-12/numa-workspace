@@ -70,6 +70,10 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
       return { isDefault: true, isStale: false };
     },
 
+    async getBatteryStatus() {
+      return { percentage: 82 };
+    },
+
     async requestDefaultLauncher() {},
 
     async openHomeSettings() {},

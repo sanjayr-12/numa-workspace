@@ -52,6 +52,7 @@ import {
   refreshLauncherStatus,
 } from '@/features/apps/launcher';
 import { useAppActions } from '@/features/apps/use-app-actions';
+import { useBatteryStatus } from '@/features/apps/use-battery';
 import { useAppUpdate } from '@/features/updates/use-app-update';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
@@ -94,6 +95,7 @@ export default function WorkspaceHomeScreen() {
   const shake = useSharedValue(0);
   const isDragging = isDraggingHomeApps || isDraggingWorkspaces;
   const { update, restart, download } = useAppUpdate();
+  const battery = useBatteryStatus();
 
   const homeActions = useAppActions(appsByPackage);
   const allAppsActions = useAppActions(appsByPackage);
@@ -491,6 +493,21 @@ export default function WorkspaceHomeScreen() {
 
   const clockTitle = useMemo(() => <ClockDisplay nativeView={NativeClockView} />, []);
 
+  const batteryTrailing = useMemo(
+    () =>
+      battery ? (
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          accessibilityLabel={`Battery ${battery.percentage} percent`}
+          numberOfLines={1}
+          style={styles.battery}>
+          {battery.percentage}%
+        </ThemedText>
+      ) : undefined,
+    [battery]
+  );
+
   const footerSwipeUpHandlers = useSwipeUp({
     onSwipeUp: handleSwipeUpSearch,
     capture: true,
@@ -539,6 +556,7 @@ export default function WorkspaceHomeScreen() {
             <ScreenHeader
               title="Clock"
               titleElement={clockTitle}
+              trailing={batteryTrailing}
               onPressTitle={handleOpenClock}
               titleAccessibilityLabel="Open clock and alarms"
               actionLabel={isEditing ? 'Done' : undefined}
@@ -725,6 +743,9 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+  },
+  battery: {
+    fontVariant: ['tabular-nums'],
   },
   footer: {
     flexDirection: 'row',

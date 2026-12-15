@@ -3,6 +3,7 @@ import WorkspaceClockView from '@modules/numa-space/src/WorkspaceClockView';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
   AppShortcut,
+  BatteryStatus,
   InstalledApp,
   LauncherStatus,
   WorkspaceLauncherModuleEvents,
@@ -11,7 +12,7 @@ import type {
 
 import { createDemoLauncherModule } from './demo-module';
 
-export type { AppShortcut, InstalledApp, LauncherStatus };
+export type { AppShortcut, BatteryStatus, InstalledApp, LauncherStatus };
 
 /**
  * The Kotlin module only exists in a development or release build. In Expo Go the demo module stands
@@ -98,6 +99,19 @@ export async function clearNativeIconCache(): Promise<void> {
     await module.clearIconCache();
   } catch (error) {
     console.warn('Unable to clear the icon cache', error);
+  }
+}
+
+export async function getBatteryStatus(): Promise<BatteryStatus | null> {
+  if (!module) {
+    return null;
+  }
+
+  try {
+    return await module.getBatteryStatus();
+  } catch (error) {
+    console.warn('Unable to read the battery status', error);
+    return null;
   }
 }
 

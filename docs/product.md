@@ -4,7 +4,7 @@ Read this before changing Home, workspaces, settings, the all-apps gate, or the 
 
 ## Home
 
-Home shows the user's created workspace folders as a monochrome grid (`2` columns for up to 4 workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. Tapping a workspace opens its dedicated folder screen (`/workspace/folder`) with a monochrome Back icon button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in `Options` (and via long-pressing a folder tile on Home).
+Home shows the user's created workspace folders as a monochrome grid (`2` columns for up to 4 workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. The Home header shows the clock on the left and the current battery percentage on the right beside the sort/Done control. Tapping a workspace opens its dedicated folder screen (`/workspace/folder`) with a monochrome Back icon button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in `Options` (and via long-pressing a folder tile on Home).
 
 Long-pressing a blank area of Home enters arrange mode: every workspace tile and home app row shakes, and each can be dragged within its own section. Arrange mode is a dedicated absolute-positioned view, not the normal grid/list: the dragged tile or row follows the pointer on the UI thread and the others spring into their new slots. Workspaces reorder only inside the workspace grid; home apps reorder only inside the app list, so the two surfaces never mix. The sort sheet's `Arrange home` row is the accessible entry point. Tap `Done` or press Back to leave.
 

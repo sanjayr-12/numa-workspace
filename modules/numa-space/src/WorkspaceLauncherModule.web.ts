@@ -2,6 +2,7 @@ import { NativeModule, registerWebModule } from 'expo';
 
 import {
   AppShortcut,
+  BatteryStatus,
   InstalledApp,
   LauncherStatus,
   WorkspaceLauncherModuleEvents,
@@ -52,6 +53,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
 
   async getLauncherStatus(): Promise<LauncherStatus> {
     return { isDefault: false, isStale: false };
+  }
+
+  async getBatteryStatus(): Promise<BatteryStatus> {
+    return { percentage: 100 };
   }
 
   async requestDefaultLauncher(): Promise<void> {}

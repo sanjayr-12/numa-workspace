@@ -3,13 +3,17 @@ package com.numaspace.launcher.module
 import android.app.Activity
 import android.app.SearchManager
 import android.app.role.RoleManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Rect
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Process
 import android.provider.AlarmClock
@@ -18,11 +22,13 @@ import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -41,6 +47,10 @@ class WorkspaceLauncherModule : Module() {
   private var statusBarDecorView: View? = null
   private var statusBarFocusListener: ViewTreeObserver.OnWindowFocusChangeListener? = null
 
+  private var batteryReceiver: BroadcastReceiver? = null
+  @Volatile
+  private var batteryPercentage: Int? = null
+
   private var appsCallback: LauncherApps.Callback? = null
   private val pendingChangedPackages = linkedSetOf<String>()
   private var appsDebounceJob: Job? = null
@@ -51,7 +61,7 @@ class WorkspaceLauncherModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
 
-    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged")
+    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged", "onBatteryChanged")
 
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
@@ -125,6 +135,12 @@ class WorkspaceLauncherModule : Module() {
       iconCache.clear()
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
+    AsyncFunction("getBatteryStatus") {
+      BatteryStatusRecord().apply {
+        percentage = currentBatteryPercentage()
+      }
+    }.runOnQueue(appContext.backgroundCoroutineScope)
+
     View(WorkspaceClockView::class) {
       Name("WorkspaceClockView")
 
@@ -186,11 +202,32 @@ class WorkspaceLauncherModule : Module() {
       appContext.backgroundCoroutineScope.launch {
         runCatching { installedApps() }
       }
+
+      val batteryFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+      val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+          updateBatteryStatus(intent, emit = true)
+        }
+      }
+      val registration = runCatching {
+        ContextCompat.registerReceiver(
+          context,
+          receiver,
+          batteryFilter,
+          ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+      }
+      if (registration.isSuccess) {
+        batteryReceiver = receiver
+        updateBatteryStatus(registration.getOrNull(), emit = false)
+      }
+
       guardStatusBar()
     }
 
     OnActivityEntersForeground {
       guardStatusBar()
+      publishBatteryStatus()
     }
 
     OnDestroy {
@@ -206,6 +243,8 @@ class WorkspaceLauncherModule : Module() {
       }
       appsCallback?.let { launcherApps?.unregisterCallback(it) }
       appsCallback = null
+      batteryReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+      batteryReceiver = null
       releaseStatusBarGuard()
     }
 
@@ -226,6 +265,42 @@ class WorkspaceLauncherModule : Module() {
         )
       }
     }
+  }
+
+  private fun publishBatteryStatus() {
+    val intent = runCatching {
+      context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }.getOrNull()
+    val percentage = extractBatteryPercentage(intent) ?: return
+    batteryPercentage = percentage
+    sendEvent("onBatteryChanged", mapOf("percentage" to percentage))
+  }
+
+  private fun currentBatteryPercentage(): Int {
+    batteryPercentage?.let { return it }
+    val intent = runCatching {
+      context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }.getOrNull()
+    val percentage = extractBatteryPercentage(intent) ?: return 0
+    batteryPercentage = percentage
+    return percentage
+  }
+
+  private fun updateBatteryStatus(intent: Intent?, emit: Boolean) {
+    val percentage = extractBatteryPercentage(intent) ?: return
+    val changed = batteryPercentage != percentage
+    batteryPercentage = percentage
+    if (emit && changed) {
+      sendEvent("onBatteryChanged", mapOf("percentage" to percentage))
+    }
+  }
+
+  private fun extractBatteryPercentage(intent: Intent?): Int? {
+    if (intent == null) return null
+    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    if (level < 0 || scale <= 0) return null
+    return (level * 100f / scale).roundToInt().coerceIn(0, 100)
   }
 
   // JS StatusBar only applies on mount; dialogs and app switches can reveal the bar natively.

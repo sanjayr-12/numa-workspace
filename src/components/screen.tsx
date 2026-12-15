@@ -33,6 +33,7 @@ export function Screen({ children, style }: ScreenProps) {
 type ScreenHeaderProps = {
   title: string;
   titleElement?: ReactNode;
+  trailing?: ReactNode;
   onPressTitle?: () => void;
   titleAccessibilityLabel?: string;
   onBack?: () => void;
@@ -53,6 +54,7 @@ type ScreenHeaderProps = {
 export const ScreenHeader = memo(function ScreenHeader({
   title,
   titleElement,
+  trailing,
   onPressTitle,
   titleAccessibilityLabel,
   onBack,
@@ -66,6 +68,7 @@ export const ScreenHeader = memo(function ScreenHeader({
   actionAccessibilityLabel,
 }: ScreenHeaderProps) {
   const theme = useTheme();
+  const hasTrailing = trailing != null;
   const hasSecondaryIcon = Boolean(secondaryActionIcon && onSecondaryAction);
   const hasAction = Boolean(onAction && (actionIcon || actionLabel));
   const labelNode = titleElement ?? (
@@ -114,8 +117,10 @@ export const ScreenHeader = memo(function ScreenHeader({
         )}
       </View>
 
-      {hasSecondaryIcon || hasAction ? (
+      {hasTrailing || hasSecondaryIcon || hasAction ? (
         <View style={styles.rightActions}>
+          {trailing}
+
           {hasSecondaryIcon && secondaryActionIcon ? (
             <Pressable
               onPress={onSecondaryAction}

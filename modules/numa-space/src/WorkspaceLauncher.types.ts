@@ -23,6 +23,10 @@ export type LauncherStatus = {
   isStale: boolean;
 };
 
+export type BatteryStatus = {
+  percentage: number;
+};
+
 export type DefaultLauncherResultEvent = {
   granted: boolean;
 };
@@ -35,6 +39,7 @@ export type WorkspaceLauncherModuleEvents = {
   onHomePressed: () => void;
   onDefaultLauncherResult: (params: DefaultLauncherResultEvent) => void;
   onAppsChanged: (params?: AppsChangedEvent) => void;
+  onBatteryChanged: (params: BatteryStatus) => void;
 };
 
 export type WorkspaceLauncherNativeModule = {
@@ -55,6 +60,7 @@ export type WorkspaceLauncherNativeModule = {
   getAppShortcuts(packageName: string): Promise<AppShortcut[]>;
   startAppShortcut(packageName: string, shortcutId: string): Promise<boolean>;
   getLauncherStatus(): Promise<LauncherStatus>;
+  getBatteryStatus(): Promise<BatteryStatus>;
   requestDefaultLauncher(): Promise<void>;
   openHomeSettings(): Promise<void>;
   addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(

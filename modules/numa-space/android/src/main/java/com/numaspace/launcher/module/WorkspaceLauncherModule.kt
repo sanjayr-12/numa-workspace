@@ -16,6 +16,10 @@ import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
+import android.view.View
+import android.view.ViewTreeObserver
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -33,6 +37,9 @@ class WorkspaceLauncherModule : Module() {
   private val iconCache by lazy { IconCache(context) }
   private val launcherApps by lazy { context.getSystemService(LauncherApps::class.java) }
   private val userHandle by lazy { Process.myUserHandle() }
+
+  private var statusBarDecorView: View? = null
+  private var statusBarFocusListener: ViewTreeObserver.OnWindowFocusChangeListener? = null
 
   private var appsCallback: LauncherApps.Callback? = null
   private val pendingChangedPackages = linkedSetOf<String>()
@@ -179,6 +186,11 @@ class WorkspaceLauncherModule : Module() {
       appContext.backgroundCoroutineScope.launch {
         runCatching { installedApps() }
       }
+      guardStatusBar()
+    }
+
+    OnActivityEntersForeground {
+      guardStatusBar()
     }
 
     OnDestroy {
@@ -194,9 +206,15 @@ class WorkspaceLauncherModule : Module() {
       }
       appsCallback?.let { launcherApps?.unregisterCallback(it) }
       appsCallback = null
+      releaseStatusBarGuard()
+    }
+
+    OnActivityDestroys {
+      releaseStatusBarGuard()
     }
 
     OnNewIntent {
+      guardStatusBar()
       sendEvent("onHomePressed")
     }
 
@@ -207,6 +225,48 @@ class WorkspaceLauncherModule : Module() {
           mapOf("granted" to isDefaultLauncher())
         )
       }
+    }
+  }
+
+  // JS StatusBar only applies on mount; dialogs and app switches can reveal the bar natively.
+  private fun guardStatusBar() {
+    val activity = appContext.currentActivity ?: return
+    activity.runOnUiThread {
+      if (activity.isFinishing || activity.isDestroyed) {
+        return@runOnUiThread
+      }
+      val window = activity.window ?: return@runOnUiThread
+      val decorView = window.decorView
+      attachStatusBarFocusGuard(decorView)
+      WindowInsetsControllerCompat(window, decorView).apply {
+        systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        hide(WindowInsetsCompat.Type.statusBars())
+      }
+    }
+  }
+
+  private fun attachStatusBarFocusGuard(decorView: View) {
+    if (statusBarDecorView === decorView && statusBarFocusListener != null) {
+      return
+    }
+    releaseStatusBarGuard()
+    val listener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+      if (hasFocus) {
+        guardStatusBar()
+      }
+    }
+    decorView.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+    statusBarDecorView = decorView
+    statusBarFocusListener = listener
+  }
+
+  private fun releaseStatusBarGuard() {
+    val decorView = statusBarDecorView
+    val listener = statusBarFocusListener
+    statusBarDecorView = null
+    statusBarFocusListener = null
+    if (decorView != null && listener != null) {
+      runCatching { decorView.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
     }
   }
 

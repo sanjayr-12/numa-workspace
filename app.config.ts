@@ -56,6 +56,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-sqlite',
     './plugins/withLauncher',
     [
+      'expo-status-bar',
+      {
+        hidden: true,
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         backgroundColor: '#101012',

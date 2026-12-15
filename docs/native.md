@@ -13,6 +13,7 @@ All Android-specific capability lives in `modules/numa-space/`. Do not add a sec
 - Never return icon bitmaps or base64 over the bridge. Icons are written as PNG files to `cacheDir/app-icons-v2/` and returned as `file://` URIs. Preserve this — it is what keeps the launcher's cold start fast. The `v2` suffix exists because the first greyscale renderer cached coloured icons under the greyscale key; do not reuse the old directory.
 - Native code changes require a rebuild and are **not** picked up by Fast Refresh. Note this in your final message rather than attempting a build.
 - Do not edit `android/` by hand. It is generated and gitignored. All native configuration changes go through `plugins/withLauncher.js` or `app.config.ts`.
+- The launcher keeps the Android status bar hidden at three layers: the `expo-status-bar` plugin sets it hidden before JS starts, `<StatusBar hidden />` holds the React state, and the native module re-hides it on foreground, Home intent, and window-focus changes. The native guard exists because JS does not re-run on those events; do not remove it.
 
 ## Expo Go demo data
 

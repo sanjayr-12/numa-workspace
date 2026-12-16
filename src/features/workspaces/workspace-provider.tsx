@@ -21,6 +21,7 @@ import {
   readSettings,
   writeHomeApps,
   writeHomeSortOrder,
+  writeHomeWorkspaceSortOrder,
   writeOnboarded,
   writeSettings,
   writeWorkspaces,
@@ -30,6 +31,7 @@ import { Settings, Workspace } from './types';
 type WorkspaceState = {
   homeApps: string[];
   homeSortOrder: SortOrder;
+  homeWorkspaceSortOrder: SortOrder;
   workspaces: Workspace[];
   settings: Settings;
   onboarded: boolean;
@@ -43,6 +45,7 @@ type Action =
   | { type: 'setHomeApps'; appPackages: string[] }
   | { type: 'reorderHomeApps'; appPackages: string[] }
   | { type: 'setHomeSortOrder'; sortOrder: SortOrder }
+  | { type: 'setHomeWorkspaceSortOrder'; sortOrder: SortOrder }
   | { type: 'removeHomeApp'; packageName: string }
   | { type: 'setApps'; id: string; appPackages: string[] }
   | { type: 'reorderWorkspaceApps'; id: string; appPackages: string[] }
@@ -64,6 +67,9 @@ function persist(next: WorkspaceState, previous: WorkspaceState | null): void {
   }
   if (!previous || next.homeSortOrder !== previous.homeSortOrder) {
     writeHomeSortOrder(next.homeSortOrder);
+  }
+  if (!previous || next.homeWorkspaceSortOrder !== previous.homeWorkspaceSortOrder) {
+    writeHomeWorkspaceSortOrder(next.homeWorkspaceSortOrder);
   }
   if (!previous || next.workspaces !== previous.workspaces) {
     writeWorkspaces(next.workspaces);
@@ -123,10 +129,13 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         }
         next.push(workspace);
       }
-      if (next.every((workspace, index) => workspace === state.workspaces[index])) {
+      if (
+        next.every((workspace, index) => workspace === state.workspaces[index]) &&
+        state.homeWorkspaceSortOrder === 'custom'
+      ) {
         return state;
       }
-      return { ...state, workspaces: next };
+      return { ...state, workspaces: next, homeWorkspaceSortOrder: 'custom' };
     }
     case 'setHomeApps': {
       if (samePackages(state.homeApps, action.appPackages)) {
@@ -154,6 +163,15 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       return {
         ...state,
         homeSortOrder: action.sortOrder,
+      };
+    }
+    case 'setHomeWorkspaceSortOrder': {
+      if (state.homeWorkspaceSortOrder === action.sortOrder) {
+        return state;
+      }
+      return {
+        ...state,
+        homeWorkspaceSortOrder: action.sortOrder,
       };
     }
     case 'removeHomeApp': {
@@ -255,11 +273,12 @@ function samePackages(a: string[], b: string[]): boolean {
 }
 
 function createInitialState(): WorkspaceState {
-  const { homeApps, homeSortOrder, workspaces } = readInitialWorkspacesAndHomeApps();
+  const { homeApps, homeSortOrder, homeWorkspaceSortOrder, workspaces } =
+    readInitialWorkspacesAndHomeApps();
   const settings = readSettings();
   const onboarded = readOnboarded();
 
-  return { homeApps, homeSortOrder, workspaces, settings, onboarded };
+  return { homeApps, homeSortOrder, homeWorkspaceSortOrder, workspaces, settings, onboarded };
 }
 
 type WorkspaceContextValue = WorkspaceState & {
@@ -270,6 +289,7 @@ type WorkspaceContextValue = WorkspaceState & {
   setHomeApps: (appPackages: string[]) => void;
   reorderHomeApps: (appPackages: string[]) => void;
   setHomeSortOrder: (sortOrder: SortOrder) => void;
+  setHomeWorkspaceSortOrder: (sortOrder: SortOrder) => void;
   removeHomeApp: (packageName: string) => void;
   setWorkspaceApps: (id: string, appPackages: string[]) => void;
   reorderWorkspaceApps: (id: string, appPackages: string[]) => void;
@@ -337,6 +357,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'setHomeSortOrder', sortOrder });
   }, []);
 
+  const setHomeWorkspaceSortOrder = useCallback((sortOrder: SortOrder) => {
+    dispatch({ type: 'setHomeWorkspaceSortOrder', sortOrder });
+  }, []);
+
   const removeHomeApp = useCallback((packageName: string) => {
     dispatch({ type: 'removeHomeApp', packageName });
   }, []);
@@ -379,6 +403,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     () => ({
       homeApps: state.homeApps,
       homeSortOrder: state.homeSortOrder,
+      homeWorkspaceSortOrder: state.homeWorkspaceSortOrder,
       workspaces: state.workspaces,
       settings: state.settings,
       onboarded: state.onboarded,
@@ -389,6 +414,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       setHomeApps,
       reorderHomeApps,
       setHomeSortOrder,
+      setHomeWorkspaceSortOrder,
       removeHomeApp,
       setWorkspaceApps,
       reorderWorkspaceApps,
@@ -402,6 +428,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     [
       state.homeApps,
       state.homeSortOrder,
+      state.homeWorkspaceSortOrder,
       state.workspaces,
       state.settings,
       state.onboarded,
@@ -412,6 +439,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       setHomeApps,
       reorderHomeApps,
       setHomeSortOrder,
+      setHomeWorkspaceSortOrder,
       removeHomeApp,
       setWorkspaceApps,
       reorderWorkspaceApps,

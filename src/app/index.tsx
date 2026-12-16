@@ -35,7 +35,7 @@ import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkspaceGrid, type WorkspaceTileItem } from '@/components/workspace-grid';
-import { sortPackages, type SortOrder } from '@/constants/sort';
+import { sortPackages, sortWorkspaces, type SortOrder } from '@/constants/sort';
 import { Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
@@ -67,10 +67,12 @@ export default function WorkspaceHomeScreen() {
   const {
     homeApps,
     homeSortOrder,
+    homeWorkspaceSortOrder,
     workspaces,
     reorderHomeApps,
     reorderWorkspaces,
     setHomeSortOrder,
+    setHomeWorkspaceSortOrder,
     removeHomeApp,
     onboarded,
     settings,
@@ -315,18 +317,17 @@ export default function WorkspaceHomeScreen() {
     }, [clearHomeMenu, exitEditMode, goToWorkspace])
   );
 
-  const workspaceTiles = useMemo<WorkspaceTileItem[]>(
-    () =>
-      workspaces.map((workspace) => ({
-        id: workspace.id,
-        name: workspace.name,
-        icon: workspace.icon,
-        appCount: ready
-          ? workspace.appPackages.filter((packageName) => appsByPackage.has(packageName)).length
-          : workspace.appPackages.length,
-      })),
-    [appsByPackage, ready, workspaces]
-  );
+  const workspaceTiles = useMemo<WorkspaceTileItem[]>(() => {
+    const sortedWorkspaces = sortWorkspaces(workspaces, homeWorkspaceSortOrder);
+    return sortedWorkspaces.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      icon: workspace.icon,
+      appCount: ready
+        ? workspace.appPackages.filter((packageName) => appsByPackage.has(packageName)).length
+        : workspace.appPackages.length,
+    }));
+  }, [appsByPackage, homeWorkspaceSortOrder, ready, workspaces]);
 
   const sortedHomePackages = useMemo(() => {
     const packages = ready
@@ -433,6 +434,14 @@ export default function WorkspaceHomeScreen() {
       setHomeSortVisible(false);
     },
     [setHomeSortOrder]
+  );
+
+  const handleSelectWorkspaceSort = useCallback(
+    (sortOrder: SortOrder) => {
+      setHomeWorkspaceSortOrder(sortOrder);
+      setHomeSortVisible(false);
+    },
+    [setHomeWorkspaceSortOrder]
   );
 
   const openWorkspaceFolder = useCallback(
@@ -697,6 +706,10 @@ export default function WorkspaceHomeScreen() {
         <SortSheet
           activeSort={homeSortOrder}
           onSelect={handleSelectHomeSort}
+          workspaceSort={{
+            activeSort: homeWorkspaceSortOrder,
+            onSelect: handleSelectWorkspaceSort,
+          }}
           onClose={closeHomeSort}
           onArrange={enterEditMode}
         />

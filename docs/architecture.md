@@ -62,7 +62,7 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 - UI state is local React state plus context with `useReducer`. **Do not add a state management library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient.
 - Keep derived state derived. Do not store what can be computed (e.g. folder counts or filtered lists).
 - `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in `repository.ts` so existing installs adopt it once; otherwise a persisted old default is indistinguishable from a deliberate user choice.
-- Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`).
+- Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`, grid sort `mw.homeWorkspaceSort.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`).
 
 ## Routing
 

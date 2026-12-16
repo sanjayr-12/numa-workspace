@@ -1,15 +1,26 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { SORT_OPTIONS, type SortOption, type SortOrder } from '@/constants/sort';
+import {
+  SORT_OPTIONS,
+  WORKSPACE_SORT_OPTIONS,
+  type SortOption,
+  type SortOrder,
+} from '@/constants/sort';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+type WorkspaceSort = {
+  activeSort: SortOrder;
+  onSelect: (sortOrder: SortOrder) => void;
+};
 
 type SortSheetProps = {
   activeSort: SortOrder;
   onSelect: (sortOrder: SortOrder) => void;
+  workspaceSort?: WorkspaceSort;
   onClose: () => void;
   onArrange?: () => void;
 };
@@ -47,9 +58,21 @@ const SortRow = memo(function SortRow({ option, selected, onSelect }: SortRowPro
   );
 });
 
-export function SortSheet({ activeSort, onSelect, onClose, onArrange }: SortSheetProps) {
+export function SortSheet({
+  activeSort,
+  onSelect,
+  workspaceSort,
+  onClose,
+  onArrange,
+}: SortSheetProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const [activeTab, setActiveTab] = useState<'apps' | 'workspaces'>('apps');
+  const showWorkspaceTab = workspaceSort != null;
+  const tab = showWorkspaceTab ? activeTab : 'apps';
+  const options = tab === 'workspaces' ? WORKSPACE_SORT_OPTIONS : SORT_OPTIONS;
+  const currentSort = tab === 'workspaces' && workspaceSort ? workspaceSort.activeSort : activeSort;
+  const handleSelect = tab === 'workspaces' && workspaceSort ? workspaceSort.onSelect : onSelect;
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -83,7 +106,53 @@ export function SortSheet({ activeSort, onSelect, onClose, onArrange }: SortShee
             </Pressable>
           </View>
 
+          {showWorkspaceTab ? (
+            <View style={styles.tabs}>
+              <Pressable
+                onPress={() => setActiveTab('apps')}
+                accessibilityRole="button"
+                accessibilityLabel="Sort Home apps"
+                accessibilityState={{ selected: tab === 'apps' }}
+                style={({ pressed }) => [
+                  styles.tab,
+                  { borderBottomColor: tab === 'apps' ? theme.accent : theme.border },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText
+                  type={tab === 'apps' ? 'smallBold' : 'small'}
+                  themeColor={tab === 'apps' ? 'text' : 'textSecondary'}>
+                  Apps
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={() => setActiveTab('workspaces')}
+                accessibilityRole="button"
+                accessibilityLabel="Sort Home workspaces"
+                accessibilityState={{ selected: tab === 'workspaces' }}
+                style={({ pressed }) => [
+                  styles.tab,
+                  { borderBottomColor: tab === 'workspaces' ? theme.accent : theme.border },
+                  pressed && styles.pressed,
+                ]}>
+                <ThemedText
+                  type={tab === 'workspaces' ? 'smallBold' : 'small'}
+                  themeColor={tab === 'workspaces' ? 'text' : 'textSecondary'}>
+                  Workspaces
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : null}
+
           <View style={styles.list}>
+            {options.map((option) => (
+              <SortRow
+                key={option.id}
+                option={option}
+                selected={option.id === currentSort}
+                onSelect={handleSelect}
+              />
+            ))}
+
             {onArrange ? (
               <Pressable
                 onPress={() => {
@@ -101,15 +170,6 @@ export function SortSheet({ activeSort, onSelect, onClose, onArrange }: SortShee
                 </View>
               </Pressable>
             ) : null}
-
-            {SORT_OPTIONS.map((option) => (
-              <SortRow
-                key={option.id}
-                option={option}
-                selected={option.id === activeSort}
-                onSelect={onSelect}
-              />
-            ))}
           </View>
         </Pressable>
       </Pressable>
@@ -142,6 +202,17 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'flex-end',
     justifyContent: 'center',
+  },
+  tabs: {
+    flexDirection: 'row',
+    paddingHorizontal: Spacing.four,
+  },
+  tab: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 2,
   },
   list: {
     paddingHorizontal: Spacing.four,

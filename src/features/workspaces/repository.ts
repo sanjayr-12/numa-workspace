@@ -13,6 +13,7 @@ import { Settings, Workspace } from './types';
 const KEY_WORKSPACES = 'mw.workspaces.v1';
 const KEY_HOME_APPS = 'mw.homeApps.v1';
 const KEY_HOME_SORT = 'mw.homeSort.v1';
+const KEY_HOME_WORKSPACE_SORT = 'mw.homeWorkspaceSort.v1';
 const KEY_ACTIVE_WORKSPACE = 'mw.activeWorkspaceId.v1';
 const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
@@ -84,13 +85,18 @@ function resolveInitialWorkspacesAndHomeApps(
 export function readInitialWorkspacesAndHomeApps(): {
   homeApps: string[];
   homeSortOrder: SortOrder;
+  homeWorkspaceSortOrder: SortOrder;
   workspaces: Workspace[];
 } {
   const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
   const rawHomeSort = Storage.getItemSync(KEY_HOME_SORT);
+  const rawHomeWorkspaceSort = Storage.getItemSync(KEY_HOME_WORKSPACE_SORT);
   const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
 
   const homeSortOrder = isSortOrder(rawHomeSort) ? rawHomeSort : DEFAULT_SORT_ORDER;
+  const homeWorkspaceSortOrder = isSortOrder(rawHomeWorkspaceSort)
+    ? rawHomeWorkspaceSort
+    : DEFAULT_SORT_ORDER;
   const { homeApps, workspaces } = resolveInitialWorkspacesAndHomeApps(rawHomeApps, rawWorkspaces);
 
   // Expo Go only. Seeded whenever storage ends up empty (virgin keys, pre-demo empty arrays, or a
@@ -100,6 +106,7 @@ export function readInitialWorkspacesAndHomeApps(): {
     return {
       homeApps: [...DEMO_HOME_APPS],
       homeSortOrder,
+      homeWorkspaceSortOrder,
       workspaces: DEMO_WORKSPACES.map((workspace) => ({
         ...workspace,
         appPackages: [...workspace.appPackages],
@@ -110,6 +117,7 @@ export function readInitialWorkspacesAndHomeApps(): {
   return {
     homeApps,
     homeSortOrder,
+    homeWorkspaceSortOrder,
     workspaces,
   };
 }
@@ -124,6 +132,10 @@ export function writeHomeApps(appPackages: string[]): void {
 
 export function writeHomeSortOrder(sortOrder: SortOrder): void {
   Storage.setItemSync(KEY_HOME_SORT, sortOrder);
+}
+
+export function writeHomeWorkspaceSortOrder(sortOrder: SortOrder): void {
+  Storage.setItemSync(KEY_HOME_WORKSPACE_SORT, sortOrder);
 }
 
 export function needsInitialSettingsWrite(): boolean {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1 — 2026-12-16
+
+### Fixed
+
+- Refresh the launcher when a screen appears and ignore taps that arrive before it draws. Pressing Android Home now closes an open workspace folder.
+
 ## 1.9.0 — 2026-12-16
 
 ### Added

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0 — 2026-12-16
+
+### Added
+
+- Sort Home workspaces separately from Home apps from the Home sort sheet.
+- Show the battery percentage in the Home header.
+
+### Fixed
+
+- Keep the native status bar hidden when returning to the launcher or closing dialogs.
+- Keep the app picker's Add/Done action in the top header so the keyboard never hides it.
+
 ## 1.8.1 — 2026-12-14
 
 ### Fixed

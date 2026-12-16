@@ -47,6 +47,8 @@ pnpm exec expo lint
 pnpm exec prettier --check .
 pnpm exec expo prebuild -p android --clean --no-install
 pnpm exec expo config --type public
+pnpm test
+pnpm verify
 ```
 
 The pre-commit hook runs `lint-staged` and `tsc --noEmit`. Never add Gradle, `expo run:android`, or a
@@ -86,6 +88,7 @@ src/hooks/          cross-cutting hooks
 modules/numa-space/ the only native code
 plugins/            withLauncher.js manifest config
 docs/               detailed knowledge base (read by area)
+__tests__/          Jest tests mirroring src/
 ```
 
 | Area                                  | Read                   |
@@ -126,6 +129,8 @@ docs/               detailed knowledge base (read by area)
   native module.
 - `kebab-case.tsx` / `kebab-case.ts`; Kotlin files `PascalCase.kt`; types in `types.ts` are
   `PascalCase`. One component per file; split around 150 lines.
+- Tests live in `__tests__/` mirroring `src/` (`*.test.ts(x)`); Jest runs only that tree. Import
+  source through `@/` aliases.
 - Comments are the exception: record only a non-obvious _why_. No narration, no section banners, no
   stale comments. Documentation links do not belong in source comments.
 - No `console.log` in committed code; `console.warn`/`console.error` only for genuine faults.
@@ -138,12 +143,13 @@ docs/               detailed knowledge base (read by area)
 2. `pnpm exec expo lint` passes.
 3. `pnpm exec prettier --check .` passes.
 4. `pnpm docs:check` passes.
-5. No forbidden permission was introduced; verify the manifest grep above.
-6. Every new native function has a Kotlin implementation, a TS declaration, and a web stub.
-7. Layering is respected; no hardcoded colors or spacing outside `constants/theme.ts`.
-8. OTA changes keep `runtimeVersion: fingerprint`, `updates.url` self-hosted, and the public
+5. `pnpm test` passes.
+6. No forbidden permission was introduced; verify the manifest grep above.
+7. Every new native function has a Kotlin implementation, a TS declaration, and a web stub.
+8. Layering is respected; no hardcoded colors or spacing outside `constants/theme.ts`.
+9. OTA changes keep `runtimeVersion: fingerprint`, `updates.url` self-hosted, and the public
    certificate with the matching `keyid`.
-9. If native code or config plugins changed, say a rebuild is required.
+10. If native code or config plugins changed, say a rebuild is required.
 
 Report what you changed and what you could not verify. Do not claim a native change works if you did
 not build it.

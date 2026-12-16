@@ -26,11 +26,15 @@
   },
   "devDependencies": {
     "@expo/fingerprint": "~0.22.0",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/jest": "30.0.0",
     "@types/react": "~19.3.3",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
     "eslint-config-prettier": "^10.1.9",
     "husky": "^9.1.7",
+    "jest": "~30.5.2",
+    "jest-expo": "~58.0.16",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3"
@@ -44,6 +48,9 @@
     "prepare": "husky",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm docs:check && pnpm test",
     "docs:check": "node scripts/check-docs.mjs",
     "release:status": "node scripts/release.mjs status",
     "release:prepare": "node scripts/release.mjs prepare"

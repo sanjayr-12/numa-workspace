@@ -40,14 +40,20 @@ app discovery, icons, and launch intents need a development build.
 ```bash
 pnpm install
 pnpm start               # dev server
+pnpm test                # Jest unit tests
+pnpm test:watch          # Jest watch mode
 pnpm typecheck           # tsc --noEmit
 pnpm lint                # eslint
+pnpm format:check        # Prettier check
+pnpm docs:check          # AGENTS/docs guardrails
+pnpm verify              # typecheck, lint, format, docs and tests
 pnpm prebuild            # regenerate android/ from config (no Gradle)
 pnpm android             # local native build (expo run:android)
 ```
 
 Native code lives in `modules/numa-space/`. Changing it requires a rebuild; Fast Refresh does
-not pick it up.
+not pick it up. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for tests, PR requirements, and the
+manifest permission check.
 
 ## Architecture
 
@@ -59,6 +65,7 @@ src/components/              shared UI
 src/constants/               design tokens
 modules/numa-space/  Kotlin module: app discovery, icons, launching, Home role
 plugins/withLauncher.js      manifest config: <queries>, HOME intent, permission stripping
+__tests__/                   Jest tests, mirroring src/
 ```
 
 Persistence is `expo-sqlite/kv-store` behind `src/features/workspaces/repository.ts`. Workspaces store

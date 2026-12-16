@@ -1,0 +1,7 @@
+allowBuilds:
+  # @parcel/watcher ships prebuilt platform binaries; do not compile it during install.
+  '@parcel/watcher': false
+
+permissions:
+  expo-sqlite:
+    skills: false

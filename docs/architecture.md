@@ -21,6 +21,7 @@ src/
   hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).
 assets/                       Images, monochrome workspace icons. Referenced via @/assets/*.
 docs/                         Harness knowledge base. Linked from AGENTS.md.
+__tests__/                    Jest tests mirroring src/; never shipped in the app bundle.
 ```
 
 ## Where does a new file go?
@@ -34,6 +35,14 @@ docs/                         Harness knowledge base. Linked from AGENTS.md.
 | Domain types                   | `src/features/<feature>/types.ts`                                            |
 | Native Android code            | `modules/numa-space/android/`                                                |
 | Manifest/native config changes | `plugins/withLauncher.js`                                                    |
+| Unit tests                     | `__tests__/` mirroring `src/` (`__tests__/<area>/<name>.test.ts(x)`)         |
+
+## Tests
+
+- Unit tests live in the root `__tests__/` directory and mirror the `src/` layout. Jest configures `roots: ['<rootDir>/__tests__']`, so tests placed anywhere else are not discovered.
+- Import the code under test through `@/` or `@modules/` aliases; keep test files out of `src/`, `modules/`, and `plugins/`.
+- Name actual tests `*.test.ts` / `*.test.tsx`. Shared helpers or fixtures, if needed, go under `__tests__/helpers/` without the test suffix.
+- Tests run with `pnpm test` (`pnpm exec jest --ci` in CI) using `jest-expo` and `@testing-library/react-native`. Native Kotlin behavior is not covered by Jest; verify it with a rebuild and device check.
 
 ## Layering and dependency direction
 

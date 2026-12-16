@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: '1'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Check docs
+        run: pnpm docs:check
+
+      - name: Run tests
+        run: pnpm exec jest --ci
+
+      - name: Generate native project
+        run: pnpm exec expo prebuild -p android --clean --no-install
+
+      - name: Verify manifest permissions
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          PERMISSIONS=$(grep "uses-permission" "$MANIFEST" | grep -v 'tools:node="remove"' || true)
+          echo "$PERMISSIONS"
+
+          if ! echo "$PERMISSIONS" | grep -q 'android.permission.INTERNET'; then
+            echo "::error::Generated manifest is missing android.permission.INTERNET."
+            exit 1
+          fi
+
+          UNEXPECTED=$(echo "$PERMISSIONS" | grep -oE 'android\.permission\.[A-Z_]+' \
+            | sort -u | grep -vx 'android.permission.INTERNET' || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "::error::Generated manifest declares permissions other than INTERNET: $UNEXPECTED"
+            exit 1
+          fi
+          echo "Permission check passed: INTERNET only."
+
+      - name: Export Android bundle
+        run: pnpm exec expo export --platform android --output-dir ./ota-dist

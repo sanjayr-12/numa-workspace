@@ -16,3 +16,8 @@ android {
     abortOnError false
   }
 }
+
+dependencies {
+  // Provided at runtime by the app; the module needs it for React Native view interfaces.
+  compileOnly 'com.facebook.react:react-android'
+}

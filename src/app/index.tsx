@@ -189,12 +189,13 @@ export default function WorkspaceHomeScreen() {
       clearHomeMenu();
       setHomeSortVisible(false);
       exitEditMode();
+      // Home can arrive mid-swipe, before the pager reports a new settled page.
+      pagerRef.current?.scrollTo({ x: 0, animated });
       if (pageRef.current === 0) {
         return;
       }
       Keyboard.dismiss();
       pageRef.current = 0;
-      pagerRef.current?.scrollTo({ x: 0, animated });
       resetGate();
     },
     [clearHomeMenu, clearResetTimer, exitEditMode, resetGate]
@@ -223,7 +224,7 @@ export default function WorkspaceHomeScreen() {
   // instead of recreating the activity. Treat that as "return to a clean workspace".
   useEffect(() => {
     const subscription = addListener('onHomePressed', () => {
-      goToWorkspace();
+      goToWorkspace(false);
     });
     return () => subscription.remove();
   }, [goToWorkspace]);

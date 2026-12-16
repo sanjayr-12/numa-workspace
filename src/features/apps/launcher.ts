@@ -13,6 +13,7 @@ import type {
 import { createDemoLauncherModule } from './demo-module';
 
 export type { AppShortcut, BatteryStatus, InstalledApp, LauncherStatus };
+export { LauncherScreenView } from '@modules/numa-space/src/launcher-screen-view';
 
 /**
  * The Kotlin module only exists in a development or release build. In Expo Go the demo module stands

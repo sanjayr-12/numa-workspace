@@ -157,6 +157,10 @@ class WorkspaceLauncherModule : Module() {
       }
     }
 
+    View(LauncherScreenView::class) {
+      Name("LauncherScreenView")
+    }
+
     // A push, not a poll: installing or uninstalling an app refreshes the grid without any
     // timer, coalesced so batch Play Store updates do not repeatedly wake the JS thread.
     OnCreate {
@@ -252,9 +256,11 @@ class WorkspaceLauncherModule : Module() {
       releaseStatusBarGuard()
     }
 
-    OnNewIntent {
+    OnNewIntent { intent ->
       guardStatusBar()
-      sendEvent("onHomePressed")
+      if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        sendEvent("onHomePressed")
+      }
     }
 
     OnActivityResult { _, payload ->
@@ -313,6 +319,7 @@ class WorkspaceLauncherModule : Module() {
       val window = activity.window ?: return@runOnUiThread
       val decorView = window.decorView
       attachStatusBarFocusGuard(decorView)
+      decorView.postInvalidateOnAnimation()
       WindowInsetsControllerCompat(window, decorView).apply {
         systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         hide(WindowInsetsCompat.Type.statusBars())

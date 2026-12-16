@@ -124,7 +124,9 @@ export default function PickerScreen() {
     handleScroll,
     resetScrollPosition,
     scrollbarProps,
-  } = useScrollbar(scrollToOffset, { insetBottom: keyboardHeight + Spacing.two });
+  } = useScrollbar(scrollToOffset, {
+    insetBottom: insets.bottom + keyboardHeight + Spacing.two,
+  });
 
   useEffect(() => {
     if (prevPaginationKeyRef.current === paginationKey) {
@@ -195,8 +197,11 @@ export default function PickerScreen() {
     <Screen>
       <ScreenHeader
         title={workspace ? workspace.name : 'Add apps'}
-        actionLabel="Cancel"
-        onAction={() => router.back()}
+        onBack={() => router.back()}
+        backAccessibilityLabel="Go back"
+        actionLabel={selected.size === 0 ? 'Done' : `Add ${selected.size}`}
+        onAction={confirm}
+        actionAccessibilityLabel={`Save selection, ${selected.size} apps`}
       />
 
       <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
@@ -244,7 +249,7 @@ export default function PickerScreen() {
           getItemLayout={getItemLayout}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: Spacing.five + keyboardHeight },
+            { paddingBottom: insets.bottom + Spacing.five + keyboardHeight },
           ]}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
@@ -268,24 +273,6 @@ export default function PickerScreen() {
         />
         <Scrollbar {...scrollbarProps} />
       </View>
-
-      <Pressable
-        onPress={confirm}
-        accessibilityRole="button"
-        accessibilityLabel={`Save selection, ${selected.size} apps`}
-        style={({ pressed }) => [
-          styles.confirm,
-          {
-            backgroundColor: theme.accent,
-            height: 56,
-            marginBottom: insets.bottom,
-          },
-          pressed && styles.pressed,
-        ]}>
-        <ThemedText type="smallBold" themeColor="onAccent">
-          {selected.size === 0 ? 'Done' : `Add ${selected.size}`}
-        </ThemedText>
-      </Pressable>
     </Screen>
   );
 }
@@ -346,10 +333,6 @@ const styles = StyleSheet.create({
   },
   loadMore: {
     minHeight: 44,
-    justifyContent: 'center',
-  },
-  confirm: {
-    alignItems: 'center',
     justifyContent: 'center',
   },
   empty: {

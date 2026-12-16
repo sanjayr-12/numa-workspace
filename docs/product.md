@@ -39,7 +39,7 @@ The phone shortcut is exempt from every gate on purpose: emergency access must n
 | `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                               |
 | `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly. |
 
-Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason.
+Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason. The picker keeps its confirm action (`Add N` / `Done`) in the top header so the keyboard can never cover it.
 
 ## Leaving the workspace
 

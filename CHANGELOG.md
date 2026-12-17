@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.10.0 — 2026-12-17
+
+### Added
+
+- Show a smooth charging indicator beside the Home battery percentage.
+
+### Fixed
+
+- Match the Android bottom navigation bar background to the app surface.
+- Fix Home becoming unresponsive after opening a workspace.
+
 ## 1.9.1 — 2026-12-16
 
 ### Fixed

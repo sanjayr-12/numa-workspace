@@ -64,6 +64,7 @@ export type WorkspaceLauncherNativeModule = {
   getBatteryStatus(): Promise<BatteryStatus>;
   requestDefaultLauncher(): Promise<void>;
   openHomeSettings(): Promise<void>;
+  refreshWindow(): Promise<void>;
   addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(
     eventName: EventName,
     listener: WorkspaceLauncherModuleEvents[EventName]

@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
@@ -8,16 +8,13 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 
 import { Colors } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
-import { addListener, isNativeAvailable, LauncherScreenView } from '@/features/apps/launcher';
+import { addListener, isNativeAvailable, refreshWindow } from '@/features/apps/launcher';
 import { WorkspaceProvider, useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useRouteRefresh } from '@/hooks/use-route-refresh';
 
 SplashScreen.preventAutoHideAsync();
 
 const SPLASH_WATCHDOG_MS = 1500;
-
-function renderScreen({ children }: PropsWithChildren) {
-  return <LauncherScreenView style={styles.root}>{children}</LauncherScreenView>;
-}
 
 /** Hides the splash only once the first grid can be painted, so labels never pop in. */
 function SplashGate({ children }: PropsWithChildren) {
@@ -49,8 +46,11 @@ function SplashGate({ children }: PropsWithChildren) {
 
 export default function RootLayout() {
   const router = useRouter();
+  const pathname = usePathname();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
+
+  useRouteRefresh(pathname, refreshWindow);
 
   useEffect(() => {
     const subscription = addListener('onHomePressed', () => {
@@ -93,7 +93,6 @@ export default function RootLayout() {
             <AppsProvider>
               <SplashGate>
                 <Stack
-                  screenLayout={renderScreen}
                   screenOptions={{
                     headerShown: false,
                     // No animation. These screens are reached by tapping and should simply appear;

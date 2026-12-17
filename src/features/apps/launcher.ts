@@ -13,7 +13,6 @@ import type {
 import { createDemoLauncherModule } from './demo-module';
 
 export type { AppShortcut, BatteryStatus, InstalledApp, LauncherStatus };
-export { LauncherScreenView } from '@modules/numa-space/src/launcher-screen-view';
 
 /**
  * The Kotlin module only exists in a development or release build. In Expo Go the demo module stands
@@ -247,6 +246,16 @@ export async function openHomeSettings(): Promise<void> {
   } catch (error) {
     console.warn('Unable to open Home settings', error);
   }
+}
+
+export function refreshWindow(): void {
+  if (!module) {
+    return;
+  }
+
+  void module.refreshWindow().catch((error) => {
+    console.warn('Unable to refresh the window', error);
+  });
 }
 
 export function addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(

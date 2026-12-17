@@ -78,6 +78,8 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
 
     async openHomeSettings() {},
 
+    async refreshWindow() {},
+
     addListener<EventName extends keyof WorkspaceLauncherModuleEvents>(
       _eventName: EventName,
       _listener: WorkspaceLauncherModuleEvents[EventName]

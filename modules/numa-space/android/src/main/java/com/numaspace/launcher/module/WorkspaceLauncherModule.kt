@@ -136,6 +136,10 @@ class WorkspaceLauncherModule : Module() {
       openHomeSettings()
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("refreshWindow") {
+      invalidateWindow()
+    }.runOnQueue(Queues.MAIN)
+
     AsyncFunction("clearIconCache") {
       iconCache.clear()
     }.runOnQueue(appContext.backgroundCoroutineScope)
@@ -162,10 +166,6 @@ class WorkspaceLauncherModule : Module() {
           view.setFontSizeSp(fontSize)
         }
       }
-    }
-
-    View(LauncherScreenView::class) {
-      Name("LauncherScreenView")
     }
 
     // A push, not a poll: installing or uninstalling an app refreshes the grid without any
@@ -342,6 +342,15 @@ class WorkspaceLauncherModule : Module() {
     if (intent == null) return false
     return intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ==
       BatteryManager.BATTERY_STATUS_CHARGING
+  }
+
+  // Best-effort visual refresh for the native stack; input never waits on drawing or frame callbacks.
+  private fun invalidateWindow() {
+    val activity = appContext.currentActivity ?: return
+    if (activity.isFinishing || activity.isDestroyed) {
+      return
+    }
+    activity.window?.decorView?.postInvalidateOnAnimation()
   }
 
   // JS StatusBar only applies on mount; dialogs and app switches can reveal the bar natively.

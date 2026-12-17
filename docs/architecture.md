@@ -72,6 +72,7 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 - Keep derived state derived. Do not store what can be computed (e.g. folder counts or filtered lists).
 - `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in `repository.ts` so existing installs adopt it once; otherwise a persisted old default is indistinguishable from a deliberate user choice.
 - Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`, grid sort `mw.homeWorkspaceSort.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`).
+- The last successful installed-app scan is cached under `mw.installedApps.v1` in `repository.ts`. `AppsProvider` reads it synchronously for the first frame and writes only non-empty results; an empty or failed scan must never clear the snapshot or hide the user's apps.
 
 ## Routing
 

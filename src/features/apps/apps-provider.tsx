@@ -10,6 +10,10 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 
+import {
+  readCachedInstalledApps,
+  writeCachedInstalledApps,
+} from '@/features/workspaces/repository';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
 import {
@@ -24,6 +28,7 @@ import {
   clearNativeIconCache,
   getIcons,
   invalidateInstalledApps,
+  isNativeAvailable,
   loadInstalledApps,
   type InstalledApp,
 } from './launcher';
@@ -33,6 +38,8 @@ type AppsContextValue = {
   appsByPackage: Map<string, InstalledApp>;
   ready: boolean;
 };
+
+const STARTUP_RETRY_DELAYS_MS = [250, 750] as const;
 
 function sameInstalledApps(a: readonly InstalledApp[], b: readonly InstalledApp[]): boolean {
   if (a.length !== b.length) {
@@ -59,11 +66,25 @@ export function AppsProvider({ children }: PropsWithChildren) {
   const { settings } = useWorkspaces();
   const greyscale = settings.greyscaleIcons;
 
-  const [apps, setApps] = useState<InstalledApp[]>([]);
-  const [ready, setReady] = useState(false);
+  const [apps, setApps] = useState<InstalledApp[]>(readCachedInstalledApps);
+  const [ready, setReady] = useState(() => apps.length > 0);
 
+  const appsRef = useRef(apps);
   const appStateRef = useRef(AppState.currentState);
   const dirtyPackagesRef = useRef<Set<string> | null>(null);
+
+  const applyInstalledApps = useCallback((next: InstalledApp[]) => {
+    if (next.length === 0) {
+      return;
+    }
+    setReady(true);
+    if (sameInstalledApps(appsRef.current, next)) {
+      return;
+    }
+    appsRef.current = next;
+    writeCachedInstalledApps(next);
+    setApps(next);
+  }, []);
 
   // Icons live in an external store keyed per package, so a batch arriving only repaints the
   // rows that were waiting on it instead of re-rendering every consumer of this context.
@@ -76,33 +97,60 @@ export function AppsProvider({ children }: PropsWithChildren) {
   }, [greyscale]);
 
   useEffect(() => {
-    let active = true;
+    if (!isNativeAvailable) {
+      return;
+    }
 
-    loadInstalledApps().then((result) => {
+    let active = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryIndex = 0;
+
+    const load = async () => {
+      retryTimer = null;
+      const result = await loadInstalledApps();
       if (!active) {
         return;
       }
-      setApps(result);
-      setReady(true);
-    });
+      if (result.length > 0) {
+        applyInstalledApps(result);
+        return;
+      }
+      if (retryIndex < STARTUP_RETRY_DELAYS_MS.length) {
+        const delay = STARTUP_RETRY_DELAYS_MS[retryIndex];
+        retryIndex += 1;
+        retryTimer = setTimeout(() => {
+          void load();
+        }, delay);
+      }
+    };
+
+    void load();
 
     return () => {
       active = false;
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+      }
     };
-  }, []);
+  }, [applyInstalledApps]);
 
-  const refresh = useCallback((packages?: readonly string[]) => {
-    if (packages && packages.length > 0) {
-      invalidateIconsForPackages(packages);
-    } else {
-      void clearNativeIconCache().then(clearIconCache);
-    }
-
+  const reloadApps = useCallback(() => {
     invalidateInstalledApps();
-    void loadInstalledApps().then((next) => {
-      setApps((prev) => (sameInstalledApps(prev, next) ? prev : next));
-    });
-  }, []);
+    void loadInstalledApps().then(applyInstalledApps);
+  }, [applyInstalledApps]);
+
+  const refresh = useCallback(
+    (packages?: readonly string[]) => {
+      if (packages && packages.length > 0) {
+        invalidateIconsForPackages(packages);
+      } else {
+        void clearNativeIconCache().then(clearIconCache);
+      }
+
+      reloadApps();
+    },
+    [reloadApps]
+  );
 
   // Background Play Store updates fire LauncherApps.Callback repeatedly. Deferring the refresh
   // until the launcher actually returns to foreground avoids waking JS or touching icons while idle.
@@ -112,10 +160,15 @@ export function AppsProvider({ children }: PropsWithChildren) {
     const appStateSub = AppState.addEventListener('change', (nextState) => {
       appStateRef.current = nextState;
       setIconLoadingActive(nextState === 'active');
-      if (nextState === 'active' && dirtyPackagesRef.current !== null) {
-        const batch = [...dirtyPackagesRef.current];
+      if (nextState !== 'active') {
+        return;
+      }
+      const dirty = dirtyPackagesRef.current;
+      if (dirty !== null) {
         dirtyPackagesRef.current = null;
-        refresh(batch);
+        refresh([...dirty]);
+      } else if (appsRef.current.length === 0) {
+        reloadApps();
       }
     });
 
@@ -137,7 +190,7 @@ export function AppsProvider({ children }: PropsWithChildren) {
       appStateSub.remove();
       appsSub.remove();
     };
-  }, [refresh]);
+  }, [refresh, reloadApps]);
 
   const appsByPackage = useMemo(() => new Map(apps.map((app) => [app.packageName, app])), [apps]);
 

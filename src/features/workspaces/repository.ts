@@ -8,6 +8,8 @@ import {
   type WorkspaceIconId,
 } from '@/constants/workspace-icons';
 
+import type { InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
+
 import { Settings, Workspace } from './types';
 
 const KEY_WORKSPACES = 'mw.workspaces.v1';
@@ -18,6 +20,7 @@ const KEY_ACTIVE_WORKSPACE = 'mw.activeWorkspaceId.v1';
 const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
 const KEY_SETTINGS_VERSION = 'mw.settingsVersion.v1';
+const KEY_INSTALLED_APPS = 'mw.installedApps.v1';
 
 // v2 made greyscale the default. v3 hides icons by default — the workspace is a list of names,
 // and icons only load when the user asks for them. Builds before each change persisted the old
@@ -197,6 +200,64 @@ export function readOnboarded(): boolean {
 
 export function writeOnboarded(value: boolean): void {
   Storage.setItemSync(KEY_ONBOARDED, String(value));
+}
+
+export function readCachedInstalledApps(): InstalledApp[] {
+  const raw = Storage.getItemSync(KEY_INSTALLED_APPS);
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const apps: InstalledApp[] = [];
+    const seen = new Set<string>();
+    for (const value of parsed) {
+      const app = normalizeInstalledApp(value);
+      if (!app || seen.has(app.packageName)) {
+        continue;
+      }
+      seen.add(app.packageName);
+      apps.push(app);
+    }
+    return apps;
+  } catch {
+    return [];
+  }
+}
+
+export function writeCachedInstalledApps(apps: readonly InstalledApp[]): void {
+  if (apps.length === 0) {
+    return;
+  }
+  Storage.setItemSync(KEY_INSTALLED_APPS, JSON.stringify(apps));
+}
+
+function normalizeInstalledApp(value: unknown): InstalledApp | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const candidate = value as Partial<InstalledApp>;
+  if (
+    typeof candidate.packageName !== 'string' ||
+    candidate.packageName.length === 0 ||
+    typeof candidate.activityName !== 'string' ||
+    candidate.activityName.length === 0 ||
+    typeof candidate.label !== 'string' ||
+    candidate.label.length === 0 ||
+    typeof candidate.isSystem !== 'boolean'
+  ) {
+    return null;
+  }
+  return {
+    packageName: candidate.packageName,
+    activityName: candidate.activityName,
+    label: candidate.label,
+    isSystem: candidate.isSystem,
+  };
 }
 
 function parseStringArray(raw: string): string[] {

@@ -62,6 +62,9 @@ export async function loadInstalledApps(): Promise<InstalledApp[]> {
 
   try {
     const apps = await module.getInstalledApps();
+    if (apps.length === 0) {
+      return [];
+    }
     cache = apps;
     return apps;
   } catch (error) {

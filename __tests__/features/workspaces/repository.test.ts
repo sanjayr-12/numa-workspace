@@ -1,8 +1,10 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import {
+  readCachedInstalledApps,
   readInitialWorkspacesAndHomeApps,
   readSettings,
+  writeCachedInstalledApps,
   writeHomeWorkspaceSortOrder,
 } from '@/features/workspaces/repository';
 
@@ -200,5 +202,54 @@ describe('writeHomeWorkspaceSortOrder', () => {
     writeHomeWorkspaceSortOrder('recent');
 
     expect(storage.setItemSync).toHaveBeenCalledWith('mw.homeWorkspaceSort.v1', 'recent');
+  });
+});
+
+describe('installed apps snapshot', () => {
+  const gmail = {
+    packageName: 'com.example.gmail',
+    activityName: 'com.example.gmail.MainActivity',
+    label: 'Gmail',
+    isSystem: false,
+  };
+  const clock = {
+    packageName: 'com.example.clock',
+    activityName: 'com.example.clock.Clock',
+    label: 'Clock',
+    isSystem: true,
+  };
+
+  it('reads valid apps and drops malformed or duplicate entries', () => {
+    mockStorage({
+      'mw.installedApps.v1': JSON.stringify([
+        gmail,
+        { packageName: 'com.example.broken', label: 'Broken' },
+        clock,
+        { ...gmail, label: 'Duplicate Gmail' },
+        null,
+      ]),
+    });
+
+    expect(readCachedInstalledApps()).toEqual([gmail, clock]);
+  });
+
+  it('falls back to an empty list when the snapshot is corrupt', () => {
+    mockStorage({ 'mw.installedApps.v1': '{"not":"an array"}' });
+    expect(readCachedInstalledApps()).toEqual([]);
+
+    mockStorage({ 'mw.installedApps.v1': '{' });
+    expect(readCachedInstalledApps()).toEqual([]);
+  });
+
+  it('writes non-empty snapshots and never erases the cache with an empty list', () => {
+    writeCachedInstalledApps([gmail, clock]);
+    expect(storage.setItemSync).toHaveBeenCalledWith(
+      'mw.installedApps.v1',
+      JSON.stringify([gmail, clock])
+    );
+
+    storage.setItemSync.mockClear();
+    writeCachedInstalledApps([]);
+    expect(storage.setItemSync).not.toHaveBeenCalled();
   });
 });

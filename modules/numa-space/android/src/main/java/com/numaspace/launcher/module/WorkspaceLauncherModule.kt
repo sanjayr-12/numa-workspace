@@ -9,9 +9,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
-import android.content.pm.ResolveInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
@@ -445,43 +445,89 @@ class WorkspaceLauncherModule : Module() {
 
   private fun queryLauncherApps(): List<InstalledAppRecord> {
     val pm = context.packageManager
-    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val resolved: List<ResolveInfo> = pm.queryIntentActivities(intent, 0)
-
     val self = context.packageName
-    val seen = HashSet<String>(resolved.size)
+    val appsByPackage = LinkedHashMap<String, InstalledAppRecord>()
 
-    return resolved
-      .mapNotNull { info ->
-        val activityInfo = info.activityInfo ?: return@mapNotNull null
-        val packageName = activityInfo.packageName ?: return@mapNotNull null
-        if (packageName == self || !seen.add(packageName)) return@mapNotNull null
+    fun addApp(
+      packageName: String?,
+      activityName: String?,
+      label: CharSequence?,
+      applicationFlags: Int
+    ) {
+      val pkg = packageName?.takeIf { it.isNotEmpty() } ?: return
+      val activity = activityName?.takeIf { it.isNotEmpty() } ?: return
+      if (pkg == self || appsByPackage.containsKey(pkg)) return
 
-        val appInfo = activityInfo.applicationInfo
-        val system = (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
-          (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+      appsByPackage[pkg] = InstalledAppRecord().apply {
+        this.packageName = pkg
+        this.activityName = activity
+        this.label = label?.toString()?.trim().orEmpty().ifEmpty { pkg }
+        this.isSystem = (applicationFlags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
+          (applicationFlags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+      }
+    }
 
-        InstalledAppRecord().apply {
-          this.packageName = packageName
-          this.activityName = activityInfo.name
-          this.label = info.loadLabel(pm)?.toString()?.trim().orEmpty()
-            .ifEmpty { packageName }
-          this.isSystem = system
+    runCatching {
+      val apps = launcherApps
+      if (apps != null) {
+        for (info in apps.getActivityList(null, userHandle)) {
+          val component = info.componentName
+          val activityInfo = info.activityInfo
+          val appInfo = info.applicationInfo
+          addApp(
+            component.packageName,
+            component.className,
+            activityInfo.loadLabel(pm),
+            appInfo.flags
+          )
         }
       }
-      .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+    }
+
+    runCatching {
+      val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+      val resolved = pm.queryIntentActivities(intent, 0)
+      for (info in resolved) {
+        val activityInfo = info.activityInfo ?: continue
+        val appInfo = activityInfo.applicationInfo
+        addApp(
+          activityInfo.packageName,
+          activityInfo.name,
+          info.loadLabel(pm),
+          appInfo.flags
+        )
+      }
+    }
+
+    return appsByPackage.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
   }
 
   private suspend fun installedApps(): List<InstalledAppRecord> {
     synchronized(appsLock) { appsCache }?.let { return it }
     val job = synchronized(appsLock) {
-      appsJob ?: appContext.backgroundCoroutineScope.async {
-        queryLauncherApps()
-      }.also { appsJob = it }
+      val pending = appsJob
+      if (pending != null && pending.isActive) {
+        pending
+      } else {
+        appContext.backgroundCoroutineScope.async {
+          queryLauncherApps()
+        }.also { appsJob = it }
+      }
     }
-    val apps = job.await()
+    val apps = try {
+      job.await()
+    } catch (error: Throwable) {
+      synchronized(appsLock) {
+        if (appsJob === job) {
+          appsJob = null
+        }
+      }
+      throw error
+    }
     synchronized(appsLock) {
-      appsCache = apps
+      if (apps.isNotEmpty()) {
+        appsCache = apps
+      }
       if (appsJob === job) {
         appsJob = null
       }

@@ -1,4 +1,9 @@
-const { withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
+const {
+  AndroidConfig,
+  withAndroidManifest,
+  withAndroidStyles,
+  withDangerousMod,
+} = require('expo/config-plugins');
 const path = require('path');
 const fs = require('fs');
 
@@ -245,6 +250,22 @@ function stripForbiddenPermissionsFromVariantManifests(config) {
   ]);
 }
 
+function applySystemBarStyles(config) {
+  return withAndroidStyles(config, (configWithStyles) => {
+    configWithStyles.modResults = AndroidConfig.Styles.assignStylesValue(
+      configWithStyles.modResults,
+      {
+        add: true,
+        parent: AndroidConfig.Styles.getAppThemeGroup(),
+        name: 'android:enforceNavigationBarContrast',
+        value: 'false',
+        targetApi: 'q',
+      }
+    );
+    return configWithStyles;
+  });
+}
+
 /** @type {import('expo/config-plugins').ConfigPlugin} */
 function withLauncher(config) {
   config = withAndroidManifest(config, (configWithManifest) => {
@@ -260,6 +281,7 @@ function withLauncher(config) {
     return configWithManifest;
   });
 
+  config = applySystemBarStyles(config);
   return stripForbiddenPermissionsFromVariantManifests(config);
 }
 

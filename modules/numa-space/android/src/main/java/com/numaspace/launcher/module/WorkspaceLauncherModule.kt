@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.SearchManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.Uri
 import android.os.BatteryManager
@@ -50,6 +52,7 @@ class WorkspaceLauncherModule : Module() {
   private var batteryReceiver: BroadcastReceiver? = null
   @Volatile
   private var batteryPercentage: Int? = null
+  private var configurationCallbacks: ComponentCallbacks? = null
 
   private var appsCallback: LauncherApps.Callback? = null
   private val pendingChangedPackages = linkedSetOf<String>()
@@ -226,6 +229,16 @@ class WorkspaceLauncherModule : Module() {
         updateBatteryStatus(registration.getOrNull(), emit = false)
       }
 
+      val configCallbacks = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+          guardStatusBar()
+        }
+
+        override fun onLowMemory() {}
+      }
+      context.registerComponentCallbacks(configCallbacks)
+      configurationCallbacks = configCallbacks
+
       guardStatusBar()
     }
 
@@ -249,6 +262,8 @@ class WorkspaceLauncherModule : Module() {
       appsCallback = null
       batteryReceiver?.let { runCatching { context.unregisterReceiver(it) } }
       batteryReceiver = null
+      configurationCallbacks?.let { context.unregisterComponentCallbacks(it) }
+      configurationCallbacks = null
       releaseStatusBarGuard()
     }
 
@@ -320,8 +335,13 @@ class WorkspaceLauncherModule : Module() {
       val decorView = window.decorView
       attachStatusBarFocusGuard(decorView)
       decorView.postInvalidateOnAnimation()
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        window.isNavigationBarContrastEnforced = false
+      }
+      val nightMode = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
       WindowInsetsControllerCompat(window, decorView).apply {
         systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        isAppearanceLightNavigationBars = nightMode != Configuration.UI_MODE_NIGHT_YES
         hide(WindowInsetsCompat.Type.statusBars())
       }
     }

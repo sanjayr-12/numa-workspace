@@ -15,6 +15,7 @@ All Android-specific capability lives in `modules/numa-space/`. Do not add a sec
 - Native code changes require a rebuild and are **not** picked up by Fast Refresh. Note this in your final message rather than attempting a build.
 - Do not edit `android/` by hand. It is generated and gitignored. All native configuration changes go through `plugins/withLauncher.js` or `app.config.ts`.
 - The launcher keeps the Android status bar hidden at three layers: the `expo-status-bar` plugin sets it hidden before JS starts, `<StatusBar hidden />` holds the React state, and the native module re-hides it on foreground, Home intent, and window-focus changes. The native guard exists because JS does not re-run on those events; do not remove it.
+- The bottom system navigation bar must match the app surface: `plugins/withLauncher.js` sets `android:enforceNavigationBarContrast` false in `AppTheme`, and the native module clears the runtime contrast flag and syncs `isAppearanceLightNavigationBars` on foreground/focus and theme changes. Do not re-enable the contrast scrim or rely on the default nav bar color.
 
 ## Expo Go demo data
 

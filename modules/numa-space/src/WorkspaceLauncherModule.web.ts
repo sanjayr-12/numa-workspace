@@ -56,7 +56,7 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
   }
 
   async getBatteryStatus(): Promise<BatteryStatus> {
-    return { percentage: 100 };
+    return { percentage: 100, charging: false };
   }
 
   async requestDefaultLauncher(): Promise<void> {}

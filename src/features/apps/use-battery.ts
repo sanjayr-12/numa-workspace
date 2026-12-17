@@ -12,7 +12,11 @@ export function useBatteryStatus(): BatteryStatus | null {
       if (!active) {
         return;
       }
-      setStatus((current) => (current?.percentage === next.percentage ? current : next));
+      setStatus((current) =>
+        current?.percentage === next.percentage && current.charging === next.charging
+          ? current
+          : next
+      );
     };
 
     const subscription = addListener('onBatteryChanged', update);

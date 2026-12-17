@@ -4,7 +4,7 @@ Read this before adding a visual element, animation, screen, or interaction. `AG
 
 The product is defined by restraint. Treat visual additions as regressions unless justified.
 
-- **Motion budget: opacity only outside arrange mode.** No entrance animations, no staggered grids, no parallax. Press feedback is an opacity change. The only exceptions are in Home arrange mode: one shared native-driven shake rotation, stopped while dragging, plus the drag and settle motion of the item being rearranged and the items springing to make room. Do not extend motion to other screens or states.
+- **Motion budget: opacity only outside arrange mode.** No entrance animations, no staggered grids, no parallax. Press feedback is an opacity change. The exceptions are in Home arrange mode (one shared native-driven shake rotation, stopped while dragging, plus the drag and settle motion of the item being rearranged and the items springing to make room) and the Home charging bolt (one Reanimated opacity pulse that runs only while charging and Home page 0 is visible and active). Do not extend motion to other screens or states.
 - **No** badges, notification dots, widgets, dock, search bar on the home screen, gamification, streaks, celebratory toasts, or decorative illustrations.
 - Colors and spacing come from `src/constants/theme.ts` (`Colors`, `Spacing`). **Never hardcode a hex value or a pixel spacing in a component** — add a token instead.
 - Use `ThemedView` / `ThemedText` and `useTheme()` so light and dark mode work without per-screen logic.

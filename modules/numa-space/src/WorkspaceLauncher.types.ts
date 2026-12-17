@@ -25,6 +25,7 @@ export type LauncherStatus = {
 
 export type BatteryStatus = {
   percentage: number;
+  charging: boolean;
 };
 
 export type DefaultLauncherResultEvent = {

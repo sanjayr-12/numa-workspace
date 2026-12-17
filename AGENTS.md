@@ -114,7 +114,7 @@ __tests__/          Jest tests mirroring src/
   app drawer; Home is a single surface.
 - **Design restraint:** colors and spacing only from `src/constants/theme.ts`; every screen uses
   `Screen`/`ScreenHeader`; every interactive element has a label and 44×44 target; motion is limited
-  to Home arrange mode. See `docs/design.md`.
+  to Home arrange mode and the charging indicator. See `docs/design.md`.
 - **Performance:** no polling, `setInterval`, foreground service, wake lock, or `UsageStats`.
   Package changes are push callbacks. Animate only while visible and active. The one hourly
   foreground update check is the only polling exception. See `docs/performance.md`.

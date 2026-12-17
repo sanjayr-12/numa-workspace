@@ -30,7 +30,8 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 ## Battery
 
 - Never add polling, `setInterval`, a repeating `setTimeout`, a foreground service, a wake lock, or a `UsageStats` listener. Package changes come from `LauncherApps.Callback`, which is a push. The update banner's single hourly foreground check is the only permitted exception; clear it on background/unmount and never run it more often than hourly.
-- The Home battery percentage reads the sticky `ACTION_BATTERY_CHANGED` broadcast once and pushes `onBatteryChanged` only when the percentage changes. Never poll the battery or add a timer for it.
+- The Home battery percentage reads the sticky `ACTION_BATTERY_CHANGED` broadcast once and pushes `onBatteryChanged` only when the percentage or charging state changes. Never poll the battery or add a timer for it.
+- The charging bolt is one Reanimated opacity loop on the UI thread, created only while charging and Home page 0 is focused and active; cancel it on blur, background, or unmount. Never run it while not charging.
 - One-shot timers must be cleared on unmount, and must not arm when there is no work to wait for.
 - `expo-image` icons use `cachePolicy="memory"`. The file already lives in `cacheDir`; a disk policy makes Glide keep a second copy of every icon.
 - The Home arrange-mode shake is one shared Reanimated value loop on the UI thread, created only while editing and stopped/reset on exit or while dragging. Never create one loop per tile or row.

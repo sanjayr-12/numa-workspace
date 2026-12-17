@@ -52,6 +52,8 @@ class WorkspaceLauncherModule : Module() {
   private var batteryReceiver: BroadcastReceiver? = null
   @Volatile
   private var batteryPercentage: Int? = null
+  @Volatile
+  private var batteryCharging: Boolean? = null
   private var configurationCallbacks: ComponentCallbacks? = null
 
   private var appsCallback: LauncherApps.Callback? = null
@@ -139,8 +141,10 @@ class WorkspaceLauncherModule : Module() {
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("getBatteryStatus") {
+      val status = currentBatteryStatus()
       BatteryStatusRecord().apply {
-        percentage = currentBatteryPercentage()
+        percentage = status.first
+        charging = status.second
       }
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
@@ -293,26 +297,36 @@ class WorkspaceLauncherModule : Module() {
       context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }.getOrNull()
     val percentage = extractBatteryPercentage(intent) ?: return
+    val charging = extractBatteryCharging(intent)
     batteryPercentage = percentage
-    sendEvent("onBatteryChanged", mapOf("percentage" to percentage))
+    batteryCharging = charging
+    sendEvent("onBatteryChanged", mapOf("percentage" to percentage, "charging" to charging))
   }
 
-  private fun currentBatteryPercentage(): Int {
-    batteryPercentage?.let { return it }
+  private fun currentBatteryStatus(): Pair<Int, Boolean> {
+    val cachedPercentage = batteryPercentage
+    val cachedCharging = batteryCharging
+    if (cachedPercentage != null && cachedCharging != null) {
+      return cachedPercentage to cachedCharging
+    }
     val intent = runCatching {
       context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     }.getOrNull()
-    val percentage = extractBatteryPercentage(intent) ?: return 0
+    val percentage = extractBatteryPercentage(intent) ?: 0
+    val charging = extractBatteryCharging(intent)
     batteryPercentage = percentage
-    return percentage
+    batteryCharging = charging
+    return percentage to charging
   }
 
   private fun updateBatteryStatus(intent: Intent?, emit: Boolean) {
     val percentage = extractBatteryPercentage(intent) ?: return
-    val changed = batteryPercentage != percentage
+    val charging = extractBatteryCharging(intent)
+    val changed = batteryPercentage != percentage || batteryCharging != charging
     batteryPercentage = percentage
+    batteryCharging = charging
     if (emit && changed) {
-      sendEvent("onBatteryChanged", mapOf("percentage" to percentage))
+      sendEvent("onBatteryChanged", mapOf("percentage" to percentage, "charging" to charging))
     }
   }
 
@@ -322,6 +336,12 @@ class WorkspaceLauncherModule : Module() {
     val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
     if (level < 0 || scale <= 0) return null
     return (level * 100f / scale).roundToInt().coerceIn(0, 100)
+  }
+
+  private fun extractBatteryCharging(intent: Intent?): Boolean {
+    if (intent == null) return false
+    return intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ==
+      BatteryManager.BATTERY_STATUS_CHARGING
   }
 
   // JS StatusBar only applies on mount; dialogs and app switches can reveal the bar natively.

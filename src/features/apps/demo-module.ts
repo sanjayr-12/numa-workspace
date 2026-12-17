@@ -71,7 +71,7 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
     },
 
     async getBatteryStatus() {
-      return { percentage: 82 };
+      return { percentage: 82, charging: true };
     },
 
     async requestDefaultLauncher() {},

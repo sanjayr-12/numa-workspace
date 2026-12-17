@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
+import { BatteryIndicator } from '@/components/battery-indicator';
 import { ChallengeGate } from '@/components/challenge-gate';
 import { ClockDisplay } from '@/components/clock-display';
 import { HomeArrangeView } from '@/components/home-arrange-view';
@@ -92,6 +93,9 @@ export default function WorkspaceHomeScreen() {
     width: number;
     height: number;
   } | null>(null);
+  const [page, setPage] = useState(0);
+  const [isHomeFocused, setIsHomeFocused] = useState(false);
+  const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
 
   const interactivePressRef = useRef(0);
   const shake = useSharedValue(0);
@@ -191,6 +195,7 @@ export default function WorkspaceHomeScreen() {
       exitEditMode();
       // Home can arrive mid-swipe, before the pager reports a new settled page.
       pagerRef.current?.scrollTo({ x: 0, animated });
+      setPage(0);
       if (pageRef.current === 0) {
         return;
       }
@@ -235,6 +240,7 @@ export default function WorkspaceHomeScreen() {
     const subscription = AppState.addEventListener('change', (nextState) => {
       const prevState = appStateRef.current;
       appStateRef.current = nextState;
+      setIsAppActive(nextState === 'active');
 
       if (nextState === 'background') {
         clearHomeMenu();
@@ -309,12 +315,14 @@ export default function WorkspaceHomeScreen() {
     useCallback(() => {
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
+      setIsHomeFocused(true);
       exitEditMode();
       if (pageRef.current !== 0) {
         goToWorkspace(false);
       } else {
         clearHomeMenu();
       }
+      return () => setIsHomeFocused(false);
     }, [clearHomeMenu, exitEditMode, goToWorkspace])
   );
 
@@ -477,6 +485,7 @@ export default function WorkspaceHomeScreen() {
       const nextPage = width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0;
       const previousPage = pageRef.current;
       pageRef.current = nextPage;
+      setPage(nextPage);
       if (nextPage === 0 && previousPage !== 0) {
         Keyboard.dismiss();
         resetGate();
@@ -506,16 +515,13 @@ export default function WorkspaceHomeScreen() {
   const batteryTrailing = useMemo(
     () =>
       battery ? (
-        <ThemedText
-          type="small"
-          themeColor="textSecondary"
-          accessibilityLabel={`Battery ${battery.percentage} percent`}
-          numberOfLines={1}
-          style={styles.battery}>
-          {battery.percentage}%
-        </ThemedText>
+        <BatteryIndicator
+          percentage={battery.percentage}
+          charging={battery.charging}
+          active={isHomeFocused && isAppActive && page === 0}
+        />
       ) : undefined,
-    [battery]
+    [battery, isAppActive, isHomeFocused, page]
   );
 
   const footerSwipeUpHandlers = useSwipeUp({
@@ -757,9 +763,6 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
-  },
-  battery: {
-    fontVariant: ['tabular-nums'],
   },
   footer: {
     flexDirection: 'row',

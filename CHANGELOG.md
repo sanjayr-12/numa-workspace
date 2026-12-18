@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0 — 2026-12-18
+
+### Added
+
+- Use Open Sans across the app with bundled offline font files.
+
+### Fixed
+
+- Keep the last known app list visible after a restart instead of showing empty workspaces while packages load.
+
 ## 1.10.0 — 2026-12-17
 
 ### Added

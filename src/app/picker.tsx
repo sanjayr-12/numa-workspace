@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
-import { Radii, Spacing } from '@/constants/theme';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { InstalledApp } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
@@ -290,6 +290,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     height: 44,
+    fontFamily: Fonts.regular,
   },
   clearButton: {
     minWidth: 44,

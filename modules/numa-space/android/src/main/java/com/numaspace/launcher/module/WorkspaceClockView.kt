@@ -18,6 +18,16 @@ import expo.modules.kotlin.views.ExpoView
 class WorkspaceClockView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   override val shouldUseAndroidLayout: Boolean = true
 
+  private val clockTypeface = runCatching {
+    Typeface.createFromAsset(context.assets, CLOCK_FONT_ASSET)
+  }.getOrElse {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      Typeface.create(Typeface.SANS_SERIF, 600, false)
+    } else {
+      Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+  }
+
   private val textClock = TextClock(context).apply {
     layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
     gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -29,11 +39,7 @@ class WorkspaceClockView(context: Context, appContext: AppContext) : ExpoView(co
       letterSpacing = -0.02f
       fontFeatureSettings = "tnum"
     }
-    typeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-      Typeface.create(Typeface.SANS_SERIF, 600, false)
-    } else {
-      Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
+    typeface = clockTypeface
     // Let React Native's Pressable handle taps and press opacity cleanly.
     isClickable = false
     isFocusable = false
@@ -57,5 +63,6 @@ class WorkspaceClockView(context: Context, appContext: AppContext) : ExpoView(co
 
   companion object {
     private const val DEFAULT_FONT_SIZE_SP = 32f
+    private const val CLOCK_FONT_ASSET = "fonts/OpenSans-SemiBold.ttf"
   }
 }

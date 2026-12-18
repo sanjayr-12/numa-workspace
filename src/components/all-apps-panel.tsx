@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
-import { Grid, Radii, Spacing } from '@/constants/theme';
+import { Fonts, Grid, Radii, Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { usePagination } from '@/hooks/use-pagination';
@@ -264,6 +264,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     height: 44,
+    fontFamily: Fonts.regular,
   },
   clearButton: {
     minWidth: 44,

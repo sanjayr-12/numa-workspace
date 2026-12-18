@@ -19,7 +19,7 @@ src/
   components/                 Shared, reusable UI. No screen-specific components.
   constants/                  theme.ts (colors, spacing, fonts, metrics), sort.ts, ui-icons.ts, workspace-icons.ts.
   hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).
-assets/                       Images, monochrome workspace icons. Referenced via @/assets/*.
+assets/                       Images, monochrome workspace icons, bundled Open Sans fonts. Referenced via @/assets/*.
 docs/                         Harness knowledge base. Linked from AGENTS.md.
 __tests__/                    Jest tests mirroring src/; never shipped in the app bundle.
 ```
@@ -86,6 +86,6 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 
 - Install Expo-ecosystem packages with `pnpm exec expo install`.
 - **Do not add a dependency** for something the platform or an existing dependency already does. Before adding one, state in your final message what it replaces and why the built-in option was insufficient.
-- Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering), `expo-router` (navigation), `expo-updates` (self-hosted OTA), `expo-application` (installed version), `expo-linking` (release page), and the SDK-matched `react-native-reanimated` (4.7.1), `react-native-gesture-handler` (3.3.0), and `react-native-worklets` (0.13.0) for the Home arrange drag. There is no state library, no icon pack, no UI kit.
+- Current deliberate choices: `expo-sqlite` (persistence), `expo-image` (icon rendering), `expo-router` (navigation), `expo-updates` (self-hosted OTA), `expo-application` (installed version), `expo-linking` (release page), `expo-font` (embeds and loads the bundled Open Sans files without a remote font service), and the SDK-matched `react-native-reanimated` (4.7.1), `react-native-gesture-handler` (3.3.0), and `react-native-worklets` (0.13.0) for the Home arrange drag. There is no state library, no icon pack, no UI kit.
 - Keep `react-native-reanimated`, `react-native-gesture-handler`, and `react-native-worklets` pinned to the versions `pnpm exec expo install` resolves for the installed Expo SDK, so Expo Go and the native APK run the same native copies.
 - If you remove the last usage of a dependency, remove it from `package.json` in the same change.

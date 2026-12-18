@@ -54,6 +54,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-sqlite',
+    [
+      'expo-font',
+      {
+        fonts: [
+          './assets/fonts/OpenSans-Regular.ttf',
+          './assets/fonts/OpenSans-Medium.ttf',
+          './assets/fonts/OpenSans-SemiBold.ttf',
+          './assets/fonts/OpenSans-Bold.ttf',
+        ],
+      },
+    ],
     './plugins/withLauncher',
     [
       'expo-status-bar',

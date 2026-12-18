@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
-import { Radii, Spacing } from '@/constants/theme';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
 import {
   Challenge,
   generateChallenge,
@@ -148,6 +148,7 @@ const styles = StyleSheet.create({
     borderRadius: Radii.medium,
     paddingHorizontal: Spacing.three,
     height: 52,
+    fontFamily: Fonts.regular,
     fontSize: 18,
   },
   submit: {

@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -6,7 +7,7 @@ import { StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { addListener, isNativeAvailable, refreshWindow } from '@/features/apps/launcher';
 import { WorkspaceProvider, useWorkspaces } from '@/features/workspaces/workspace-provider';
@@ -16,8 +17,19 @@ SplashScreen.preventAutoHideAsync();
 
 const SPLASH_WATCHDOG_MS = 1500;
 
+const FONT_ASSETS = {
+  [Fonts.regular]: require('@/assets/fonts/OpenSans-Regular.ttf'),
+  [Fonts.medium]: require('@/assets/fonts/OpenSans-Medium.ttf'),
+  [Fonts.semiBold]: require('@/assets/fonts/OpenSans-SemiBold.ttf'),
+  [Fonts.bold]: require('@/assets/fonts/OpenSans-Bold.ttf'),
+};
+
+type SplashGateProps = PropsWithChildren<{
+  fontsReady: boolean;
+}>;
+
 /** Hides the splash only once the first grid can be painted, so labels never pop in. */
-function SplashGate({ children }: PropsWithChildren) {
+function SplashGate({ fontsReady, children }: SplashGateProps) {
   const { ready } = useApps();
   const { onboarded, homeApps, workspaces } = useWorkspaces();
   const hidden = useRef(false);
@@ -25,7 +37,7 @@ function SplashGate({ children }: PropsWithChildren) {
     isNativeAvailable && onboarded && (homeApps.length > 0 || workspaces.length > 0) && !ready;
 
   useEffect(() => {
-    if (hidden.current) {
+    if (hidden.current || !fontsReady) {
       return;
     }
     const hide = () => {
@@ -39,16 +51,22 @@ function SplashGate({ children }: PropsWithChildren) {
 
     const timeout = setTimeout(hide, SPLASH_WATCHDOG_MS);
     return () => clearTimeout(timeout);
-  }, [waitingForLabels]);
+  }, [fontsReady, waitingForLabels]);
+
+  if (!fontsReady) {
+    return null;
+  }
 
   return children;
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
   const router = useRouter();
   const pathname = usePathname();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
+  const fontsReady = fontsLoaded || fontError != null;
 
   useRouteRefresh(pathname, refreshWindow);
 
@@ -91,7 +109,7 @@ export default function RootLayout() {
         <ThemeProvider value={navigationTheme}>
           <WorkspaceProvider>
             <AppsProvider>
-              <SplashGate>
+              <SplashGate fontsReady={fontsReady}>
                 <Stack
                   screenOptions={{
                     headerShown: false,

@@ -7,7 +7,7 @@ import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { WorkspaceIconPicker } from '@/components/workspace-icon-picker';
-import { Radii, Spacing } from '@/constants/theme';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   input: {
+    fontFamily: Fonts.regular,
     borderRadius: Radii.medium,
     paddingHorizontal: Spacing.three,
     minHeight: 52,

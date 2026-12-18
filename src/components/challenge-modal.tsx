@@ -11,7 +11,7 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Radii, Spacing } from '@/constants/theme';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
 import {
   Challenge,
   generateChallenge,
@@ -170,6 +170,7 @@ const styles = StyleSheet.create({
     borderRadius: Radii.medium,
     paddingHorizontal: Spacing.three,
     height: 52,
+    fontFamily: Fonts.regular,
     fontSize: 18,
   },
   submit: {

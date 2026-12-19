@@ -62,6 +62,7 @@ export const Grid = {
   pickerOptionSize: 48,
   batteryIconSize: 16,
   folderTileMinHeight: 88,
+  rowChevronSize: 16,
   pageSize: 24,
 } as const;
 

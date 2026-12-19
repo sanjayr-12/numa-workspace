@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { StyleSheet, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeModal } from '@/components/challenge-modal';
 import { Screen, ScreenHeader } from '@/components/screen';
+import { SettingsRow } from '@/components/settings-row';
+import { SettingsSection } from '@/components/settings-section';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
-import { Radii, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import {
   addListener,
   getCachedLauncherStatus,
@@ -17,12 +19,10 @@ import {
 } from '@/features/apps/launcher';
 import { getAppVersion } from '@/features/updates/app-version';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
-import { useTheme } from '@/hooks/use-theme';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const theme = useTheme();
   const appVersion = getAppVersion();
 
   const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaces();
@@ -70,6 +70,20 @@ export default function SettingsScreen() {
     };
   }, [readStatus]);
 
+  const homeStatus = isDefault
+    ? 'This app is your default home screen.'
+    : isStale
+      ? 'Android lists this app as your home screen, but Home does not open it. Re-select it in Home settings.'
+      : 'This app is not your default home screen.';
+
+  const handleHomeAction = useCallback(() => {
+    if (isStale) {
+      void openHomeSettings();
+    } else {
+      requestDefaultLauncher().then(readStatus);
+    }
+  }, [isStale, readStatus]);
+
   return (
     <Screen>
       <ScreenHeader title="Settings" actionLabel="Done" onAction={() => router.back()} />
@@ -77,132 +91,86 @@ export default function SettingsScreen() {
       <ThemedScrollView
         scrollbarInsetBottom={insets.bottom}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          HOME SCREEN
-        </ThemedText>
-
-        <ThemedText type="small" themeColor="textSecondary">
-          {isDefault
-            ? 'This app is your default home screen.'
-            : isStale
-              ? 'Android lists this app as your home screen, but Home does not open it. Re-select it in Home settings.'
-              : 'This app is not your default home screen.'}
-        </ThemedText>
-
-        {isDefault ? null : (
-          <Pressable
-            onPress={() => {
-              if (isStale) {
-                void openHomeSettings();
-              } else {
-                requestDefaultLauncher().then(readStatus);
-              }
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={isStale ? 'Open Home settings' : 'Set as default home screen'}
-            style={({ pressed }) => [
-              styles.button,
-              { borderColor: theme.border },
-              pressed && styles.pressed,
-            ]}>
-            <ThemedText type="small">
-              {isStale ? 'Open Home settings' : 'Set as default'}
-            </ThemedText>
-          </Pressable>
-        )}
-
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          APPEARANCE
-        </ThemedText>
-
-        <View style={styles.switchRow}>
-          <View style={styles.switchLabel}>
-            <ThemedText type="small">Show app icons</ThemedText>
-            <ThemedText type="small" themeColor="textTertiary">
-              App names only by default. Icons cost a little load time per app.
-            </ThemedText>
-          </View>
-          <Switch
-            value={settings.showIcons}
-            onValueChange={toggleIcons}
-            accessibilityLabel="Show app icons"
-          />
-        </View>
-
-        {settings.showIcons ? (
-          <View style={styles.switchRow}>
-            <View style={styles.switchLabel}>
-              <ThemedText type="small">Greyscale icons</ThemedText>
-              <ThemedText type="small" themeColor="textTertiary">
-                Desaturates app icons to reduce visual pull.
-              </ThemedText>
-            </View>
-            <Switch
-              value={settings.greyscaleIcons}
-              onValueChange={toggleGreyscale}
-              accessibilityLabel="Greyscale icons"
+        <SettingsSection title="HOME SCREEN">
+          <SettingsRow label="Home screen" description={homeStatus} divider={!isDefault} />
+          {isDefault ? null : (
+            <SettingsRow
+              label={isStale ? 'Open Home settings' : 'Set as default'}
+              onPress={handleHomeAction}
+              accessibilityLabel={isStale ? 'Open Home settings' : 'Set as default home screen'}
             />
-          </View>
-        ) : null}
+          )}
+        </SettingsSection>
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          ALL APPS
-        </ThemedText>
-
-        <View style={styles.switchRow}>
-          <View style={styles.switchLabel}>
-            <ThemedText type="small">Disable friction</ThemedText>
-            <ThemedText type="small" themeColor="textTertiary">
-              Open All Apps directly. Turning this on requires the math question.
-            </ThemedText>
-          </View>
-          <Switch
-            value={settings.disableFriction}
-            onValueChange={handleDisableFrictionChange}
-            accessibilityLabel="Disable friction"
+        <SettingsSection title="APPEARANCE">
+          <SettingsRow
+            label="Show app icons"
+            description="App names only by default. Icons cost a little load time per app."
+            trailing={
+              <Switch
+                value={settings.showIcons}
+                onValueChange={toggleIcons}
+                accessibilityLabel="Show app icons"
+              />
+            }
+            divider={settings.showIcons}
           />
-        </View>
+          {settings.showIcons ? (
+            <SettingsRow
+              label="Greyscale icons"
+              description="Desaturates app icons to reduce visual pull."
+              trailing={
+                <Switch
+                  value={settings.greyscaleIcons}
+                  onValueChange={toggleGreyscale}
+                  accessibilityLabel="Greyscale icons"
+                />
+              }
+            />
+          ) : null}
+        </SettingsSection>
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          LEAVE WORKSPACE
-        </ThemedText>
+        <SettingsSection title="ALL APPS">
+          <SettingsRow
+            label="Disable friction"
+            description="Open All Apps directly. Turning this on requires the math question."
+            trailing={
+              <Switch
+                value={settings.disableFriction}
+                onValueChange={handleDisableFrictionChange}
+                accessibilityLabel="Disable friction"
+              />
+            }
+          />
+        </SettingsSection>
 
-        <ThemedText type="small" themeColor="textSecondary">
-          Open Android&apos;s Home settings to choose a different home screen. Your workspaces stay
-          saved and come back if you return to this app.
-        </ThemedText>
+        <SettingsSection title="LEAVE WORKSPACE">
+          <SettingsRow
+            label="Change home screen"
+            description="Choose a different home screen in Android settings. Your workspaces stay saved and come back if you return to this app."
+            onPress={openHomeSettings}
+            accessibilityLabel="Change home screen in Android settings"
+          />
+        </SettingsSection>
 
-        <Pressable
-          onPress={openHomeSettings}
-          accessibilityRole="button"
-          accessibilityLabel="Change home screen in Android settings"
-          style={({ pressed }) => [
-            styles.button,
-            { borderColor: theme.border },
-            pressed && styles.pressed,
-          ]}>
-          <ThemedText type="small">Change home screen</ThemedText>
-        </Pressable>
+        <SettingsSection title="PRIVACY">
+          <SettingsRow
+            label="On-device only"
+            description="Everything stays on this device. Workspaces and settings are stored locally, and nothing is transmitted anywhere."
+          />
+        </SettingsSection>
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          PRIVACY
-        </ThemedText>
-
-        <ThemedText type="small" themeColor="textSecondary">
-          Everything stays on this device. Workspaces and settings are stored locally, and nothing
-          is transmitted anywhere.
-        </ThemedText>
-
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
-          ABOUT
-        </ThemedText>
-
-        <ThemedText
-          type="small"
-          themeColor="textSecondary"
-          accessibilityLabel={`App version ${appVersion}`}>
-          Version {appVersion}
-        </ThemedText>
+        <SettingsSection title="ABOUT">
+          <SettingsRow
+            label="Version"
+            trailing={
+              <ThemedText type="small" themeColor="textSecondary">
+                {appVersion}
+              </ThemedText>
+            }
+            accessibilityLabel={`App version ${appVersion}`}
+          />
+        </SettingsSection>
       </ThemedScrollView>
 
       {disableFrictionVisible ? (
@@ -218,31 +186,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.four,
-    gap: Spacing.two,
-  },
-  sectionHeading: {
-    marginTop: Spacing.four,
-    letterSpacing: 1,
-  },
-  button: {
-    minHeight: 48,
-    borderRadius: Radii.medium,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.three,
-    justifyContent: 'center',
-    marginTop: Spacing.two,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    minHeight: 56,
-  },
-  switchLabel: {
-    flex: 1,
-    gap: Spacing.half,
-  },
-  pressed: {
-    opacity: 0.55,
+    gap: Spacing.four,
   },
 });

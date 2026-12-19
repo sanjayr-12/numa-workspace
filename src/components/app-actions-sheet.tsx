@@ -98,7 +98,7 @@ export function AppActionsSheet({
             showsVerticalScrollIndicator={false}>
             {!unavailable && shortcuts.length > 0 ? (
               <View style={[styles.section, { borderBottomColor: theme.border }]}>
-                <ThemedText type="small" themeColor="textTertiary" style={styles.sectionLabel}>
+                <ThemedText type="section" style={styles.sectionLabel}>
                   SHORTCUTS
                 </ThemedText>
                 {shortcuts.map((shortcut) => (
@@ -127,7 +127,7 @@ export function AppActionsSheet({
                   accessibilityLabel={`App info for ${appLabel}`}
                   style={({ pressed }) => [styles.infoRow, pressed && styles.pressed]}>
                   <ThemedText type="default">App info</ThemedText>
-                  <ThemedText type="small" themeColor="textTertiary">
+                  <ThemedText type="small" themeColor="textSecondary">
                     Uninstall, permissions, storage
                   </ThemedText>
                 </Pressable>
@@ -193,7 +193,6 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     marginBottom: Spacing.one,
-    letterSpacing: 1,
   },
   row: {
     minHeight: 48,

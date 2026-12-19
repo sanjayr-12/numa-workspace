@@ -86,7 +86,7 @@ export default function ManageWorkspaceScreen() {
         keyboardDismissMode="on-drag"
         scrollbarInsetBottom={keyboardHeight}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+        <ThemedText type="section" style={styles.sectionHeading}>
           NAME
         </ThemedText>
 
@@ -102,13 +102,13 @@ export default function ManageWorkspaceScreen() {
           accessibilityLabel="Workspace name"
         />
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+        <ThemedText type="section" style={styles.sectionHeading}>
           ICON
         </ThemedText>
 
         <WorkspaceIconPicker selected={icon} onSelect={setIcon} />
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+        <ThemedText type="section" style={styles.sectionHeading}>
           APPS
         </ThemedText>
 
@@ -130,7 +130,7 @@ export default function ManageWorkspaceScreen() {
 
         {unavailable.length > 0 ? (
           <>
-            <ThemedText type="small" themeColor="textTertiary" style={styles.note}>
+            <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
               {unavailable.length === 1
                 ? '1 app in this workspace is not installed.'
                 : `${unavailable.length} apps in this workspace are not installed.`}
@@ -149,7 +149,7 @@ export default function ManageWorkspaceScreen() {
           </>
         ) : null}
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+        <ThemedText type="section" style={styles.sectionHeading}>
           DELETE
         </ThemedText>
 
@@ -229,7 +229,6 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     marginTop: Spacing.four,
-    letterSpacing: 1,
   },
   input: {
     fontFamily: Fonts.regular,

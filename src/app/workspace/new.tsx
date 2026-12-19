@@ -45,7 +45,7 @@ export default function NewWorkspaceScreen() {
         keyboardDismissMode="on-drag"
         scrollbarInsetBottom={keyboardHeight}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+        <ThemedText type="section" style={styles.sectionHeading}>
           NAME
         </ThemedText>
 
@@ -81,7 +81,7 @@ export default function NewWorkspaceScreen() {
           ))}
         </View>
 
-        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+        <ThemedText type="section" style={styles.sectionHeading}>
           ICON
         </ThemedText>
 
@@ -118,7 +118,6 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     marginTop: Spacing.two,
-    letterSpacing: 1,
   },
   input: {
     fontFamily: Fonts.regular,

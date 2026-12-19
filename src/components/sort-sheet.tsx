@@ -45,7 +45,7 @@ const SortRow = memo(function SortRow({ option, selected, onSelect }: SortRowPro
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <View style={styles.rowText}>
         <ThemedText type="default">{option.label}</ThemedText>
-        <ThemedText type="small" themeColor="textTertiary">
+        <ThemedText type="small" themeColor="textSecondary">
           {option.description}
         </ThemedText>
       </View>
@@ -91,9 +91,7 @@ export function SortSheet({
           // Swallow taps inside the sheet so interacting with options does not dismiss it.
           onPress={() => {}}>
           <View style={styles.header}>
-            <ThemedText type="small" themeColor="textTertiary" style={styles.heading}>
-              {onArrange ? 'HOME' : 'SORT APPS'}
-            </ThemedText>
+            <ThemedText type="section">{onArrange ? 'HOME' : 'SORT APPS'}</ThemedText>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -164,7 +162,7 @@ export function SortSheet({
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.rowText}>
                   <ThemedText type="default">Arrange home</ThemedText>
-                  <ThemedText type="small" themeColor="textTertiary">
+                  <ThemedText type="small" themeColor="textSecondary">
                     Drag workspaces and apps to rearrange
                   </ThemedText>
                 </View>
@@ -193,9 +191,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.one,
-  },
-  heading: {
-    letterSpacing: 1,
   },
   closeButton: {
     minWidth: 44,

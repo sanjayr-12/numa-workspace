@@ -4,14 +4,36 @@ import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
+  type?:
+    | 'default'
+    | 'title'
+    | 'small'
+    | 'smallBold'
+    | 'section'
+    | 'subtitle'
+    | 'link'
+    | 'linkPrimary'
+    | 'code';
   themeColor?: ThemeColor;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+export function ThemedText({
+  style,
+  type = 'default',
+  themeColor,
+  accessibilityRole,
+  ...rest
+}: ThemedTextProps) {
   const theme = useTheme();
+  const role = accessibilityRole ?? (type === 'section' ? 'header' : undefined);
 
-  return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
+  return (
+    <Text
+      accessibilityRole={role}
+      style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]}
+      {...rest}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -24,6 +46,13 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bold,
     fontSize: 14,
     lineHeight: 20,
+  },
+  section: {
+    fontFamily: Fonts.bold,
+    fontSize: 14,
+    lineHeight: 20,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
   },
   default: {
     fontFamily: Fonts.medium,

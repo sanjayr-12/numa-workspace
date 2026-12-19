@@ -33,6 +33,7 @@ Rules that must not regress:
 - Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong answer issues a _new_ question rather than locking the user out — this is a speed bump, not a security control.
 - To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the screen; it consumes `Challenge` only.
 - The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly linkable `/all-apps` route. When `disableFriction` is on (the default), the panel renders without the gate.
+- All Apps search is transient: selecting an app clears the query immediately, and leaving the launcher clears it as well, so returning from a launched app always shows the full list instead of a stale search.
 - `Options` (Add apps to Home, New workspace, Settings) stays reachable from the gated screen header without solving the puzzle so Settings and leaving the launcher are never gated.
 
 The phone shortcut is exempt from every gate on purpose: emergency access must never require solving a puzzle. `openDialer` opens the default phone app's main entry point (the same screen as the system home phone icon) and falls back to `ACTION_DIAL`; it never places a call and needs no `CALL_PHONE` permission. Do not "upgrade" it to `ACTION_CALL`.

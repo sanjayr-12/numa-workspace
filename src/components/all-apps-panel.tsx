@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   FlatList,
   Pressable,
   StyleSheet,
@@ -155,17 +156,34 @@ export const AllAppsPanel = memo(function AllAppsPanel({
     resetScrollPosition();
   }, [query, resetScrollPosition]);
 
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState !== 'active') {
+        setQuery('');
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const handlePressApp = useCallback(
+    (packageName: string, event?: GestureResponderEvent) => {
+      setQuery('');
+      onPressApp(packageName, event);
+    },
+    [onPressApp]
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: AllAppsItem }) => (
       <AllAppsRow
         item={item}
         showMenuButton={activeMenuPackage === item.packageName}
-        onPress={onPressApp}
+        onPress={handlePressApp}
         onLongPress={onLongPressApp}
         onPressMenu={onPressAppMenu}
       />
     ),
-    [activeMenuPackage, onLongPressApp, onPressApp, onPressAppMenu]
+    [activeMenuPackage, handlePressApp, onLongPressApp, onPressAppMenu]
   );
 
   const listFooter = useMemo(

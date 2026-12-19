@@ -36,15 +36,24 @@ import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkspaceGrid, type WorkspaceTileItem } from '@/components/workspace-grid';
-import { sortPackages, sortWorkspaces, type SortOrder } from '@/constants/sort';
+import { getShortcutIdsForPackage } from '@/constants/launcher-items';
+import { sortWorkspaces, type SortOrder } from '@/constants/sort';
 import { Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
+import {
+  buildShortcutItemMap,
+  resolveLauncherItem,
+  resolveLauncherItems,
+  shortcutItemFromAppShortcut,
+  sortLauncherItems,
+} from '@/features/apps/launcher-items';
 import {
   addListener,
   getCachedLauncherStatus,
   isNativeAvailable,
   launchApp,
+  launchAppOrShortcut,
   NativeClockView,
   openCamera,
   openClock,
@@ -70,11 +79,13 @@ export default function WorkspaceHomeScreen() {
     homeSortOrder,
     homeWorkspaceSortOrder,
     workspaces,
+    shortcutItems,
     reorderHomeApps,
     reorderWorkspaces,
     setHomeSortOrder,
     setHomeWorkspaceSortOrder,
     removeHomeApp,
+    addHomeShortcut,
     onboarded,
     settings,
   } = useWorkspaces();
@@ -106,7 +117,7 @@ export default function WorkspaceHomeScreen() {
   const homeActions = useAppActions(appsByPackage);
   const allAppsActions = useAppActions(appsByPackage);
   const {
-    menuPackage: homeMenuPackage,
+    menuItemId: homeMenuItemId,
     target: homeTarget,
     showMenuFor: showHomeMenu,
     clearMenu: clearHomeMenu,
@@ -114,12 +125,19 @@ export default function WorkspaceHomeScreen() {
     openActions: openHomeActions,
   } = homeActions;
   const {
-    menuPackage: allAppsMenuPackage,
+    menuItemId: allAppsMenuItemId,
     target: allAppsTarget,
     showMenuFor: showAllAppsMenu,
     clearMenu: clearAllAppsMenu,
     openActions: openAllAppsActions,
   } = allAppsActions;
+  const activeActions = homeTarget ? homeActions : allAppsTarget ? allAppsActions : null;
+  const activeIsHomeSheet = Boolean(homeTarget);
+  const activeTargetPackage = activeActions?.target?.packageName ?? null;
+  const activeAddedShortcutIds = useMemo(
+    () => getShortcutIdsForPackage(homeApps, activeTargetPackage),
+    [activeTargetPackage, homeApps]
+  );
 
   const pagerRef = useRef<ScrollViewInstance>(null);
   const pageRef = useRef(0);
@@ -284,11 +302,11 @@ export default function WorkspaceHomeScreen() {
           setHomeSortVisible(false);
           return true;
         }
-        if (pageRef.current === 0 && homeMenuPackage !== null) {
+        if (pageRef.current === 0 && homeMenuItemId !== null) {
           clearHomeMenu();
           return true;
         }
-        if (pageRef.current !== 0 && allAppsMenuPackage !== null) {
+        if (pageRef.current !== 0 && allAppsMenuItemId !== null) {
           clearAllAppsMenu();
           return true;
         }
@@ -300,12 +318,12 @@ export default function WorkspaceHomeScreen() {
       });
       return () => subscription.remove();
     }, [
-      allAppsMenuPackage,
+      allAppsMenuItemId,
       clearAllAppsMenu,
       clearHomeMenu,
       exitEditMode,
       goToWorkspace,
-      homeMenuPackage,
+      homeMenuItemId,
       homeSortVisible,
       isEditing,
     ])
@@ -326,6 +344,8 @@ export default function WorkspaceHomeScreen() {
     }, [clearHomeMenu, exitEditMode, goToWorkspace])
   );
 
+  const shortcutItemsByKey = useMemo(() => buildShortcutItemMap(shortcutItems), [shortcutItems]);
+
   const workspaceTiles = useMemo<WorkspaceTileItem[]>(() => {
     const sortedWorkspaces = sortWorkspaces(workspaces, homeWorkspaceSortOrder);
     return sortedWorkspaces.map((workspace) => ({
@@ -333,50 +353,47 @@ export default function WorkspaceHomeScreen() {
       name: workspace.name,
       icon: workspace.icon,
       appCount: ready
-        ? workspace.appPackages.filter((packageName) => appsByPackage.has(packageName)).length
+        ? workspace.appPackages.filter(
+            (itemKey) =>
+              resolveLauncherItem(itemKey, appsByPackage, shortcutItemsByKey, ready) !== null
+          ).length
         : workspace.appPackages.length,
     }));
-  }, [appsByPackage, homeWorkspaceSortOrder, ready, workspaces]);
+  }, [appsByPackage, homeWorkspaceSortOrder, ready, shortcutItemsByKey, workspaces]);
 
-  const sortedHomePackages = useMemo(() => {
-    const packages = ready
-      ? homeApps.filter((packageName) => appsByPackage.has(packageName))
-      : homeApps;
-    return sortPackages(
-      packages,
-      homeSortOrder,
-      (packageName) => appsByPackage.get(packageName)?.label ?? packageName
-    );
-  }, [appsByPackage, homeApps, homeSortOrder, ready]);
+  const resolvedHomeItems = useMemo(() => {
+    const resolved = resolveLauncherItems(homeApps, appsByPackage, shortcutItemsByKey, ready);
+    return sortLauncherItems(resolved, homeSortOrder);
+  }, [appsByPackage, homeApps, homeSortOrder, ready, shortcutItemsByKey]);
 
   const homeItems = useMemo<AppGridItem[]>(
     () =>
-      sortedHomePackages.map((packageName) => {
-        const app = appsByPackage.get(packageName);
-        return {
-          packageName,
-          label: app?.label ?? null,
-          unavailable: false,
-        };
-      }),
-    [sortedHomePackages, appsByPackage]
+      resolvedHomeItems.map((item) => ({
+        itemId: item.key,
+        packageName: item.packageName,
+        shortcutId: item.shortcutId,
+        label: item.label,
+        unavailable: false,
+      })),
+    [resolvedHomeItems]
   );
 
   const handleLaunchHomeApp = useCallback(
     async (item: AppGridItem, event?: GestureResponderEvent) => {
       clearHomeMenu();
       const app = appsByPackage.get(item.packageName);
-      if (!app) {
+      if (!app && !item.shortcutId) {
         router.push('/picker');
         return;
       }
-      const launched = await launchApp(
-        app.packageName,
-        app.activityName,
+      const launched = await launchAppOrShortcut(
+        item.packageName,
+        app?.activityName ?? '',
+        item.shortcutId,
         event?.nativeEvent.pageX,
         event?.nativeEvent.pageY
       );
-      if (!launched) {
+      if (!launched && !item.shortcutId) {
         router.push('/picker');
       }
     },
@@ -385,7 +402,7 @@ export default function WorkspaceHomeScreen() {
 
   const handleLongPressHomeApp = useCallback(
     (item: AppGridItem) => {
-      showHomeMenu(item.packageName);
+      showHomeMenu(item.itemId);
     },
     [showHomeMenu]
   );
@@ -418,10 +435,24 @@ export default function WorkspaceHomeScreen() {
     if (!homeTarget) {
       return;
     }
-    const pkg = homeTarget.packageName;
+    const itemId = homeTarget.itemId;
     closeHomeActions();
-    removeHomeApp(pkg);
+    removeHomeApp(itemId);
   }, [closeHomeActions, homeTarget, removeHomeApp]);
+
+  const handleAddShortcutToHome = useCallback(
+    (shortcutId: string) => {
+      if (!activeActions?.target) {
+        return;
+      }
+      const shortcut = activeActions.shortcuts.find((candidate) => candidate.id === shortcutId);
+      if (!shortcut) {
+        return;
+      }
+      addHomeShortcut(shortcutItemFromAppShortcut(shortcut));
+    },
+    [activeActions, addHomeShortcut]
+  );
 
   const openHomePicker = useCallback(() => {
     clearHomeMenu();
@@ -550,8 +581,6 @@ export default function WorkspaceHomeScreen() {
     handleWorkspaceGridSize,
   ]);
 
-  const activeActions = homeTarget ? homeActions : allAppsTarget ? allAppsActions : null;
-  const activeIsHomeSheet = Boolean(homeTarget);
   const canSortHome = (homeApps.length >= 2 || workspaceTiles.length >= 2) && !isEditing;
 
   return (
@@ -658,7 +687,7 @@ export default function WorkspaceHomeScreen() {
                   onLongPressItem={handleLongPressHomeApp}
                   onEnterEditMode={enterEditMode}
                   interactivePressRef={interactivePressRef}
-                  activeMenuPackage={homeMenuPackage}
+                  activeMenuItemId={homeMenuItemId}
                   onPressMenu={openHomeActions}
                   emptyMessage={
                     workspaceTiles.length > 0
@@ -698,7 +727,7 @@ export default function WorkspaceHomeScreen() {
               <AllAppsPanel
                 items={apps}
                 onPressApp={handleLaunchInstalledApp}
-                activeMenuPackage={allAppsMenuPackage}
+                activeMenuPackage={allAppsMenuItemId}
                 onLongPressApp={handleLongPressInstalledApp}
                 onPressAppMenu={openAllAppsActions}
               />
@@ -731,6 +760,9 @@ export default function WorkspaceHomeScreen() {
           onOpen={activeActions.openTargetApp}
           onOpenShortcut={activeActions.openTargetShortcut}
           onOpenAppInfo={activeActions.openTargetInfo}
+          onAddShortcut={handleAddShortcutToHome}
+          shortcutDestinationLabel="Home"
+          addedShortcutIds={activeAddedShortcutIds}
           onRemove={activeIsHomeSheet ? handleRemoveFromHome : undefined}
           onClose={activeActions.closeActions}
         />

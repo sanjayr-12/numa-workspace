@@ -42,7 +42,9 @@ const BACKGROUND_EDIT_MOVE_TOLERANCE_PX = 8;
 const BACKGROUND_EDIT_INTERACTIVE_WINDOW_MS = 800;
 
 export type AppGridItem = {
+  itemId: string;
   packageName: string;
+  shortcutId?: string;
   /** `null` until the installed-app list resolves. The row shows a skeleton bar, because the raw
    *  package name used to flash before the real label arrived. */
   label: string | null;
@@ -54,10 +56,10 @@ type AppGridProps = {
   showIcons: boolean;
   onPressItem: (item: AppGridItem, event?: GestureResponderEvent) => void;
   onLongPressItem: (item: AppGridItem) => void;
-  onReorder?: (orderedPackages: string[]) => void;
+  onReorder?: (orderedIds: string[]) => void;
   onDragStart?: () => void;
   onDragActiveChange?: (active: boolean) => void;
-  activeMenuPackage?: string | null;
+  activeMenuItemId?: string | null;
   onPressMenu?: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
@@ -88,7 +90,7 @@ type AppRowProps = {
   onPressMenu?: (item: AppGridItem) => void;
 };
 
-const DragPackageContext = createContext<string | null>(null);
+const DragItemContext = createContext<string | null>(null);
 
 type DragCellProps = ComponentProps<
   NonNullable<FlatListProps<AppGridItem>['CellRendererComponent']>
@@ -102,9 +104,9 @@ const DragCell = memo(function DragCell({
   children,
   ...rest
 }: DragCellProps) {
-  const draggingPackage = useContext(DragPackageContext);
+  const draggingItemId = useContext(DragItemContext);
   const candidate = item as AppGridItem | undefined;
-  const isDragging = draggingPackage !== null && candidate?.packageName === draggingPackage;
+  const isDragging = draggingItemId !== null && candidate?.itemId === draggingItemId;
 
   return (
     <View {...rest} style={[style, isDragging ? styles.draggingCell : styles.idleCell]}>
@@ -191,7 +193,7 @@ const AppRow = memo(function AppRow({
         accessibilityRole="button"
         accessibilityLabel={
           item.label
-            ? `${item.label}${item.unavailable ? ', unavailable' : ''}${editing ? ', rearrange mode' : ''}`
+            ? `${item.label}${item.shortcutId ? ', shortcut' : ''}${item.unavailable ? ', unavailable' : ''}${editing ? ', rearrange mode' : ''}`
             : 'Loading app'
         }
         accessibilityHint={editing ? 'Drag to rearrange' : undefined}
@@ -247,7 +249,7 @@ const AppRow = memo(function AppRow({
 });
 
 function keyExtractor(item: AppGridItem): string {
-  return item.packageName;
+  return item.itemId;
 }
 
 function getItemLayout(_: ArrayLike<AppGridItem> | null | undefined, index: number) {
@@ -262,7 +264,7 @@ export const AppGrid = memo(function AppGrid({
   onReorder,
   onDragStart,
   onDragActiveChange,
-  activeMenuPackage,
+  activeMenuItemId,
   onPressMenu,
   emptyMessage,
   onPressEmpty,
@@ -394,23 +396,23 @@ export const AppGrid = memo(function AppGrid({
   }, [scrollbarProps.onScrollToOffset]);
 
   const handleCommitOrder = useCallback(
-    (orderedVisiblePackages: string[]) => {
+    (orderedVisibleIds: string[]) => {
       if (!onReorder) {
         return;
       }
-      if (orderedVisiblePackages.length < items.length) {
-        const tail = items.slice(orderedVisiblePackages.length).map((item) => item.packageName);
-        onReorder([...orderedVisiblePackages, ...tail]);
+      if (orderedVisibleIds.length < items.length) {
+        const tail = items.slice(orderedVisibleIds.length).map((item) => item.itemId);
+        onReorder([...orderedVisibleIds, ...tail]);
         return;
       }
-      onReorder(orderedVisiblePackages);
+      onReorder(orderedVisibleIds);
     },
     [items, onReorder]
   );
 
   const handleTapWithoutDrag = useCallback(
-    (packageName: string) => {
-      const target = items.find((item) => item.packageName === packageName);
+    (itemId: string) => {
+      const target = items.find((item) => item.itemId === itemId);
       if (target) {
         onLongPressItem(target);
       }
@@ -419,7 +421,7 @@ export const AppGrid = memo(function AppGrid({
   );
 
   const {
-    dragPackage,
+    dragItemId,
     dragIndex,
     targetIndex,
     hasMoved,
@@ -448,7 +450,7 @@ export const AppGrid = memo(function AppGrid({
         return;
       }
       measureBounds();
-      startArmed(item.packageName);
+      startArmed(item.itemId);
     },
     [dragLocked, interactivePressRef, measureBounds, startArmed]
   );
@@ -462,7 +464,7 @@ export const AppGrid = memo(function AppGrid({
     }
   }, [interactivePressRef, onReorder, releaseIfUnmoved]);
 
-  const swipeUpEnabled = !dragPackage && !dragLocked && !editing && (!hasOverflow || atBottom);
+  const swipeUpEnabled = !dragItemId && !dragLocked && !editing && (!hasOverflow || atBottom);
   const swipeUpHandlers = useSwipeUp({
     onSwipeUp,
     enabled: swipeUpEnabled,
@@ -488,7 +490,7 @@ export const AppGrid = memo(function AppGrid({
     (item: AppGridItem) => {
       if (onReorder) {
         measureBounds();
-        startArmed(item.packageName);
+        startArmed(item.itemId);
       } else {
         onLongPressItem(item);
       }
@@ -498,7 +500,7 @@ export const AppGrid = memo(function AppGrid({
 
   const renderItem = useCallback(
     ({ item, index }: { item: AppGridItem; index: number }) => {
-      const isDragging = dragPackage === item.packageName;
+      const isDragging = dragItemId === item.itemId;
       let shiftY = 0;
       if (dragIndex >= 0 && targetIndex >= 0 && !isDragging) {
         if (dragIndex < targetIndex && index > dragIndex && index <= targetIndex) {
@@ -512,9 +514,7 @@ export const AppGrid = memo(function AppGrid({
         <AppRow
           item={item}
           showIcons={showIcons}
-          showMenuButton={
-            !editing && activeMenuPackage === item.packageName && !(isDragging && hasMoved)
-          }
+          showMenuButton={!editing && activeMenuItemId === item.itemId && !(isDragging && hasMoved)}
           isDragging={isDragging}
           shiftY={shiftY}
           dragTranslateY={dragTranslateY}
@@ -529,9 +529,9 @@ export const AppGrid = memo(function AppGrid({
       );
     },
     [
-      activeMenuPackage,
+      activeMenuItemId,
       dragIndex,
-      dragPackage,
+      dragItemId,
       dragTranslateY,
       editing,
       handleRowLongPress,
@@ -585,7 +585,7 @@ export const AppGrid = memo(function AppGrid({
   }
 
   return (
-    <DragPackageContext.Provider value={dragPackage}>
+    <DragItemContext.Provider value={dragItemId}>
       <View
         style={styles.container}
         onLayout={handleLayout}
@@ -602,14 +602,14 @@ export const AppGrid = memo(function AppGrid({
           <Animated.FlatList
             ref={listRef}
             data={visibleItems}
-            extraData={`${activeMenuPackage ?? ''}-${dragPackage ?? ''}-${dragIndex}-${targetIndex}-${hasMoved ? 1 : 0}`}
+            extraData={`${activeMenuItemId ?? ''}-${dragItemId ?? ''}-${dragIndex}-${targetIndex}-${hasMoved ? 1 : 0}`}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
             CellRendererComponent={onReorder ? DragCell : undefined}
             getItemLayout={header ? undefined : getItemLayout}
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
-            scrollEnabled={!dragPackage && !dragLocked && (onSwipeUp ? hasOverflow : true)}
+            scrollEnabled={!dragItemId && !dragLocked && (onSwipeUp ? hasOverflow : true)}
             scrollEventThrottle={16}
             onContentSizeChange={onListContentSizeChange}
             onScroll={handleScroll}
@@ -641,7 +641,7 @@ export const AppGrid = memo(function AppGrid({
           <Scrollbar {...scrollbarProps} />
         </View>
       </View>
-    </DragPackageContext.Provider>
+    </DragItemContext.Provider>
   );
 });
 

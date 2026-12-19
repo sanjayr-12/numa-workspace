@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   getAppShortcuts,
-  launchApp,
+  launchAppOrShortcut,
   openAppInfo,
   startAppShortcut,
   type AppShortcut,
@@ -10,19 +10,30 @@ import {
 } from './launcher';
 
 export type ActionTarget = {
+  itemId: string;
   packageName: string;
+  shortcutId?: string;
   label: string;
+  unavailable?: boolean;
+};
+
+export type ActionableItem = {
+  id?: string;
+  packageName: string;
+  shortcutId?: string;
+  label: string | null;
   unavailable?: boolean;
 };
 
 const EMPTY_SHORTCUTS: AppShortcut[] = [];
 
 export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
-  const [menuPackage, setMenuPackage] = useState<string | null>(null);
+  const [menuItemId, setMenuItemId] = useState<string | null>(null);
   const [target, setTarget] = useState<ActionTarget | null>(null);
   const [shortcuts, setShortcuts] = useState<AppShortcut[]>(EMPTY_SHORTCUTS);
 
-  const targetPackage = target && !target.unavailable ? target.packageName : null;
+  const targetPackage =
+    target && !target.unavailable && !target.shortcutId ? target.packageName : null;
 
   useEffect(() => {
     if (!targetPackage) {
@@ -41,35 +52,34 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
     };
   }, [targetPackage]);
 
-  const showMenuFor = useCallback((packageName: string) => {
-    setMenuPackage(packageName);
+  const showMenuFor = useCallback((itemId: string) => {
+    setMenuItemId(itemId);
   }, []);
 
   const clearMenu = useCallback(() => {
-    setMenuPackage(null);
+    setMenuItemId(null);
     setTarget(null);
     setShortcuts(EMPTY_SHORTCUTS);
   }, []);
 
-  const openActions = useCallback(
-    (item: { packageName: string; label: string | null; unavailable?: boolean }) => {
-      if (!item.label) {
-        return;
-      }
-      setShortcuts(EMPTY_SHORTCUTS);
-      setTarget({
-        packageName: item.packageName,
-        label: item.label,
-        unavailable: item.unavailable,
-      });
-    },
-    []
-  );
+  const openActions = useCallback((item: ActionableItem) => {
+    if (!item.label) {
+      return;
+    }
+    setShortcuts(EMPTY_SHORTCUTS);
+    setTarget({
+      itemId: item.id ?? item.packageName,
+      packageName: item.packageName,
+      shortcutId: item.shortcutId,
+      label: item.label,
+      unavailable: item.unavailable,
+    });
+  }, []);
 
   const closeActions = useCallback(() => {
     setTarget(null);
     setShortcuts(EMPTY_SHORTCUTS);
-    setMenuPackage(null);
+    setMenuItemId(null);
   }, []);
 
   const openTargetApp = useCallback(async () => {
@@ -77,11 +87,12 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
       return;
     }
     const app = appsByPackage.get(target.packageName);
+    const { packageName, shortcutId } = target;
     closeActions();
-    if (!app) {
+    if (!shortcutId && !app) {
       return;
     }
-    await launchApp(app.packageName, app.activityName);
+    await launchAppOrShortcut(packageName, app?.activityName ?? '', shortcutId);
   }, [appsByPackage, closeActions, target]);
 
   const openTargetShortcut = useCallback(
@@ -108,7 +119,7 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
 
   return useMemo(
     () => ({
-      menuPackage,
+      menuItemId,
       target,
       shortcuts,
       showMenuFor,
@@ -120,7 +131,7 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
       openTargetInfo,
     }),
     [
-      menuPackage,
+      menuItemId,
       target,
       shortcuts,
       showMenuFor,

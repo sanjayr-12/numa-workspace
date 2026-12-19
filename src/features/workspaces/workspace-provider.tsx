@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react';
 
+import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
 import type { SortOrder } from '@/constants/sort';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 
@@ -19,11 +20,13 @@ import {
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
+  readShortcutItems,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
   writeOnboarded,
   writeSettings,
+  writeShortcutItems,
   writeWorkspaces,
 } from './repository';
 import { Settings, Workspace } from './types';
@@ -33,6 +36,7 @@ type WorkspaceState = {
   homeSortOrder: SortOrder;
   homeWorkspaceSortOrder: SortOrder;
   workspaces: Workspace[];
+  shortcutItems: ShortcutItem[];
   settings: Settings;
   onboarded: boolean;
 };
@@ -51,6 +55,8 @@ type Action =
   | { type: 'reorderWorkspaceApps'; id: string; appPackages: string[] }
   | { type: 'setWorkspaceSortOrder'; id: string; sortOrder: SortOrder }
   | { type: 'removeWorkspaceApp'; id: string; packageName: string }
+  | { type: 'addHomeShortcut'; shortcut: ShortcutItem }
+  | { type: 'addWorkspaceShortcut'; workspaceId: string; shortcut: ShortcutItem }
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'toggleDisableFriction' }
@@ -74,12 +80,46 @@ function persist(next: WorkspaceState, previous: WorkspaceState | null): void {
   if (!previous || next.workspaces !== previous.workspaces) {
     writeWorkspaces(next.workspaces);
   }
+  if (!previous || next.shortcutItems !== previous.shortcutItems) {
+    writeShortcutItems(next.shortcutItems);
+  }
   if (!previous || next.settings !== previous.settings) {
     writeSettings(next.settings);
   }
   if (!previous || next.onboarded !== previous.onboarded) {
     writeOnboarded(next.onboarded);
   }
+}
+
+function upsertShortcutItem(items: ShortcutItem[], shortcut: ShortcutItem): ShortcutItem[] {
+  const key = shortcutItemKey(shortcut.packageName, shortcut.shortcutId);
+  const index = items.findIndex(
+    (item) => shortcutItemKey(item.packageName, item.shortcutId) === key
+  );
+  if (index === -1) {
+    return [...items, shortcut];
+  }
+  if (items[index].label === shortcut.label) {
+    return items;
+  }
+  const next = items.slice();
+  next[index] = shortcut;
+  return next;
+}
+
+function pruneShortcutItems(
+  items: ShortcutItem[],
+  homeApps: readonly string[],
+  workspaces: readonly Workspace[]
+): ShortcutItem[] {
+  const used = new Set<string>(homeApps);
+  for (const workspace of workspaces) {
+    for (const itemKey of workspace.appPackages) {
+      used.add(itemKey);
+    }
+  }
+  const next = items.filter((item) => used.has(shortcutItemKey(item.packageName, item.shortcutId)));
+  return next.length === items.length ? items : next;
 }
 
 const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
@@ -111,9 +151,11 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       if (!state.workspaces.some((workspace) => workspace.id === action.id)) {
         return state;
       }
+      const workspaces = state.workspaces.filter((workspace) => workspace.id !== action.id);
       return {
         ...state,
-        workspaces: state.workspaces.filter((workspace) => workspace.id !== action.id),
+        workspaces,
+        shortcutItems: pruneShortcutItems(state.shortcutItems, state.homeApps, workspaces),
       };
     }
     case 'reorderWorkspaces': {
@@ -144,6 +186,11 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       return {
         ...state,
         homeApps: action.appPackages,
+        shortcutItems: pruneShortcutItems(
+          state.shortcutItems,
+          action.appPackages,
+          state.workspaces
+        ),
       };
     }
     case 'reorderHomeApps': {
@@ -178,9 +225,11 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       if (!state.homeApps.includes(action.packageName)) {
         return state;
       }
+      const homeApps = state.homeApps.filter((name) => name !== action.packageName);
       return {
         ...state,
-        homeApps: state.homeApps.filter((name) => name !== action.packageName),
+        homeApps,
+        shortcutItems: pruneShortcutItems(state.shortcutItems, homeApps, state.workspaces),
       };
     }
     case 'setApps': {
@@ -188,11 +237,13 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       if (!target || samePackages(target.appPackages, action.appPackages)) {
         return state;
       }
+      const workspaces = state.workspaces.map((workspace) =>
+        workspace.id === action.id ? { ...workspace, appPackages: action.appPackages } : workspace
+      );
       return {
         ...state,
-        workspaces: state.workspaces.map((workspace) =>
-          workspace.id === action.id ? { ...workspace, appPackages: action.appPackages } : workspace
-        ),
+        workspaces,
+        shortcutItems: pruneShortcutItems(state.shortcutItems, state.homeApps, workspaces),
       };
     }
     case 'reorderWorkspaceApps': {
@@ -229,17 +280,47 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       if (!target || !target.appPackages.includes(action.packageName)) {
         return state;
       }
+      const workspaces = state.workspaces.map((workspace) =>
+        workspace.id === action.id
+          ? {
+              ...workspace,
+              appPackages: workspace.appPackages.filter((name) => name !== action.packageName),
+            }
+          : workspace
+      );
       return {
         ...state,
-        workspaces: state.workspaces.map((workspace) =>
-          workspace.id === action.id
-            ? {
-                ...workspace,
-                appPackages: workspace.appPackages.filter((name) => name !== action.packageName),
-              }
-            : workspace
-        ),
+        workspaces,
+        shortcutItems: pruneShortcutItems(state.shortcutItems, state.homeApps, workspaces),
       };
+    }
+    case 'addHomeShortcut': {
+      const key = shortcutItemKey(action.shortcut.packageName, action.shortcut.shortcutId);
+      const homeApps = state.homeApps.includes(key) ? state.homeApps : [...state.homeApps, key];
+      const shortcutItems = upsertShortcutItem(state.shortcutItems, action.shortcut);
+      if (homeApps === state.homeApps && shortcutItems === state.shortcutItems) {
+        return state;
+      }
+      return { ...state, homeApps, shortcutItems };
+    }
+    case 'addWorkspaceShortcut': {
+      const target = state.workspaces.find((workspace) => workspace.id === action.workspaceId);
+      if (!target) {
+        return state;
+      }
+      const key = shortcutItemKey(action.shortcut.packageName, action.shortcut.shortcutId);
+      const workspaces = target.appPackages.includes(key)
+        ? state.workspaces
+        : state.workspaces.map((workspace) =>
+            workspace.id === action.workspaceId
+              ? { ...workspace, appPackages: [...workspace.appPackages, key] }
+              : workspace
+          );
+      const shortcutItems = upsertShortcutItem(state.shortcutItems, action.shortcut);
+      if (workspaces === state.workspaces && shortcutItems === state.shortcutItems) {
+        return state;
+      }
+      return { ...state, workspaces, shortcutItems };
     }
     case 'toggleIcons': {
       return {
@@ -277,8 +358,17 @@ function createInitialState(): WorkspaceState {
     readInitialWorkspacesAndHomeApps();
   const settings = readSettings();
   const onboarded = readOnboarded();
+  const shortcutItems = readShortcutItems();
 
-  return { homeApps, homeSortOrder, homeWorkspaceSortOrder, workspaces, settings, onboarded };
+  return {
+    homeApps,
+    homeSortOrder,
+    homeWorkspaceSortOrder,
+    workspaces,
+    shortcutItems,
+    settings,
+    onboarded,
+  };
 }
 
 type WorkspaceContextValue = WorkspaceState & {
@@ -295,6 +385,8 @@ type WorkspaceContextValue = WorkspaceState & {
   reorderWorkspaceApps: (id: string, appPackages: string[]) => void;
   setWorkspaceSortOrder: (id: string, sortOrder: SortOrder) => void;
   removeWorkspaceApp: (id: string, packageName: string) => void;
+  addHomeShortcut: (shortcut: ShortcutItem) => void;
+  addWorkspaceShortcut: (workspaceId: string, shortcut: ShortcutItem) => void;
   toggleIcons: () => void;
   toggleGreyscale: () => void;
   toggleDisableFriction: () => void;
@@ -381,6 +473,14 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'removeWorkspaceApp', id, packageName });
   }, []);
 
+  const addHomeShortcut = useCallback((shortcut: ShortcutItem) => {
+    dispatch({ type: 'addHomeShortcut', shortcut });
+  }, []);
+
+  const addWorkspaceShortcut = useCallback((workspaceId: string, shortcut: ShortcutItem) => {
+    dispatch({ type: 'addWorkspaceShortcut', workspaceId, shortcut });
+  }, []);
+
   const toggleIcons = useCallback(() => {
     dispatch({ type: 'toggleIcons' });
   }, []);
@@ -405,6 +505,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       homeSortOrder: state.homeSortOrder,
       homeWorkspaceSortOrder: state.homeWorkspaceSortOrder,
       workspaces: state.workspaces,
+      shortcutItems: state.shortcutItems,
       settings: state.settings,
       onboarded: state.onboarded,
       createWorkspace,
@@ -420,6 +521,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       reorderWorkspaceApps,
       setWorkspaceSortOrder,
       removeWorkspaceApp,
+      addHomeShortcut,
+      addWorkspaceShortcut,
       toggleIcons,
       toggleGreyscale,
       toggleDisableFriction,
@@ -430,6 +533,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       state.homeSortOrder,
       state.homeWorkspaceSortOrder,
       state.workspaces,
+      state.shortcutItems,
       state.settings,
       state.onboarded,
       createWorkspace,
@@ -445,6 +549,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       reorderWorkspaceApps,
       setWorkspaceSortOrder,
       removeWorkspaceApp,
+      addHomeShortcut,
+      addWorkspaceShortcut,
       toggleIcons,
       toggleGreyscale,
       toggleDisableFriction,

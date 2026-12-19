@@ -11,15 +11,15 @@ const AUTO_SCROLL_STEP_PX = 12;
 const AUTO_SCROLL_THROTTLE_MS = 24;
 
 type DragItem = {
-  packageName: string;
+  itemId: string;
 };
 
 type UseDragReorderOptions<T extends DragItem> = {
   items: readonly T[];
   rowHeight: number;
   enabled: boolean;
-  onCommitOrder: (orderedPackages: string[]) => void;
-  onTapWithoutDrag?: (packageName: string) => void;
+  onCommitOrder: (orderedIds: string[]) => void;
+  onTapWithoutDrag?: (itemId: string) => void;
   onDragStart?: () => void;
   onArmChange?: (armed: boolean) => void;
   getBounds?: () => {
@@ -35,7 +35,7 @@ type DragInternalState<T extends DragItem> = {
   active: boolean;
   captured: boolean;
   dragged: boolean;
-  packageName: string;
+  itemId: string;
   startIndex: number;
   targetIndex: number;
   anchorPageX: number;
@@ -44,12 +44,12 @@ type DragInternalState<T extends DragItem> = {
   lastAutoScrollMs: number;
 };
 
-function movePackageOrder<T extends DragItem>(
+function moveItemOrder<T extends DragItem>(
   list: readonly T[],
   fromIndex: number,
   toIndex: number
 ): string[] {
-  const next = list.map((item) => item.packageName);
+  const next = list.map((item) => item.itemId);
   const [moved] = next.splice(fromIndex, 1);
   if (moved !== undefined) {
     next.splice(toIndex, 0, moved);
@@ -67,7 +67,7 @@ export function useDragReorder<T extends DragItem>({
   onArmChange,
   getBounds,
 }: UseDragReorderOptions<T>) {
-  const [dragPackage, setDragPackage] = useState<string | null>(null);
+  const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState(-1);
   const [targetIndex, setTargetIndex] = useState(-1);
   const [hasMoved, setHasMoved] = useState(false);
@@ -88,7 +88,7 @@ export function useDragReorder<T extends DragItem>({
     active: false,
     captured: false,
     dragged: false,
-    packageName: '',
+    itemId: '',
     startIndex: -1,
     targetIndex: -1,
     anchorPageX: 0,
@@ -127,20 +127,20 @@ export function useDragReorder<T extends DragItem>({
     current.active = false;
     current.captured = false;
     current.dragged = false;
-    current.packageName = '';
+    current.itemId = '';
     current.startIndex = -1;
     current.targetIndex = -1;
     current.items = [];
 
     dragTranslateY.setValue(0);
-    setDragPackage(null);
+    setDragItemId(null);
     setDragIndex(-1);
     setTargetIndex(-1);
     setHasMoved(false);
     onArmChangeRef.current?.(false);
 
     if (dragged && fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
-      onCommitOrderRef.current(movePackageOrder(dragList, fromIndex, toIndex));
+      onCommitOrderRef.current(moveItemOrder(dragList, fromIndex, toIndex));
     }
   }, [dragTranslateY]);
 
@@ -267,16 +267,16 @@ export function useDragReorder<T extends DragItem>({
   }, [finishInteraction]);
 
   const startArmed = useCallback(
-    (packageName: string) => {
+    (itemId: string) => {
       if (!enabledRef.current) {
-        onTapWithoutDragRef.current?.(packageName);
+        onTapWithoutDragRef.current?.(itemId);
         return;
       }
 
       const list = itemsRef.current;
-      const index = list.findIndex((item) => item.packageName === packageName);
+      const index = list.findIndex((item) => item.itemId === itemId);
       if (index === -1 || list.length < 2) {
-        onTapWithoutDragRef.current?.(packageName);
+        onTapWithoutDragRef.current?.(itemId);
         return;
       }
 
@@ -285,7 +285,7 @@ export function useDragReorder<T extends DragItem>({
         active: true,
         captured: false,
         dragged: false,
-        packageName,
+        itemId,
         startIndex: index,
         targetIndex: index,
         anchorPageX: lastTouchRef.current.pageX,
@@ -293,18 +293,18 @@ export function useDragReorder<T extends DragItem>({
         items: [...list],
         lastAutoScrollMs: 0,
       };
-      setDragPackage(packageName);
+      setDragItemId(itemId);
       setDragIndex(index);
       setTargetIndex(index);
       setHasMoved(false);
       onArmChangeRef.current?.(true);
-      onTapWithoutDragRef.current?.(packageName);
+      onTapWithoutDragRef.current?.(itemId);
     },
     [dragTranslateY]
   );
 
   return {
-    dragPackage,
+    dragItemId,
     dragIndex,
     targetIndex,
     hasMoved,

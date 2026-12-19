@@ -9,6 +9,7 @@ import {
 } from '@/constants/workspace-icons';
 
 import type { InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
+import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
 
 import { Settings, Workspace } from './types';
 
@@ -21,6 +22,7 @@ const KEY_SETTINGS = 'mw.settings.v1';
 const KEY_ONBOARDED = 'mw.onboarded.v1';
 const KEY_SETTINGS_VERSION = 'mw.settingsVersion.v1';
 const KEY_INSTALLED_APPS = 'mw.installedApps.v1';
+const KEY_SHORTCUT_ITEMS = 'mw.shortcutItems.v1';
 
 // v2 made greyscale the default. v3 hides icons by default — the workspace is a list of names,
 // and icons only load when the user asks for them. v4 disables friction by default so All Apps
@@ -258,6 +260,63 @@ function normalizeInstalledApp(value: unknown): InstalledApp | null {
     activityName: candidate.activityName,
     label: candidate.label,
     isSystem: candidate.isSystem,
+  };
+}
+
+export function readShortcutItems(): ShortcutItem[] {
+  const raw = Storage.getItemSync(KEY_SHORTCUT_ITEMS);
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const items: ShortcutItem[] = [];
+    const seen = new Set<string>();
+    for (const value of parsed) {
+      const item = normalizeShortcutItem(value);
+      if (!item) {
+        continue;
+      }
+      const key = shortcutItemKey(item.packageName, item.shortcutId);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      items.push(item);
+    }
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+export function writeShortcutItems(items: readonly ShortcutItem[]): void {
+  Storage.setItemSync(KEY_SHORTCUT_ITEMS, JSON.stringify(items));
+}
+
+function normalizeShortcutItem(value: unknown): ShortcutItem | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const candidate = value as Partial<ShortcutItem>;
+  if (
+    typeof candidate.packageName !== 'string' ||
+    candidate.packageName.length === 0 ||
+    typeof candidate.shortcutId !== 'string' ||
+    candidate.shortcutId.length === 0 ||
+    typeof candidate.label !== 'string' ||
+    candidate.label.length === 0
+  ) {
+    return null;
+  }
+  return {
+    packageName: candidate.packageName,
+    shortcutId: candidate.shortcutId,
+    label: candidate.label,
   };
 }
 

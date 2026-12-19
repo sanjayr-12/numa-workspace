@@ -12,7 +12,7 @@ import { useTheme } from '@/hooks/use-theme';
 type ArrangeAppListProps = {
   items: AppGridItem[];
   showIcons: boolean;
-  onReorder: (orderedPackages: string[]) => void;
+  onReorder: (orderedIds: string[]) => void;
   onDragActiveChange: (active: boolean) => void;
   shake: SharedValue<number>;
 };
@@ -25,7 +25,7 @@ export const ArrangeAppList = memo(function ArrangeAppList({
   shake,
 }: ArrangeAppListProps) {
   const theme = useTheme();
-  const ids = useMemo(() => items.map((item) => item.packageName), [items]);
+  const ids = useMemo(() => items.map((item) => item.itemId), [items]);
   const count = items.length;
   const height = count * APP_ROW_HEIGHT;
   const {
@@ -115,7 +115,7 @@ export const ArrangeAppList = memo(function ArrangeAppList({
       <View style={[styles.container, { height }]}>
         {items.map((item, index) => (
           <ArrangeAppRow
-            key={item.packageName}
+            key={item.itemId}
             item={item}
             index={index}
             showIcons={showIcons}

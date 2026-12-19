@@ -10,6 +10,7 @@ import { WorkspaceIconPicker } from '@/components/workspace-icon-picker';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { useApps } from '@/features/apps/apps-provider';
+import { isLauncherItemAvailable } from '@/features/apps/launcher-items';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
@@ -34,7 +35,9 @@ export default function ManageWorkspaceScreen() {
     if (!workspace) {
       return [];
     }
-    return workspace.appPackages.filter((packageName) => !appsByPackage.has(packageName));
+    return workspace.appPackages.filter(
+      (itemKey) => !isLauncherItemAvailable(itemKey, appsByPackage)
+    );
   }, [workspace, appsByPackage]);
 
   if (!workspace) {
@@ -61,10 +64,9 @@ export default function ManageWorkspaceScreen() {
   };
 
   const removeUnavailable = () => {
-    const known = new Set(appsByPackage.keys());
     setWorkspaceApps(
       workspace.id,
-      workspace.appPackages.filter((packageName) => known.has(packageName))
+      workspace.appPackages.filter((itemKey) => isLauncherItemAvailable(itemKey, appsByPackage))
     );
   };
 

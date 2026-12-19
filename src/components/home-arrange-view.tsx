@@ -14,7 +14,7 @@ type HomeArrangeViewProps = {
   apps: AppGridItem[];
   showIcons: boolean;
   onReorderWorkspaces: (orderedIds: string[]) => void;
-  onReorderApps: (orderedPackages: string[]) => void;
+  onReorderApps: (orderedIds: string[]) => void;
   onWorkspaceDragActiveChange: (active: boolean) => void;
   onAppDragActiveChange: (active: boolean) => void;
   shake: SharedValue<number>;

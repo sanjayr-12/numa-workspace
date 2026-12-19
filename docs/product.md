@@ -10,6 +10,8 @@ Home shows the user's created workspace folders as a monochrome grid (`2` column
 
 The installed-app index is hydrated from the last successful snapshot before the first frame, so a process restart or low-memory kill never shows empty workspaces or `0 apps` while packages resolve. A new or changed app list replaces the snapshot only when the native scan returns a non-empty result; empty or failed scans leave the cached apps visible and recover through the native package callbacks or the next foreground.
 
+App shortcuts can be pinned as separate items alongside apps. In an app's options sheet, the plus button beside a shortcut pins it to Home or to the current workspace; the same sheet launches, removes, and exposes app info for pinned shortcuts. Pinned shortcuts can be reordered with apps in Home arrange mode and in workspace folders, and disappear with a stale parent app through the same unavailable-item flow as apps.
+
 Long-pressing a blank area of Home enters arrange mode: every workspace tile and home app row shakes, and each can be dragged within its own section. Arrange mode is a dedicated absolute-positioned view, not the normal grid/list: the dragged tile or row follows the pointer on the UI thread and the others spring into their new slots. Workspaces reorder only inside the workspace grid; home apps reorder only inside the app list, so the two surfaces never mix. The Home sort button opens a sheet with separate `Apps` and `Workspaces` tabs, each with its own persisted sort order; the sheet's `Arrange home` row is the accessible entry point. Tap `Done` or press Back to leave.
 
 Two deliberate paths leave the Home surface:

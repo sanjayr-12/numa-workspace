@@ -4,8 +4,10 @@ import {
   readCachedInstalledApps,
   readInitialWorkspacesAndHomeApps,
   readSettings,
+  readShortcutItems,
   writeCachedInstalledApps,
   writeHomeWorkspaceSortOrder,
+  writeShortcutItems,
 } from '@/features/workspaces/repository';
 
 jest.mock('expo-sqlite/kv-store', () => ({
@@ -251,5 +253,43 @@ describe('installed apps snapshot', () => {
     storage.setItemSync.mockClear();
     writeCachedInstalledApps([]);
     expect(storage.setItemSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('shortcut item metadata', () => {
+  const compose = {
+    packageName: 'com.example.mail',
+    shortcutId: 'compose',
+    label: 'Compose',
+  };
+
+  it('reads valid shortcuts and drops malformed or duplicate entries', () => {
+    mockStorage({
+      'mw.shortcutItems.v1': JSON.stringify([
+        compose,
+        { packageName: 'com.example.broken', shortcutId: 'x' },
+        { ...compose, label: 'Duplicate Compose' },
+        null,
+      ]),
+    });
+
+    expect(readShortcutItems()).toEqual([compose]);
+  });
+
+  it('falls back to an empty list when stored shortcuts are corrupt', () => {
+    mockStorage({ 'mw.shortcutItems.v1': '{' });
+    expect(readShortcutItems()).toEqual([]);
+
+    mockStorage({ 'mw.shortcutItems.v1': '{}' });
+    expect(readShortcutItems()).toEqual([]);
+  });
+
+  it('writes shortcut metadata under its own key', () => {
+    writeShortcutItems([compose]);
+
+    expect(storage.setItemSync).toHaveBeenCalledWith(
+      'mw.shortcutItems.v1',
+      JSON.stringify([compose])
+    );
   });
 });

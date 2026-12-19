@@ -68,6 +68,7 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 - Storage keys are namespaced and versioned: `mw.<entity>.v1`. Bump the suffix on a breaking shape change.
 - Prefer the **synchronous** getters (`getItemSync`) for anything needed to paint the first frame. A launcher must never show an empty grid while awaiting storage.
 - **Workspace app identity is the package name**, never a `ComponentName`. A workspace must survive an app update that moves its launcher activity. Resolve the activity at launch time.
+- Home and workspace item lists hold launcher item keys: a plain package name for an app, or `shortcut:<packageName>:<shortcutId>` for a pinned app shortcut. Shortcut label snapshots live in `mw.shortcutItems.v1` and are pruned when no list references them. Shortcut identity is the package name plus the platform shortcut id, never a `ComponentName`.
 - UI state is local React state plus context with `useReducer`. **Do not add a state management library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient.
 - Keep derived state derived. Do not store what can be computed (e.g. folder counts or filtered lists).
 - `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in `repository.ts` so existing installs adopt it once; otherwise a persisted old default is indistinguishable from a deliberate user choice.

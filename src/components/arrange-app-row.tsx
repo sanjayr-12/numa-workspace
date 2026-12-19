@@ -45,19 +45,19 @@ export const ArrangeAppRow = memo(function ArrangeAppRow({
   const translateY = useSharedValue(index * APP_ROW_HEIGHT);
 
   useEffect(() => {
-    if (activeId.value !== item.packageName) {
+    if (activeId.value !== item.itemId) {
       translateY.value = index * APP_ROW_HEIGHT;
     }
-  }, [activeId, index, item.packageName, translateY]);
+  }, [activeId, index, item.itemId, translateY]);
 
   useAnimatedReaction(
-    () => order.value.indexOf(item.packageName),
+    () => order.value.indexOf(item.itemId),
     (next, previous) => {
       if (next < 0) {
         return;
       }
       const target = next * APP_ROW_HEIGHT;
-      if (activeId.value === item.packageName) {
+      if (activeId.value === item.itemId) {
         translateY.value = target;
         return;
       }
@@ -68,7 +68,7 @@ export const ArrangeAppRow = memo(function ArrangeAppRow({
   );
 
   const positionStyle = useAnimatedStyle(() => {
-    const active = activeId.value === item.packageName;
+    const active = activeId.value === item.itemId;
     return {
       transform: [{ translateY: active ? startY.value + dragY.value : translateY.value }],
       zIndex: active ? 100 : 0,
@@ -78,9 +78,7 @@ export const ArrangeAppRow = memo(function ArrangeAppRow({
   });
 
   const rotationStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: activeId.value === item.packageName ? '0deg' : `${shake.value * 0.7}deg` },
-    ],
+    transform: [{ rotate: activeId.value === item.itemId ? '0deg' : `${shake.value * 0.7}deg` }],
   }));
 
   return (
@@ -94,7 +92,7 @@ export const ArrangeAppRow = memo(function ArrangeAppRow({
               contentFit="contain"
               cachePolicy="memory"
               transition={0}
-              recyclingKey={item.packageName}
+              recyclingKey={item.itemId}
             />
           ) : (
             <View style={styles.iconPlaceholder} />

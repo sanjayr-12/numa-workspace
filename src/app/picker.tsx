@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
+import { parseShortcutItemKey } from '@/constants/launcher-items';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { InstalledApp } from '@/features/apps/launcher';
@@ -91,6 +92,10 @@ export default function PickerScreen() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialPackages));
   const [query, setQuery] = useState('');
   const [showSystem, setShowSystem] = useState(false);
+  const selectedAppCount = useMemo(
+    () => [...selected].filter((itemKey) => parseShortcutItemKey(itemKey) === null).length,
+    [selected]
+  );
 
   const listRef = useRef<FlatList<InstalledApp>>(null);
 
@@ -154,7 +159,7 @@ export default function PickerScreen() {
       return;
     }
 
-    // The selection already includes saved packages that are temporarily uninstalled.
+    // The selection already includes saved shortcuts and packages that are temporarily uninstalled.
     const nextPackages = [...selected];
 
     if (workspace) {
@@ -199,9 +204,9 @@ export default function PickerScreen() {
         title={workspace ? workspace.name : 'Add apps'}
         onBack={() => router.back()}
         backAccessibilityLabel="Go back"
-        actionLabel={selected.size === 0 ? 'Done' : `Add ${selected.size}`}
+        actionLabel={selectedAppCount === 0 ? 'Done' : `Add ${selectedAppCount}`}
         onAction={confirm}
-        actionAccessibilityLabel={`Save selection, ${selected.size} apps`}
+        actionAccessibilityLabel={`Save selection, ${selectedAppCount} apps`}
       />
 
       <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>

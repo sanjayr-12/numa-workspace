@@ -227,6 +227,25 @@ export async function startAppShortcut(packageName: string, shortcutId: string):
   }
 }
 
+export async function launchAppOrShortcut(
+  packageName: string,
+  activityName: string,
+  shortcutId?: string,
+  sourceX?: number,
+  sourceY?: number
+): Promise<boolean> {
+  if (shortcutId) {
+    const started = await startAppShortcut(packageName, shortcutId);
+    if (started) {
+      return true;
+    }
+    if (!activityName) {
+      return false;
+    }
+  }
+  return launchApp(packageName, activityName, sourceX, sourceY);
+}
+
 export async function requestDefaultLauncher(): Promise<void> {
   if (!module) {
     return;

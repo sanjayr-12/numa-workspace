@@ -1,9 +1,11 @@
+import { Image } from 'expo-image';
 import { memo, useCallback } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { Radii, Spacing } from '@/constants/theme';
+import { Grid, Radii, Spacing } from '@/constants/theme';
+import { UI_ICONS } from '@/constants/ui-icons';
 import { useTheme } from '@/hooks/use-theme';
 
 export type AppActionShortcut = {
@@ -19,30 +21,72 @@ type AppActionsSheetProps = {
   onOpen: () => void | Promise<void>;
   onOpenShortcut: (shortcutId: string) => void | Promise<void>;
   onOpenAppInfo: () => void | Promise<void>;
+  onAddShortcut?: (shortcutId: string) => void;
+  shortcutDestinationLabel?: string;
+  addedShortcutIds?: ReadonlySet<string>;
   onRemove?: () => void;
   onClose: () => void;
 };
 
 type ShortcutRowProps = {
   shortcut: AppActionShortcut;
+  added?: boolean;
+  destinationLabel?: string;
   onPress: (id: string) => void | Promise<void>;
+  onAdd?: (id: string) => void;
 };
 
-const ShortcutRow = memo(function ShortcutRow({ shortcut, onPress }: ShortcutRowProps) {
+const ShortcutRow = memo(function ShortcutRow({
+  shortcut,
+  added = false,
+  destinationLabel,
+  onPress,
+  onAdd,
+}: ShortcutRowProps) {
+  const theme = useTheme();
+
   const handlePress = useCallback(() => {
     void onPress(shortcut.id);
   }, [onPress, shortcut.id]);
 
+  const handleAdd = useCallback(() => {
+    onAdd?.(shortcut.id);
+  }, [onAdd, shortcut.id]);
+
+  const addLabel = added
+    ? `${shortcut.label} already in ${destinationLabel ?? 'this list'}`
+    : `Add ${shortcut.label} to ${destinationLabel ?? 'this list'}`;
+
   return (
-    <Pressable
-      onPress={handlePress}
-      accessibilityRole="button"
-      accessibilityLabel={shortcut.label}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <ThemedText type="small" numberOfLines={1}>
-        {shortcut.label}
-      </ThemedText>
-    </Pressable>
+    <View style={styles.shortcutRow}>
+      <Pressable
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityLabel={shortcut.label}
+        style={({ pressed }) => [styles.shortcutMain, pressed && styles.pressed]}>
+        <ThemedText type="small" numberOfLines={1}>
+          {shortcut.label}
+        </ThemedText>
+      </Pressable>
+      {onAdd ? (
+        <Pressable
+          onPress={handleAdd}
+          disabled={added}
+          accessibilityRole="button"
+          accessibilityLabel={addLabel}
+          accessibilityState={{ disabled: added }}
+          hitSlop={Spacing.two}
+          style={({ pressed }) => [styles.shortcutAddButton, pressed && styles.pressed]}>
+          <Image
+            source={added ? UI_ICONS.check : UI_ICONS.plus}
+            style={styles.shortcutAddIcon}
+            tintColor={added ? theme.accent : theme.textSecondary}
+            contentFit="contain"
+            transition={0}
+          />
+        </Pressable>
+      ) : null}
+    </View>
   );
 });
 
@@ -54,6 +98,9 @@ export function AppActionsSheet({
   onOpen,
   onOpenShortcut,
   onOpenAppInfo,
+  onAddShortcut,
+  shortcutDestinationLabel,
+  addedShortcutIds,
   onRemove,
   onClose,
 }: AppActionsSheetProps) {
@@ -102,7 +149,14 @@ export function AppActionsSheet({
                   SHORTCUTS
                 </ThemedText>
                 {shortcuts.map((shortcut) => (
-                  <ShortcutRow key={shortcut.id} shortcut={shortcut} onPress={onOpenShortcut} />
+                  <ShortcutRow
+                    key={shortcut.id}
+                    shortcut={shortcut}
+                    added={addedShortcutIds?.has(shortcut.id)}
+                    destinationLabel={shortcutDestinationLabel}
+                    onPress={onOpenShortcut}
+                    onAdd={onAddShortcut}
+                  />
                 ))}
               </View>
             ) : null}
@@ -193,6 +247,28 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     marginBottom: Spacing.one,
+  },
+  shortcutRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    gap: Spacing.two,
+  },
+  shortcutMain: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  shortcutAddButton: {
+    width: 44,
+    height: 44,
+    marginRight: -Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shortcutAddIcon: {
+    width: Grid.pickerIconSize,
+    height: Grid.pickerIconSize,
   },
   row: {
     minHeight: 48,

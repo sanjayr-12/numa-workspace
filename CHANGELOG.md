@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.13.0 — 2026-12-19
+
+### Added
+
+- Pin app shortcuts as separate Home or workspace items and rearrange them with apps.
+
+### Fixed
+
+- Clear the All Apps search after opening an app or leaving the launcher.
+- Show download and restart progress when applying an OTA update, and ignore repeat restart taps.
+
 ## 1.12.0 — 2026-12-19
 
 ### Added

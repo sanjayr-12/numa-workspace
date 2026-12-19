@@ -55,6 +55,6 @@ Settings must always offer a way out (`Change home screen` → `openHomeSettings
 
 ## Update banner
 
-Home shows one update banner when a newer version exists. A pending OTA offers `Restart` (`Updates.reloadAsync`) so the launcher never needs a manual force-stop. A newer native release offers `Download`, which opens that release's APK in the system browser; Android's installer asks for the install. The app does not request the install-packages permission.
+Home shows one update banner when a newer version exists. A pending OTA offers `Restart` (`Updates.reloadAsync`) so the launcher never needs a manual force-stop. If the OTA still needs downloading, the banner reports download progress and then the restart state, and ignores repeat taps until the reload completes. A newer native release offers `Download`, which opens that release's APK in the system browser; Android's installer asks for the install. The app does not request the install-packages permission.
 
 The banner checks `expo-updates` and the public GitHub release on launch, app foreground, and one hourly foreground-only timer. The timer is cleared on background and unmount; never run it in the background or more often than hourly. The APK action opens the GitHub APK asset in the system browser: the app intentionally has no `REQUEST_INSTALL_PACKAGES` permission, so Android's download manager and package installer own the download/install consent.

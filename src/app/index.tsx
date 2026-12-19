@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   AppState,
   BackHandler,
   Keyboard,
@@ -66,12 +67,14 @@ import { useBatteryStatus } from '@/features/apps/use-battery';
 import { useAppUpdate } from '@/features/updates/use-app-update';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
+import { useTheme } from '@/hooks/use-theme';
 
 const BACKGROUND_GATE_RESET_DELAY_MS = 350;
 
 export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const theme = useTheme();
   const { width } = useWindowDimensions();
 
   const {
@@ -111,8 +114,12 @@ export default function WorkspaceHomeScreen() {
   const interactivePressRef = useRef(0);
   const shake = useSharedValue(0);
   const isDragging = isDraggingHomeApps || isDraggingWorkspaces;
-  const { update, restart, download } = useAppUpdate();
+  const { update, restart, download, isApplying, isDownloading, isRestarting, downloadProgress } =
+    useAppUpdate();
   const battery = useBatteryStatus();
+  const updateBusy = isApplying || isDownloading || isRestarting;
+  const updateProgress =
+    typeof downloadProgress === 'number' ? Math.round(downloadProgress * 100) : null;
 
   const homeActions = useAppActions(appsByPackage);
   const allAppsActions = useAppActions(appsByPackage);
@@ -615,16 +622,23 @@ export default function WorkspaceHomeScreen() {
                 onPress={() => {
                   void (update.kind === 'ota' ? restart() : download());
                 }}
+                disabled={update.kind === 'ota' && updateBusy}
                 accessibilityRole="button"
                 accessibilityLabel={
                   update.kind === 'ota'
-                    ? 'Restart to apply the new version'
+                    ? updateBusy
+                      ? 'Applying update, please wait'
+                      : 'Restart to apply the new version'
                     : `Download version ${update.version ?? ''} APK`
                 }
+                accessibilityState={{
+                  busy: update.kind === 'ota' && updateBusy,
+                  disabled: update.kind === 'ota' && updateBusy,
+                }}
                 style={({ pressed }) => [
                   styles.banner,
                   styles.updateBanner,
-                  pressed && styles.pressed,
+                  pressed && !updateBusy && styles.pressed,
                 ]}>
                 <ThemedText
                   type="small"
@@ -632,14 +646,26 @@ export default function WorkspaceHomeScreen() {
                   numberOfLines={1}
                   style={styles.updateText}>
                   {update.kind === 'ota'
-                    ? update.version
-                      ? `Version ${update.version} is ready`
-                      : 'A new version is ready'
+                    ? updateBusy
+                      ? isRestarting
+                        ? 'Restarting to apply update…'
+                        : isDownloading
+                          ? updateProgress !== null && updateProgress > 0
+                            ? `Downloading update… ${updateProgress}%`
+                            : 'Downloading update…'
+                          : 'Applying update…'
+                      : update.version
+                        ? `Version ${update.version} is ready`
+                        : 'A new version is ready'
                     : `Version ${update.version} is available`}
                 </ThemedText>
-                <ThemedText type="small" themeColor="text">
-                  {update.kind === 'ota' ? 'Restart' : 'Download'}
-                </ThemedText>
+                {update.kind === 'ota' && updateBusy ? (
+                  <ActivityIndicator size="small" color={theme.textSecondary} />
+                ) : (
+                  <ThemedText type="small" themeColor="text">
+                    {update.kind === 'ota' ? 'Restart' : 'Download'}
+                  </ThemedText>
+                )}
               </Pressable>
             ) : null}
 

@@ -1,7 +1,7 @@
 import { nativeApplicationVersion } from 'expo-application';
 import * as Linking from 'expo-linking';
 import * as Updates from 'expo-updates';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { isDemoMode } from '@/constants/demo';
@@ -41,8 +41,17 @@ function manifestVersion(update: Updates.UpdateInfo | undefined): string | undef
 }
 
 export function useAppUpdate() {
-  const { availableUpdate, isUpdateAvailable, isUpdatePending } = Updates.useUpdates();
+  const {
+    availableUpdate,
+    isDownloading,
+    isRestarting,
+    isUpdateAvailable,
+    isUpdatePending,
+    downloadProgress,
+  } = Updates.useUpdates();
   const [latestRelease, setLatestRelease] = useState<LatestRelease | null>(null);
+  const [isApplying, setIsApplying] = useState(false);
+  const restartInFlight = useRef(false);
 
   useEffect(() => {
     if (isDemoMode) {
@@ -107,12 +116,21 @@ export function useAppUpdate() {
   }, [availableUpdate, isUpdateAvailable, isUpdatePending, latestRelease]);
 
   const restart = useCallback(async () => {
+    if (restartInFlight.current) {
+      return;
+    }
+    restartInFlight.current = true;
+    setIsApplying(true);
     try {
       if (!isUpdatePending) {
         await Updates.fetchUpdateAsync();
       }
       await Updates.reloadAsync();
-    } catch {}
+    } catch (error) {
+      console.warn('Unable to apply the update', error);
+      restartInFlight.current = false;
+      setIsApplying(false);
+    }
   }, [isUpdatePending]);
 
   const download = useCallback(async () => {
@@ -124,5 +142,13 @@ export function useAppUpdate() {
     } catch {}
   }, [update]);
 
-  return { update, restart, download };
+  return {
+    update,
+    restart,
+    download,
+    isApplying,
+    isDownloading,
+    isRestarting,
+    downloadProgress,
+  };
 }

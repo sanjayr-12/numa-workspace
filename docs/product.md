@@ -45,6 +45,8 @@ The phone shortcut is exempt from every gate on purpose: emergency access must n
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason. The picker keeps its confirm action (`Add N` / `Done`) in the top header so the keyboard can never cover it.
 
+Settings ends with an `ABOUT` section showing `Version X.Y.Z`. It reads the running app's Expo config version, so it follows OTA updates and never needs a code edit when a release is prepared.
+
 ## Leaving the workspace
 
 Settings must always offer a way out (`Change home screen` → `openHomeSettings`). A user who sets this app as their launcher and wants to switch back has no other route, so this section must not be removed or hidden behind a condition. The Kotlin side tries the Home picker, then Default apps, then all of Settings.

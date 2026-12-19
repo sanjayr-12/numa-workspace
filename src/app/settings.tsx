@@ -15,6 +15,7 @@ import {
   refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
+import { getAppVersion } from '@/features/updates/app-version';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,6 +23,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
+  const appVersion = getAppVersion();
 
   const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaces();
 
@@ -189,6 +191,17 @@ export default function SettingsScreen() {
         <ThemedText type="small" themeColor="textSecondary">
           Everything stays on this device. Workspaces and settings are stored locally, and nothing
           is transmitted anywhere.
+        </ThemedText>
+
+        <ThemedText type="small" themeColor="textTertiary" style={styles.sectionHeading}>
+          ABOUT
+        </ThemedText>
+
+        <ThemedText
+          type="small"
+          themeColor="textSecondary"
+          accessibilityLabel={`App version ${appVersion}`}>
+          Version {appVersion}
         </ThemedText>
       </ThemedScrollView>
 

@@ -164,35 +164,35 @@ describe('readInitialWorkspacesAndHomeApps', () => {
 describe('readSettings', () => {
   it('returns defaults for an unmigrated settings version', () => {
     mockStorage({
-      'mw.settingsVersion.v1': '2',
+      'mw.settingsVersion.v1': '3',
       'mw.settings.v1': JSON.stringify({
         showIcons: true,
         greyscaleIcons: false,
-        disableFriction: true,
+        disableFriction: false,
       }),
     });
 
     expect(readSettings()).toEqual({
       showIcons: false,
       greyscaleIcons: true,
-      disableFriction: false,
+      disableFriction: true,
     });
   });
 
   it('parses valid booleans and falls back per field', () => {
     mockStorage({
-      'mw.settingsVersion.v1': '3',
+      'mw.settingsVersion.v1': '4',
       'mw.settings.v1': JSON.stringify({
         showIcons: true,
         greyscaleIcons: 'yes',
-        disableFriction: true,
+        disableFriction: false,
       }),
     });
 
     expect(readSettings()).toEqual({
       showIcons: true,
       greyscaleIcons: true,
-      disableFriction: true,
+      disableFriction: false,
     });
   });
 });

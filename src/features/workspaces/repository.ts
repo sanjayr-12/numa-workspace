@@ -23,15 +23,16 @@ const KEY_SETTINGS_VERSION = 'mw.settingsVersion.v1';
 const KEY_INSTALLED_APPS = 'mw.installedApps.v1';
 
 // v2 made greyscale the default. v3 hides icons by default — the workspace is a list of names,
-// and icons only load when the user asks for them. Builds before each change persisted the old
+// and icons only load when the user asks for them. v4 disables friction by default so All Apps
+// opens directly; enabling the gate is the opt-in. Builds before each change persisted the old
 // default for every install, so the stored value alone cannot distinguish "user chose this" from
 // "never asked".
-const SETTINGS_VERSION = 3;
+const SETTINGS_VERSION = 4;
 
 const DEFAULT_SETTINGS: Settings = {
   showIcons: false,
   greyscaleIcons: true,
-  disableFriction: false,
+  disableFriction: true,
 };
 
 function createId(): string {

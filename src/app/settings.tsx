@@ -31,26 +31,26 @@ export default function SettingsScreen() {
   // first frame: resolving the HOME intent must not block the push transition.
   const [isDefault, setIsDefault] = useState(() => getCachedLauncherStatus().isDefault);
   const [isStale, setIsStale] = useState(() => getCachedLauncherStatus().isStale);
-  const [disableFrictionVisible, setDisableFrictionVisible] = useState(false);
+  const [frictionPromptVisible, setFrictionPromptVisible] = useState(false);
 
-  const handleDisableFrictionChange = useCallback(
-    (value: boolean) => {
-      if (!value) {
+  const handleEnableFrictionChange = useCallback(
+    (enabled: boolean) => {
+      if (enabled) {
         toggleDisableFriction();
         return;
       }
-      setDisableFrictionVisible(true);
+      setFrictionPromptVisible(true);
     },
     [toggleDisableFriction]
   );
 
-  const handleDisableFrictionSolved = useCallback(() => {
+  const handleFrictionPromptSolved = useCallback(() => {
     toggleDisableFriction();
-    setDisableFrictionVisible(false);
+    setFrictionPromptVisible(false);
   }, [toggleDisableFriction]);
 
-  const handleDisableFrictionClose = useCallback(() => {
-    setDisableFrictionVisible(false);
+  const handleFrictionPromptClose = useCallback(() => {
+    setFrictionPromptVisible(false);
   }, []);
 
   const readStatus = useCallback(() => {
@@ -132,13 +132,13 @@ export default function SettingsScreen() {
 
         <SettingsSection title="ALL APPS">
           <SettingsRow
-            label="Disable friction"
-            description="Open All Apps directly. Turning this on requires the math question."
+            label="Enable friction"
+            description="Ask the math question before opening All Apps. Turning it off requires solving the question."
             trailing={
               <Switch
-                value={settings.disableFriction}
-                onValueChange={handleDisableFrictionChange}
-                accessibilityLabel="Disable friction"
+                value={!settings.disableFriction}
+                onValueChange={handleEnableFrictionChange}
+                accessibilityLabel="Enable friction"
               />
             }
           />
@@ -173,11 +173,8 @@ export default function SettingsScreen() {
         </SettingsSection>
       </ThemedScrollView>
 
-      {disableFrictionVisible ? (
-        <ChallengeModal
-          onSolved={handleDisableFrictionSolved}
-          onClose={handleDisableFrictionClose}
-        />
+      {frictionPromptVisible ? (
+        <ChallengeModal onSolved={handleFrictionPromptSolved} onClose={handleFrictionPromptClose} />
       ) : null}
     </Screen>
   );

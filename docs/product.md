@@ -22,7 +22,7 @@ Two deliberate paths leave the Home surface:
 
 ## The all-apps gate
 
-**The gate is the whole point of the app's friction model.** Reaching the full app list requires answering a generated arithmetic question. The user can opt out in Settings (`disableFriction`), but turning it on requires solving the same generated challenge in a modal; turning friction back on is immediate. The default stays friction-on, and disabling it is an explicit user choice, not a regression.
+**The gate is the app's friction model, enabled explicitly.** All Apps opens directly by default (`disableFriction: true`). A user who wants the gate can enable friction in Settings immediately; turning friction off again requires solving the same generated challenge in a modal, and the `Enable friction` switch stays on until that challenge is solved.
 
 Rules that must not regress:
 
@@ -30,18 +30,18 @@ Rules that must not regress:
 - Scrollable lists and views share the global themed scrollbar (`src/components/scrollbar.tsx` / `ThemedScrollView`) and incremental pagination (`usePagination`) where long lists appear.
 - Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong answer issues a _new_ question rather than locking the user out — this is a speed bump, not a security control.
 - To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the screen; it consumes `Challenge` only.
-- The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly linkable `/all-apps` route. When `disableFriction` is on, the panel renders without the gate.
+- The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly linkable `/all-apps` route. When `disableFriction` is on (the default), the panel renders without the gate.
 - `Options` (Add apps to Home, New workspace, Settings) stays reachable from the gated screen header without solving the puzzle so Settings and leaving the launcher are never gated.
 
 The phone shortcut is exempt from every gate on purpose: emergency access must never require solving a puzzle. `openDialer` opens the default phone app's main entry point (the same screen as the system home phone icon) and falls back to `ACTION_DIAL`; it never places a call and needs no `CALL_PHONE` permission. Do not "upgrade" it to `ACTION_CALL`.
 
 ## Settings shape
 
-| Field             | Default | Meaning                                                                               |
-| ----------------- | ------- | ------------------------------------------------------------------------------------- |
-| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.     |
-| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                               |
-| `disableFriction` | `false` | Off keeps the gate; turning it on requires the challenge and opens All Apps directly. |
+| Field             | Default | Meaning                                                                                                      |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.                            |
+| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                                                      |
+| `disableFriction` | `true`  | True opens All Apps directly (default). Enabling friction is immediate; disabling it requires the challenge. |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason. The picker keeps its confirm action (`Add N` / `Done`) in the top header so the keyboard can never cover it.
 

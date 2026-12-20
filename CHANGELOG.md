@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.0 — 2026-12-20
+
+### Added
+
+- Add apps to Home or any workspace directly from the app options sheet.
+
+### Fixed
+
+- Fix removing pinned app shortcuts from Home and workspace folders.
+
 ## 1.13.0 — 2026-12-19
 
 ### Added

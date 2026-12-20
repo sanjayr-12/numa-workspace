@@ -8,13 +8,18 @@ import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
+import {
+  WorkspacePickerSheet,
+  type WorkspacePickerItem,
+} from '@/components/workspace-picker-sheet';
 import { getShortcutIdsForPackage } from '@/constants/launcher-items';
-import type { SortOrder } from '@/constants/sort';
+import { sortWorkspaces, type SortOrder } from '@/constants/sort';
 import { Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useApps } from '@/features/apps/apps-provider';
 import {
   buildShortcutItemMap,
+  resolveLauncherItem,
   resolveLauncherItems,
   shortcutItemFromAppShortcut,
   sortLauncherItems,
@@ -29,11 +34,15 @@ export default function WorkspaceFolderScreen() {
   const params = useLocalSearchParams<{ workspaceId?: string }>();
 
   const {
+    homeApps,
+    homeWorkspaceSortOrder,
     workspaces,
     shortcutItems,
     reorderWorkspaceApps,
     setWorkspaceSortOrder,
     removeWorkspaceApp,
+    addHomeApp,
+    addWorkspaceApp,
     addWorkspaceShortcut,
     settings,
   } = useWorkspaces();
@@ -43,6 +52,10 @@ export default function WorkspaceFolderScreen() {
   const workspaceId = workspace?.id;
 
   const [sortVisible, setSortVisible] = useState(false);
+  const [workspacePickerTarget, setWorkspacePickerTarget] = useState<{
+    packageName: string;
+    label: string;
+  } | null>(null);
 
   const folderActions = useAppActions(appsByPackage);
   const {
@@ -57,6 +70,11 @@ export default function WorkspaceFolderScreen() {
     openTargetShortcut,
     openTargetInfo,
   } = folderActions;
+  const activeAddTarget =
+    folderTarget && !folderTarget.unavailable && !folderTarget.shortcutId ? folderTarget : null;
+  const activeTargetInHome = activeAddTarget
+    ? homeApps.includes(activeAddTarget.packageName)
+    : false;
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -108,6 +126,31 @@ export default function WorkspaceFolderScreen() {
     () => getShortcutIdsForPackage(workspace?.appPackages ?? [], folderTarget?.packageName),
     [folderTarget?.packageName, workspace?.appPackages]
   );
+
+  const workspacePickerItems = useMemo<WorkspacePickerItem[]>(() => {
+    if (!workspacePickerTarget) {
+      return [];
+    }
+    return sortWorkspaces(workspaces, homeWorkspaceSortOrder).map((candidate) => ({
+      id: candidate.id,
+      name: candidate.name,
+      icon: candidate.icon,
+      appCount: ready
+        ? candidate.appPackages.filter(
+            (itemKey) =>
+              resolveLauncherItem(itemKey, appsByPackage, shortcutItemsByKey, ready) !== null
+          ).length
+        : candidate.appPackages.length,
+      added: candidate.appPackages.includes(workspacePickerTarget.packageName),
+    }));
+  }, [
+    appsByPackage,
+    homeWorkspaceSortOrder,
+    ready,
+    shortcutItemsByKey,
+    workspacePickerTarget,
+    workspaces,
+  ]);
 
   const goBack = useCallback(() => {
     clearFolderMenu();
@@ -211,6 +254,52 @@ export default function WorkspaceFolderScreen() {
     [addWorkspaceShortcut, folderShortcuts, folderTarget, workspaceId]
   );
 
+  const handleAddAppToHome = useCallback(() => {
+    if (!activeAddTarget || activeTargetInHome) {
+      return;
+    }
+    const { packageName } = activeAddTarget;
+    closeFolderActions();
+    addHomeApp(packageName);
+  }, [activeAddTarget, activeTargetInHome, addHomeApp, closeFolderActions]);
+
+  const handleOpenWorkspacePicker = useCallback(() => {
+    if (!activeAddTarget) {
+      return;
+    }
+    const target = {
+      packageName: activeAddTarget.packageName,
+      label: activeAddTarget.label,
+    };
+    closeFolderActions();
+    setWorkspacePickerTarget(target);
+  }, [activeAddTarget, closeFolderActions]);
+
+  const handleSelectWorkspaceForApp = useCallback(
+    (targetWorkspaceId: string) => {
+      if (!workspacePickerTarget) {
+        return;
+      }
+      const { packageName } = workspacePickerTarget;
+      setWorkspacePickerTarget(null);
+      addWorkspaceApp(targetWorkspaceId, packageName);
+    },
+    [addWorkspaceApp, workspacePickerTarget]
+  );
+
+  const handleCreateWorkspaceForApp = useCallback(() => {
+    if (!workspacePickerTarget) {
+      return;
+    }
+    const { packageName } = workspacePickerTarget;
+    setWorkspacePickerTarget(null);
+    router.push(`/workspace/new?packageName=${encodeURIComponent(packageName)}`);
+  }, [router, workspacePickerTarget]);
+
+  const handleCloseWorkspacePicker = useCallback(() => {
+    setWorkspacePickerTarget(null);
+  }, []);
+
   if (!workspace) {
     return (
       <Screen>
@@ -276,8 +365,21 @@ export default function WorkspaceFolderScreen() {
           onAddShortcut={handleAddShortcutToWorkspace}
           shortcutDestinationLabel={workspace.name}
           addedShortcutIds={addedShortcutIds}
+          onAddToHome={activeAddTarget ? handleAddAppToHome : undefined}
+          homeContainsApp={activeTargetInHome}
+          onAddToWorkspace={activeAddTarget ? handleOpenWorkspacePicker : undefined}
           onRemove={handleRemoveFromWorkspace}
           onClose={closeFolderActions}
+        />
+      ) : null}
+
+      {workspacePickerTarget ? (
+        <WorkspacePickerSheet
+          appLabel={workspacePickerTarget.label}
+          workspaces={workspacePickerItems}
+          onSelect={handleSelectWorkspaceForApp}
+          onCreateWorkspace={handleCreateWorkspaceForApp}
+          onClose={handleCloseWorkspacePicker}
         />
       ) : null}
     </Screen>

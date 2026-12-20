@@ -24,6 +24,9 @@ type AppActionsSheetProps = {
   onAddShortcut?: (shortcutId: string) => void;
   shortcutDestinationLabel?: string;
   addedShortcutIds?: ReadonlySet<string>;
+  onAddToHome?: () => void;
+  homeContainsApp?: boolean;
+  onAddToWorkspace?: () => void;
   onRemove?: () => void;
   onClose: () => void;
 };
@@ -101,6 +104,9 @@ export function AppActionsSheet({
   onAddShortcut,
   shortcutDestinationLabel,
   addedShortcutIds,
+  onAddToHome,
+  homeContainsApp = false,
+  onAddToWorkspace,
   onRemove,
   onClose,
 }: AppActionsSheetProps) {
@@ -158,6 +164,54 @@ export function AppActionsSheet({
                     onAdd={onAddShortcut}
                   />
                 ))}
+              </View>
+            ) : null}
+
+            {!unavailable && (onAddToHome || onAddToWorkspace) ? (
+              <View style={[styles.section, { borderBottomColor: theme.border }]}>
+                <ThemedText type="section" style={styles.sectionLabel}>
+                  ADD TO
+                </ThemedText>
+                {onAddToHome ? (
+                  <Pressable
+                    onPress={homeContainsApp ? undefined : onAddToHome}
+                    disabled={homeContainsApp}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      homeContainsApp ? `${appLabel} is already on Home` : `Add ${appLabel} to Home`
+                    }
+                    accessibilityState={{ disabled: homeContainsApp }}
+                    style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}>
+                    <ThemedText
+                      type="small"
+                      themeColor={homeContainsApp ? 'textSecondary' : 'text'}>
+                      {homeContainsApp ? 'Added to Home' : 'Add to Home'}
+                    </ThemedText>
+                    <Image
+                      source={homeContainsApp ? UI_ICONS.check : UI_ICONS.plus}
+                      style={styles.addIcon}
+                      tintColor={homeContainsApp ? theme.accent : theme.textSecondary}
+                      contentFit="contain"
+                      transition={0}
+                    />
+                  </Pressable>
+                ) : null}
+                {onAddToWorkspace ? (
+                  <Pressable
+                    onPress={onAddToWorkspace}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add ${appLabel} to a workspace`}
+                    style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}>
+                    <ThemedText type="small">Add to workspace</ThemedText>
+                    <Image
+                      source={UI_ICONS.arrowLeft}
+                      style={[styles.addIcon, styles.chevron]}
+                      tintColor={theme.textSecondary}
+                      contentFit="contain"
+                      transition={0}
+                    />
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
 
@@ -269,6 +323,20 @@ const styles = StyleSheet.create({
   shortcutAddIcon: {
     width: Grid.pickerIconSize,
     height: Grid.pickerIconSize,
+  },
+  addRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+  },
+  addIcon: {
+    width: Grid.pickerIconSize,
+    height: Grid.pickerIconSize,
+  },
+  chevron: {
+    transform: [{ rotate: '180deg' }],
   },
   row: {
     minHeight: 48,

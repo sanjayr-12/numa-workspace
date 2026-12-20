@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,9 +18,14 @@ const SUGGESTIONS = ['Work', 'Productivity', 'Learning', 'Personal', 'Deep Focus
 export default function NewWorkspaceScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ packageName?: string }>();
   const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
   const { createWorkspace } = useWorkspaces();
+  const initialPackage =
+    typeof params.packageName === 'string' && params.packageName.length > 0
+      ? params.packageName
+      : null;
 
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<WorkspaceIconId>(DEFAULT_WORKSPACE_ICON);
@@ -32,7 +37,7 @@ export default function NewWorkspaceScreen() {
     if (!canCreate) {
       return;
     }
-    const workspace = createWorkspace(trimmed, icon);
+    const workspace = createWorkspace(trimmed, icon, initialPackage ? [initialPackage] : undefined);
     router.replace(`/workspace/folder?workspaceId=${workspace.id}`);
   };
 

@@ -57,6 +57,8 @@ type Action =
   | { type: 'removeWorkspaceApp'; id: string; packageName: string }
   | { type: 'addHomeShortcut'; shortcut: ShortcutItem }
   | { type: 'addWorkspaceShortcut'; workspaceId: string; shortcut: ShortcutItem }
+  | { type: 'addHomeApp'; packageName: string }
+  | { type: 'addWorkspaceApp'; workspaceId: string; packageName: string }
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'toggleDisableFriction' }
@@ -322,6 +324,26 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       }
       return { ...state, workspaces, shortcutItems };
     }
+    case 'addHomeApp': {
+      if (state.homeApps.includes(action.packageName)) {
+        return state;
+      }
+      return { ...state, homeApps: [...state.homeApps, action.packageName] };
+    }
+    case 'addWorkspaceApp': {
+      const target = state.workspaces.find((workspace) => workspace.id === action.workspaceId);
+      if (!target || target.appPackages.includes(action.packageName)) {
+        return state;
+      }
+      return {
+        ...state,
+        workspaces: state.workspaces.map((workspace) =>
+          workspace.id === action.workspaceId
+            ? { ...workspace, appPackages: [...workspace.appPackages, action.packageName] }
+            : workspace
+        ),
+      };
+    }
     case 'toggleIcons': {
       return {
         ...state,
@@ -372,7 +394,7 @@ function createInitialState(): WorkspaceState {
 }
 
 type WorkspaceContextValue = WorkspaceState & {
-  createWorkspace: (name: string, icon?: WorkspaceIconId) => Workspace;
+  createWorkspace: (name: string, icon?: WorkspaceIconId, appPackages?: string[]) => Workspace;
   updateWorkspace: (id: string, patch: { name?: string; icon?: WorkspaceIconId }) => void;
   deleteWorkspace: (id: string) => void;
   reorderWorkspaces: (orderedIds: string[]) => void;
@@ -387,6 +409,8 @@ type WorkspaceContextValue = WorkspaceState & {
   removeWorkspaceApp: (id: string, packageName: string) => void;
   addHomeShortcut: (shortcut: ShortcutItem) => void;
   addWorkspaceShortcut: (workspaceId: string, shortcut: ShortcutItem) => void;
+  addHomeApp: (packageName: string) => void;
+  addWorkspaceApp: (workspaceId: string, packageName: string) => void;
   toggleIcons: () => void;
   toggleGreyscale: () => void;
   toggleDisableFriction: () => void;
@@ -414,8 +438,9 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   }, [initialWriteNeeded, state]);
 
   const createWorkspace = useCallback(
-    (name: string, icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON) => {
-      const workspace = buildWorkspace(name, icon);
+    (name: string, icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON, appPackages?: string[]) => {
+      const base = buildWorkspace(name, icon);
+      const workspace = appPackages ? { ...base, appPackages: [...appPackages] } : base;
       dispatch({ type: 'create', workspace });
       return workspace;
     },
@@ -481,6 +506,14 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'addWorkspaceShortcut', workspaceId, shortcut });
   }, []);
 
+  const addHomeApp = useCallback((packageName: string) => {
+    dispatch({ type: 'addHomeApp', packageName });
+  }, []);
+
+  const addWorkspaceApp = useCallback((workspaceId: string, packageName: string) => {
+    dispatch({ type: 'addWorkspaceApp', workspaceId, packageName });
+  }, []);
+
   const toggleIcons = useCallback(() => {
     dispatch({ type: 'toggleIcons' });
   }, []);
@@ -523,6 +556,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       removeWorkspaceApp,
       addHomeShortcut,
       addWorkspaceShortcut,
+      addHomeApp,
+      addWorkspaceApp,
       toggleIcons,
       toggleGreyscale,
       toggleDisableFriction,
@@ -551,6 +586,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       removeWorkspaceApp,
       addHomeShortcut,
       addWorkspaceShortcut,
+      addHomeApp,
+      addWorkspaceApp,
       toggleIcons,
       toggleGreyscale,
       toggleDisableFriction,

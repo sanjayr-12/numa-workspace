@@ -37,6 +37,10 @@ import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WorkspaceGrid, type WorkspaceTileItem } from '@/components/workspace-grid';
+import {
+  WorkspacePickerSheet,
+  type WorkspacePickerItem,
+} from '@/components/workspace-picker-sheet';
 import { getShortcutIdsForPackage } from '@/constants/launcher-items';
 import { sortWorkspaces, type SortOrder } from '@/constants/sort';
 import { Spacing } from '@/constants/theme';
@@ -89,6 +93,8 @@ export default function WorkspaceHomeScreen() {
     setHomeWorkspaceSortOrder,
     removeHomeApp,
     addHomeShortcut,
+    addHomeApp,
+    addWorkspaceApp,
     onboarded,
     settings,
   } = useWorkspaces();
@@ -110,6 +116,10 @@ export default function WorkspaceHomeScreen() {
   const [page, setPage] = useState(0);
   const [isHomeFocused, setIsHomeFocused] = useState(false);
   const [isAppActive, setIsAppActive] = useState(AppState.currentState === 'active');
+  const [workspacePickerTarget, setWorkspacePickerTarget] = useState<{
+    packageName: string;
+    label: string;
+  } | null>(null);
 
   const interactivePressRef = useRef(0);
   const shake = useSharedValue(0);
@@ -141,6 +151,13 @@ export default function WorkspaceHomeScreen() {
   const activeActions = homeTarget ? homeActions : allAppsTarget ? allAppsActions : null;
   const activeIsHomeSheet = Boolean(homeTarget);
   const activeTargetPackage = activeActions?.target?.packageName ?? null;
+  const activeAddTarget =
+    activeActions?.target && !activeActions.target.unavailable && !activeActions.target.shortcutId
+      ? activeActions.target
+      : null;
+  const activeTargetInHome = activeAddTarget
+    ? homeApps.includes(activeAddTarget.packageName)
+    : false;
   const activeAddedShortcutIds = useMemo(
     () => getShortcutIdsForPackage(homeApps, activeTargetPackage),
     [activeTargetPackage, homeApps]
@@ -353,6 +370,32 @@ export default function WorkspaceHomeScreen() {
 
   const shortcutItemsByKey = useMemo(() => buildShortcutItemMap(shortcutItems), [shortcutItems]);
 
+  const workspacePickerItems = useMemo<WorkspacePickerItem[]>(() => {
+    if (!workspacePickerTarget) {
+      return [];
+    }
+    const sortedWorkspaces = sortWorkspaces(workspaces, homeWorkspaceSortOrder);
+    return sortedWorkspaces.map((workspace) => ({
+      id: workspace.id,
+      name: workspace.name,
+      icon: workspace.icon,
+      appCount: ready
+        ? workspace.appPackages.filter(
+            (itemKey) =>
+              resolveLauncherItem(itemKey, appsByPackage, shortcutItemsByKey, ready) !== null
+          ).length
+        : workspace.appPackages.length,
+      added: workspace.appPackages.includes(workspacePickerTarget.packageName),
+    }));
+  }, [
+    appsByPackage,
+    homeWorkspaceSortOrder,
+    ready,
+    shortcutItemsByKey,
+    workspacePickerTarget,
+    workspaces,
+  ]);
+
   const workspaceTiles = useMemo<WorkspaceTileItem[]>(() => {
     const sortedWorkspaces = sortWorkspaces(workspaces, homeWorkspaceSortOrder);
     return sortedWorkspaces.map((workspace) => ({
@@ -460,6 +503,52 @@ export default function WorkspaceHomeScreen() {
     },
     [activeActions, addHomeShortcut]
   );
+
+  const handleAddAppToHome = useCallback(() => {
+    if (!activeAddTarget || activeTargetInHome) {
+      return;
+    }
+    const { packageName } = activeAddTarget;
+    activeActions?.closeActions();
+    addHomeApp(packageName);
+  }, [activeActions, activeAddTarget, activeTargetInHome, addHomeApp]);
+
+  const handleOpenWorkspacePicker = useCallback(() => {
+    if (!activeAddTarget) {
+      return;
+    }
+    const target = {
+      packageName: activeAddTarget.packageName,
+      label: activeAddTarget.label,
+    };
+    activeActions?.closeActions();
+    setWorkspacePickerTarget(target);
+  }, [activeActions, activeAddTarget]);
+
+  const handleSelectWorkspaceForApp = useCallback(
+    (workspaceId: string) => {
+      if (!workspacePickerTarget) {
+        return;
+      }
+      const { packageName } = workspacePickerTarget;
+      setWorkspacePickerTarget(null);
+      addWorkspaceApp(workspaceId, packageName);
+    },
+    [addWorkspaceApp, workspacePickerTarget]
+  );
+
+  const handleCreateWorkspaceForApp = useCallback(() => {
+    if (!workspacePickerTarget) {
+      return;
+    }
+    const { packageName } = workspacePickerTarget;
+    setWorkspacePickerTarget(null);
+    router.push(`/workspace/new?packageName=${encodeURIComponent(packageName)}`);
+  }, [router, workspacePickerTarget]);
+
+  const handleCloseWorkspacePicker = useCallback(() => {
+    setWorkspacePickerTarget(null);
+  }, []);
 
   const openHomePicker = useCallback(() => {
     clearHomeMenu();
@@ -789,8 +878,21 @@ export default function WorkspaceHomeScreen() {
           onAddShortcut={handleAddShortcutToHome}
           shortcutDestinationLabel="Home"
           addedShortcutIds={activeAddedShortcutIds}
+          onAddToHome={activeAddTarget ? handleAddAppToHome : undefined}
+          homeContainsApp={activeTargetInHome}
+          onAddToWorkspace={activeAddTarget ? handleOpenWorkspacePicker : undefined}
           onRemove={activeIsHomeSheet ? handleRemoveFromHome : undefined}
           onClose={activeActions.closeActions}
+        />
+      ) : null}
+
+      {workspacePickerTarget ? (
+        <WorkspacePickerSheet
+          appLabel={workspacePickerTarget.label}
+          workspaces={workspacePickerItems}
+          onSelect={handleSelectWorkspaceForApp}
+          onCreateWorkspace={handleCreateWorkspaceForApp}
+          onClose={handleCloseWorkspacePicker}
         />
       ) : null}
     </ThemedView>

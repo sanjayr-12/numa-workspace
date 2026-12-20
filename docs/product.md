@@ -12,6 +12,8 @@ The installed-app index is hydrated from the last successful snapshot before the
 
 App shortcuts can be pinned as separate items alongside apps. In an app's options sheet, the plus button beside a shortcut pins it to Home or to the current workspace; the same sheet launches, removes, and exposes app info for pinned shortcuts. Pinned shortcuts can be reordered with apps in Home arrange mode and in workspace folders, and disappear with a stale parent app through the same unavailable-item flow as apps.
 
+The app options sheet also offers `Add to Home` and `Add to workspace`. `Add to Home` is marked `Added to Home` when the app is already there; `Add to workspace` opens a bottom-sheet workspace chooser showing each workspace's app count and an `Added` check where the app already exists. Choosing a workspace adds the app immediately, and `New workspace` creates one with the app pre-included.
+
 Long-pressing a blank area of Home enters arrange mode: every workspace tile and home app row shakes, and each can be dragged within its own section. Arrange mode is a dedicated absolute-positioned view, not the normal grid/list: the dragged tile or row follows the pointer on the UI thread and the others spring into their new slots. Workspaces reorder only inside the workspace grid; home apps reorder only inside the app list, so the two surfaces never mix. The Home sort button opens a sheet with separate `Apps` and `Workspaces` tabs, each with its own persisted sort order; the sheet's `Arrange home` row is the accessible entry point. Tap `Done` or press Back to leave.
 
 Two deliberate paths leave the Home surface:

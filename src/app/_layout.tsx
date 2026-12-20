@@ -102,7 +102,10 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.root}>
-      <StatusBar hidden />
+      {/* Keep the bar requested visible: SystemUI suppresses conversation bubbles while the status
+          bar is hidden. Opposite-tinted icons blend into the theme background, keeping it
+          visually absent. */}
+      <StatusBar hidden={false} style={isDark ? 'dark' : 'light'} />
       {/* initialMetrics skips the native insets round trip. Without it the whole navigator subtree
           renders nothing until that event arrives, on every cold start and every Home press. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>

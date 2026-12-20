@@ -69,7 +69,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-status-bar',
       {
-        hidden: true,
+        hidden: false,
       },
     ],
     [

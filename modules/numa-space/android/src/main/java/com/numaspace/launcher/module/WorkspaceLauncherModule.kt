@@ -353,7 +353,9 @@ class WorkspaceLauncherModule : Module() {
     activity.window?.decorView?.postInvalidateOnAnimation()
   }
 
-  // JS StatusBar only applies on mount; dialogs and app switches can reveal the bar natively.
+  // JS StatusBar only applies on mount; dialogs and app switches can change the bar natively.
+  // The bar must stay requested visible because SystemUI hides conversation bubbles whenever the
+  // foreground window hides the status bar. Opposite-tinted icons blend into the theme background.
   private fun guardStatusBar() {
     val activity = appContext.currentActivity ?: return
     activity.runOnUiThread {
@@ -368,10 +370,12 @@ class WorkspaceLauncherModule : Module() {
         window.isNavigationBarContrastEnforced = false
       }
       val nightMode = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+      val isDarkTheme = nightMode == Configuration.UI_MODE_NIGHT_YES
       WindowInsetsControllerCompat(window, decorView).apply {
         systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        isAppearanceLightNavigationBars = nightMode != Configuration.UI_MODE_NIGHT_YES
-        hide(WindowInsetsCompat.Type.statusBars())
+        isAppearanceLightNavigationBars = !isDarkTheme
+        isAppearanceLightStatusBars = isDarkTheme
+        show(WindowInsetsCompat.Type.statusBars())
       }
     }
   }

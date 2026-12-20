@@ -19,6 +19,7 @@ export type ActionTarget = {
 
 export type ActionableItem = {
   id?: string;
+  itemId?: string;
   packageName: string;
   shortcutId?: string;
   label: string | null;
@@ -68,7 +69,7 @@ export function useAppActions(appsByPackage: Map<string, InstalledApp>) {
     }
     setShortcuts(EMPTY_SHORTCUTS);
     setTarget({
-      itemId: item.id ?? item.packageName,
+      itemId: item.id ?? item.itemId ?? item.packageName,
       packageName: item.packageName,
       shortcutId: item.shortcutId,
       label: item.label,

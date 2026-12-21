@@ -54,6 +54,10 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
       return true;
     },
 
+    async openCalendar() {
+      return true;
+    },
+
     async openAppInfo() {
       return true;
     },

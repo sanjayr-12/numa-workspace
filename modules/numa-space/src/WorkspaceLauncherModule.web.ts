@@ -39,6 +39,10 @@ class WorkspaceLauncherModuleWeb extends NativeModule<WorkspaceLauncherModuleEve
     return false;
   }
 
+  async openCalendar(): Promise<boolean> {
+    return false;
+  }
+
   async openAppInfo(): Promise<boolean> {
     return false;
   }

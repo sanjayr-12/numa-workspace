@@ -34,8 +34,6 @@ type ScreenHeaderProps = {
   title: string;
   titleElement?: ReactNode;
   trailing?: ReactNode;
-  onPressTitle?: () => void;
-  titleAccessibilityLabel?: string;
   onBack?: () => void;
   backAccessibilityLabel?: string;
   secondaryActionIcon?: ImageSource;
@@ -55,8 +53,6 @@ export const ScreenHeader = memo(function ScreenHeader({
   title,
   titleElement,
   trailing,
-  onPressTitle,
-  titleAccessibilityLabel,
   onBack,
   backAccessibilityLabel,
   secondaryActionIcon,
@@ -97,24 +93,9 @@ export const ScreenHeader = memo(function ScreenHeader({
           </Pressable>
         ) : null}
 
-        {onPressTitle ? (
-          <Pressable
-            onPress={onPressTitle}
-            accessibilityRole="button"
-            accessibilityLabel={titleAccessibilityLabel ?? title}
-            hitSlop={Spacing.two}
-            style={({ pressed }) => [
-              styles.titleButton,
-              titleElement ? styles.titleExpand : undefined,
-              pressed && styles.pressed,
-            ]}>
-            {labelNode}
-          </Pressable>
-        ) : (
-          <View style={[styles.titleButton, titleElement ? styles.titleExpand : undefined]}>
-            {labelNode}
-          </View>
-        )}
+        <View style={[styles.titleButton, titleElement ? styles.titleExpand : undefined]}>
+          {labelNode}
+        </View>
       </View>
 
       {hasTrailing || hasSecondaryIcon || hasAction ? (

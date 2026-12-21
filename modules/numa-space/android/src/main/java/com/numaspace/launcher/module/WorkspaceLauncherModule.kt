@@ -19,6 +19,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Process
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -50,6 +51,7 @@ class WorkspaceLauncherModule : Module() {
   private var statusBarFocusListener: ViewTreeObserver.OnWindowFocusChangeListener? = null
 
   private var batteryReceiver: BroadcastReceiver? = null
+  private var dateChangeReceiver: BroadcastReceiver? = null
   @Volatile
   private var batteryPercentage: Int? = null
   @Volatile
@@ -66,7 +68,7 @@ class WorkspaceLauncherModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
 
-    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged", "onBatteryChanged")
+    Events("onHomePressed", "onDefaultLauncherResult", "onAppsChanged", "onBatteryChanged", "onDateChanged")
 
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
@@ -104,6 +106,10 @@ class WorkspaceLauncherModule : Module() {
 
     AsyncFunction("openClock") {
       openClock()
+    }.runOnQueue(Queues.MAIN)
+
+    AsyncFunction("openCalendar") {
+      openCalendar()
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("openAppInfo") { packageName: String, activityName: String ->
@@ -233,6 +239,29 @@ class WorkspaceLauncherModule : Module() {
         updateBatteryStatus(registration.getOrNull(), emit = false)
       }
 
+      val dateFilter = IntentFilter().apply {
+        addAction(Intent.ACTION_DATE_CHANGED)
+        addAction(Intent.ACTION_TIME_CHANGED)
+        addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        addAction(Intent.ACTION_LOCALE_CHANGED)
+      }
+      val dateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+          sendEvent("onDateChanged")
+        }
+      }
+      val dateRegistration = runCatching {
+        ContextCompat.registerReceiver(
+          context,
+          dateReceiver,
+          dateFilter,
+          ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+      }
+      if (dateRegistration.isSuccess) {
+        dateChangeReceiver = dateReceiver
+      }
+
       val configCallbacks = object : ComponentCallbacks {
         override fun onConfigurationChanged(newConfig: Configuration) {
           guardStatusBar()
@@ -266,6 +295,8 @@ class WorkspaceLauncherModule : Module() {
       appsCallback = null
       batteryReceiver?.let { runCatching { context.unregisterReceiver(it) } }
       batteryReceiver = null
+      dateChangeReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+      dateChangeReceiver = null
       configurationCallbacks?.let { context.unregisterComponentCallbacks(it) }
       configurationCallbacks = null
       releaseStatusBarGuard()
@@ -742,6 +773,21 @@ class WorkspaceLauncherModule : Module() {
     }
 
     return false
+  }
+
+  /**
+   * Opens the calendar at the current day/time. No calendar permission is required to view the
+   * calendar, and a device without a calendar app simply reports false instead of crashing.
+   */
+  private fun openCalendar(): Boolean {
+    val atTime = Intent(Intent.ACTION_VIEW)
+      .setData(CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build())
+    if (startIntentSafely(atTime)) {
+      return true
+    }
+
+    val calendarApp = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
+    return startIntentSafely(calendarApp)
   }
 
   private fun openAppInfo(packageName: String, activityName: String): Boolean {

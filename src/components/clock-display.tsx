@@ -1,5 +1,12 @@
 import { memo, useEffect, useState, type ComponentType } from 'react';
-import { AppState, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  AppState,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Grid } from '@/constants/theme';
@@ -13,6 +20,10 @@ export type NativeClockViewProps = {
 
 type ClockDisplayProps = {
   nativeView: ComponentType<NativeClockViewProps> | null;
+  dateLabel: string;
+  onPressClock: () => void;
+  onPressDate: () => void;
+  dateAccessibilityLabel?: string;
 };
 
 const timeFormatter = new Intl.DateTimeFormat(undefined, {
@@ -49,17 +60,54 @@ function FallbackClock() {
 
 export const ClockDisplay = memo(function ClockDisplay({
   nativeView: NativeView,
+  dateLabel,
+  onPressClock,
+  onPressDate,
+  dateAccessibilityLabel,
 }: ClockDisplayProps) {
   const theme = useTheme();
 
-  if (NativeView) {
-    return <NativeView color={theme.text} fontSize={Grid.clockFontSize} style={styles.native} />;
-  }
-
-  return <FallbackClock />;
+  return (
+    <View style={styles.container}>
+      <Pressable
+        onPress={onPressClock}
+        accessibilityRole="button"
+        accessibilityLabel="Open clock and alarms"
+        style={({ pressed }) => [styles.button, styles.clockButton, pressed && styles.pressed]}>
+        {NativeView ? (
+          <NativeView color={theme.text} fontSize={Grid.clockFontSize} style={styles.native} />
+        ) : (
+          <FallbackClock />
+        )}
+      </Pressable>
+      <Pressable
+        onPress={onPressDate}
+        accessibilityRole="button"
+        accessibilityLabel={dateAccessibilityLabel ?? `Open calendar, ${dateLabel}`}
+        style={({ pressed }) => [styles.button, styles.dateButton, pressed && styles.pressed]}>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+          {dateLabel}
+        </ThemedText>
+      </Pressable>
+    </View>
+  );
 });
 
 const styles = StyleSheet.create({
+  container: {
+    alignSelf: 'stretch',
+    minWidth: 0,
+  },
+  button: {
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  clockButton: {
+    minHeight: Grid.clockHeight,
+  },
+  dateButton: {
+    minHeight: 44,
+  },
   native: {
     width: '100%',
     height: Grid.clockHeight,
@@ -67,5 +115,8 @@ const styles = StyleSheet.create({
   fallback: {
     fontVariant: ['tabular-nums'],
     letterSpacing: -0.6,
+  },
+  pressed: {
+    opacity: 0.55,
   },
 });

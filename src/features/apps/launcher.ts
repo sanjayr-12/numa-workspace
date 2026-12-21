@@ -188,6 +188,19 @@ export async function openClock(): Promise<boolean> {
   }
 }
 
+export async function openCalendar(): Promise<boolean> {
+  if (!module) {
+    return false;
+  }
+
+  try {
+    return await module.openCalendar();
+  } catch (error) {
+    console.warn('Unable to open the calendar', error);
+    return false;
+  }
+}
+
 export async function openAppInfo(packageName: string, activityName: string): Promise<boolean> {
   if (!module) {
     return false;

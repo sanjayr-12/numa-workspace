@@ -41,6 +41,7 @@ export type WorkspaceLauncherModuleEvents = {
   onDefaultLauncherResult: (params: DefaultLauncherResultEvent) => void;
   onAppsChanged: (params?: AppsChangedEvent) => void;
   onBatteryChanged: (params: BatteryStatus) => void;
+  onDateChanged: () => void;
 };
 
 export type WorkspaceLauncherNativeModule = {
@@ -57,6 +58,7 @@ export type WorkspaceLauncherNativeModule = {
   openCamera(): Promise<boolean>;
   openSearch(): Promise<boolean>;
   openClock(): Promise<boolean>;
+  openCalendar(): Promise<boolean>;
   openAppInfo(packageName: string, activityName: string): Promise<boolean>;
   getAppShortcuts(packageName: string): Promise<AppShortcut[]>;
   startAppShortcut(packageName: string, shortcutId: string): Promise<boolean>;

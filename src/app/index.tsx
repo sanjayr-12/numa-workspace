@@ -60,6 +60,7 @@ import {
   launchApp,
   launchAppOrShortcut,
   NativeClockView,
+  openCalendar,
   openCamera,
   openClock,
   openDialer,
@@ -68,6 +69,7 @@ import {
 } from '@/features/apps/launcher';
 import { useAppActions } from '@/features/apps/use-app-actions';
 import { useBatteryStatus } from '@/features/apps/use-battery';
+import { useDateLabel } from '@/features/apps/use-date-label';
 import { useAppUpdate } from '@/features/updates/use-app-update';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
@@ -127,6 +129,7 @@ export default function WorkspaceHomeScreen() {
   const { update, restart, download, isApplying, isDownloading, isRestarting, downloadProgress } =
     useAppUpdate();
   const battery = useBatteryStatus();
+  const { label: dateLabel, refresh: refreshDateLabel } = useDateLabel();
   const updateBusy = isApplying || isDownloading || isRestarting;
   const updateProgress =
     typeof downloadProgress === 'number' ? Math.round(downloadProgress * 100) : null;
@@ -357,6 +360,7 @@ export default function WorkspaceHomeScreen() {
     useCallback(() => {
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
+      refreshDateLabel();
       setIsHomeFocused(true);
       exitEditMode();
       if (pageRef.current !== 0) {
@@ -365,7 +369,7 @@ export default function WorkspaceHomeScreen() {
         clearHomeMenu();
       }
       return () => setIsHomeFocused(false);
-    }, [clearHomeMenu, exitEditMode, goToWorkspace])
+    }, [clearHomeMenu, exitEditMode, goToWorkspace, refreshDateLabel])
   );
 
   const shortcutItemsByKey = useMemo(() => buildShortcutItemMap(shortcutItems), [shortcutItems]);
@@ -637,7 +641,24 @@ export default function WorkspaceHomeScreen() {
     void openClock();
   }, [clearHomeMenu, exitEditMode]);
 
-  const clockTitle = useMemo(() => <ClockDisplay nativeView={NativeClockView} />, []);
+  const handleOpenCalendar = useCallback(() => {
+    clearHomeMenu();
+    exitEditMode();
+    void openCalendar();
+  }, [clearHomeMenu, exitEditMode]);
+
+  const clockTitle = useMemo(
+    () => (
+      <ClockDisplay
+        nativeView={NativeClockView}
+        dateLabel={dateLabel}
+        onPressClock={handleOpenClock}
+        onPressDate={handleOpenCalendar}
+        dateAccessibilityLabel={`Open calendar, ${dateLabel}`}
+      />
+    ),
+    [dateLabel, handleOpenCalendar, handleOpenClock]
+  );
 
   const batteryTrailing = useMemo(
     () =>
@@ -698,8 +719,6 @@ export default function WorkspaceHomeScreen() {
               title="Clock"
               titleElement={clockTitle}
               trailing={batteryTrailing}
-              onPressTitle={handleOpenClock}
-              titleAccessibilityLabel="Open clock and alarms"
               actionLabel={isEditing ? 'Done' : undefined}
               actionIcon={canSortHome ? UI_ICONS.sort : undefined}
               onAction={isEditing ? exitEditMode : canSortHome ? openHomeSort : undefined}

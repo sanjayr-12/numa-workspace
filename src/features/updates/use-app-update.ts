@@ -10,26 +10,125 @@ import { fetchLatestRelease, isNewerVersion, type LatestRelease } from './github
 import type { AppUpdate } from './types';
 
 const FOREGROUND_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const RELEASE_FAILURE_BASE_MS = 60 * 1000;
+const RELEASE_FAILURE_MAX_MS = FOREGROUND_CHECK_INTERVAL_MS;
+const RELEASE_REQUEST_TIMEOUT_MS = 15 * 1000;
 
 // Home can remount during onboarding. Share the check and its result across those mounts.
-let lastCheckAt = 0;
 let releaseRequest: Promise<LatestRelease | null> | undefined;
+let releaseRequestPending = false;
+let activeReleaseCheckToken: object | undefined;
+let releaseController: AbortController | undefined;
+let releaseTimeout: ReturnType<typeof setTimeout> | undefined;
+let nextCheckAt = 0;
+let consecutiveReleaseFailures = 0;
+let launchOtaCheckHandled = false;
+let lastOtaCheckAt: number | null = null;
 
-function checkUpdates(now: number): Promise<LatestRelease | null> {
-  const elapsed = now - lastCheckAt;
-  if (releaseRequest && elapsed >= 0 && elapsed < FOREGROUND_CHECK_INTERVAL_MS) {
-    return releaseRequest;
+function releaseRetryDelay(failures: number): number {
+  const exponent = Math.min(Math.max(failures - 1, 0), 10);
+  return Math.min(RELEASE_FAILURE_BASE_MS * 2 ** exponent, RELEASE_FAILURE_MAX_MS);
+}
+
+function checkForOtaUpdate(now: number): void {
+  if (!Updates.isEnabled) {
+    return;
   }
 
-  const checkedOnLaunch =
-    !releaseRequest &&
+  const skipLaunchCheck =
+    !launchOtaCheckHandled &&
     Updates.checkAutomatically === Updates.UpdatesCheckAutomaticallyValue.ON_LOAD;
-  if (Updates.isEnabled && !checkedOnLaunch) {
-    void Updates.checkForUpdateAsync().catch(() => {});
+  launchOtaCheckHandled = true;
+  if (skipLaunchCheck) {
+    lastOtaCheckAt = now;
+    return;
   }
-  lastCheckAt = now;
-  releaseRequest = fetchLatestRelease();
-  return releaseRequest;
+
+  if (lastOtaCheckAt !== null && now - lastOtaCheckAt < FOREGROUND_CHECK_INTERVAL_MS) {
+    return;
+  }
+
+  lastOtaCheckAt = now;
+  void Updates.checkForUpdateAsync().catch(() => {});
+}
+
+function checkUpdates(now: number): {
+  request: Promise<LatestRelease | null>;
+  pending: boolean;
+} {
+  if (releaseRequest && (releaseRequestPending || now < nextCheckAt)) {
+    return { request: releaseRequest, pending: releaseRequestPending };
+  }
+
+  checkForOtaUpdate(now);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), RELEASE_REQUEST_TIMEOUT_MS);
+  const token = {};
+  activeReleaseCheckToken = token;
+  releaseRequestPending = true;
+  releaseController = controller;
+  releaseTimeout = timeout;
+
+  const request = fetchLatestRelease(controller.signal).then((release) => {
+    if (activeReleaseCheckToken !== token) {
+      return release;
+    }
+    if (releaseTimeout === timeout) {
+      clearTimeout(timeout);
+      releaseTimeout = undefined;
+    }
+    if (releaseController === controller) {
+      releaseController = undefined;
+    }
+    releaseRequestPending = false;
+    if (release) {
+      consecutiveReleaseFailures = 0;
+      nextCheckAt = Date.now() + FOREGROUND_CHECK_INTERVAL_MS;
+    } else {
+      consecutiveReleaseFailures += 1;
+      nextCheckAt = Date.now() + releaseRetryDelay(consecutiveReleaseFailures);
+    }
+    return release;
+  });
+  releaseRequest = request;
+  return { request, pending: true };
+}
+
+function abortPendingReleaseCheck(): void {
+  if (!releaseRequestPending) {
+    return;
+  }
+  const controller = releaseController;
+  const timeout = releaseTimeout;
+  activeReleaseCheckToken = undefined;
+  releaseRequestPending = false;
+  releaseController = undefined;
+  releaseTimeout = undefined;
+  releaseRequest = undefined;
+  nextCheckAt = 0;
+  if (timeout !== undefined) {
+    clearTimeout(timeout);
+  }
+  controller?.abort();
+}
+
+export function resetReleaseCheckStateForTests(): void {
+  const controller = releaseController;
+  const timeout = releaseTimeout;
+  activeReleaseCheckToken = undefined;
+  releaseRequestPending = false;
+  releaseRequest = undefined;
+  releaseController = undefined;
+  releaseTimeout = undefined;
+  nextCheckAt = 0;
+  consecutiveReleaseFailures = 0;
+  launchOtaCheckHandled = false;
+  lastOtaCheckAt = null;
+  if (timeout !== undefined) {
+    clearTimeout(timeout);
+  }
+  controller?.abort();
 }
 
 function manifestVersion(update: Updates.UpdateInfo | undefined): string | undefined {
@@ -62,35 +161,56 @@ export function useAppUpdate() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let observed: Promise<LatestRelease | null> | undefined;
 
-    const scheduleCheck = () => {
-      clearTimeout(timer);
-      if (AppState.currentState !== 'active') {
+    function clearTimer() {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+    }
+
+    function armTimer() {
+      clearTimer();
+      if (!mounted || AppState.currentState !== 'active' || releaseRequestPending) {
+        return;
+      }
+      timer = setTimeout(scheduleCheck, Math.max(0, nextCheckAt - Date.now()));
+    }
+
+    function scheduleCheck() {
+      clearTimer();
+      if (!mounted || AppState.currentState !== 'active') {
         return;
       }
 
-      const now = Date.now();
-      const request = checkUpdates(now);
-      if (request !== observed) {
-        observed = request;
-        void request.then((release) => {
-          if (mounted && observed === request && release) {
+      const check = checkUpdates(Date.now());
+      if (check.request !== observed) {
+        observed = check.request;
+        void check.request.then((release) => {
+          if (!mounted || observed !== check.request) {
+            return;
+          }
+          if (release) {
             setLatestRelease((current) =>
               current?.version === release.version && current.apkUrl === release.apkUrl
                 ? current
                 : release
             );
           }
+          armTimer();
         });
       }
-      timer = setTimeout(scheduleCheck, FOREGROUND_CHECK_INTERVAL_MS - (now - lastCheckAt));
-    };
+      if (!check.pending) {
+        armTimer();
+      }
+    }
 
     scheduleCheck();
     const subscription = AppState.addEventListener('change', scheduleCheck);
     return () => {
       mounted = false;
-      clearTimeout(timer);
+      clearTimer();
       subscription.remove();
+      abortPendingReleaseCheck();
     };
   }, []);
 

@@ -116,8 +116,9 @@ __tests__/          Jest tests mirroring src/
   `Screen`/`ScreenHeader`; every interactive element has a label and 44×44 target; motion is limited
   to Home arrange mode and the charging indicator. See `docs/design.md`.
 - **Performance:** no polling, `setInterval`, foreground service, wake lock, or `UsageStats`.
-  Package changes are push callbacks. Animate only while visible and active. The one hourly
-  foreground update check is the only polling exception. See `docs/performance.md`.
+  Package changes are push callbacks. Animate only while visible and active. The update banner's
+  foreground check is the only polling exception (hourly after success, bounded backoff after
+  failure). See `docs/performance.md`.
 - **Product:** the all-apps gate is the friction model; phone/camera are never gated; Settings always
   offers `Change home screen`. See `docs/product.md`.
 

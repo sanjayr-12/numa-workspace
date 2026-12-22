@@ -4,6 +4,7 @@ import { StyleSheet, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeModal } from '@/components/challenge-modal';
+import { ReleaseNotesModal } from '@/components/release-notes-modal';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SettingsRow } from '@/components/settings-row';
 import { SettingsSection } from '@/components/settings-section';
@@ -18,12 +19,14 @@ import {
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
 import { getAppVersion } from '@/features/updates/app-version';
+import { getReleaseNotes } from '@/features/updates/release-notes';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const appVersion = getAppVersion();
+  const releaseNotes = getReleaseNotes(appVersion);
 
   const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaces();
 
@@ -32,6 +35,7 @@ export default function SettingsScreen() {
   const [isDefault, setIsDefault] = useState(() => getCachedLauncherStatus().isDefault);
   const [isStale, setIsStale] = useState(() => getCachedLauncherStatus().isStale);
   const [frictionPromptVisible, setFrictionPromptVisible] = useState(false);
+  const [changelogVisible, setChangelogVisible] = useState(false);
 
   const handleEnableFrictionChange = useCallback(
     (enabled: boolean) => {
@@ -51,6 +55,14 @@ export default function SettingsScreen() {
 
   const handleFrictionPromptClose = useCallback(() => {
     setFrictionPromptVisible(false);
+  }, []);
+
+  const handleOpenChangelog = useCallback(() => {
+    setChangelogVisible(true);
+  }, []);
+
+  const handleCloseChangelog = useCallback(() => {
+    setChangelogVisible(false);
   }, []);
 
   const readStatus = useCallback(() => {
@@ -169,12 +181,26 @@ export default function SettingsScreen() {
               </ThemedText>
             }
             accessibilityLabel={`App version ${appVersion}`}
+            divider={releaseNotes != null}
           />
+          {releaseNotes ? (
+            <SettingsRow
+              label="View changelog"
+              description={`Release notes for version ${appVersion}.`}
+              onPress={handleOpenChangelog}
+              accessibilityLabel={`View changelog for version ${appVersion}`}
+              accessibilityHint="Opens the release notes for this version"
+            />
+          ) : null}
         </SettingsSection>
       </ThemedScrollView>
 
       {frictionPromptVisible ? (
         <ChallengeModal onSolved={handleFrictionPromptSolved} onClose={handleFrictionPromptClose} />
+      ) : null}
+
+      {changelogVisible && releaseNotes ? (
+        <ReleaseNotesModal note={releaseNotes} onClose={handleCloseChangelog} />
       ) : null}
     </Screen>
   );

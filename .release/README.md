@@ -23,6 +23,7 @@ Commands:
 
 ```bash
 pnpm release:status    # read-only: show accumulated changes and the next version
+pnpm release:notes     # regenerate src/constants/release-notes.generated.ts from release-notes/
 pnpm release:prepare   # bump version, write CHANGELOG.md and release-notes/vX.Y.Z.md
 ```
 

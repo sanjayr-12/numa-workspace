@@ -222,6 +222,10 @@ function prepare({ createTag }) {
   updateChangelog(section);
   mkdirSync(notesDir, { recursive: true });
   writeFileSync(join(notesDir, `v${next}.md`), section);
+  execFileSync(process.execPath, [join(root, 'scripts', 'release-notes.mjs')], {
+    cwd: root,
+    stdio: 'inherit',
+  });
   for (const entry of entries) {
     rmSync(join(releaseDir, entry.name));
   }
@@ -239,7 +243,9 @@ function prepare({ createTag }) {
   }
   console.log('');
   console.log('Next:');
-  console.log('  git add package.json CHANGELOG.md release-notes .release');
+  console.log(
+    '  git add package.json CHANGELOG.md release-notes src/constants/release-notes.generated.ts .release'
+  );
   console.log(`  git commit -m "chore(release): ${next}"`);
   console.log('  git push origin main');
   console.log(`  git tag v${next}`);

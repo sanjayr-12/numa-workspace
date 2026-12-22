@@ -18,7 +18,7 @@ jest.mock('expo-sqlite/kv-store', () => ({
   },
 }));
 
-jest.mock('@/constants/demo', () => ({
+jest.mock('@/features/demo/demo', () => ({
   DEMO_HOME_APPS: [],
   DEMO_WORKSPACES: [],
   isDemoMode: false,

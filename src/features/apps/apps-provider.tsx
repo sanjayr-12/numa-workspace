@@ -22,7 +22,7 @@ import {
   invalidateIconsForPackages,
   setIconLoadingActive,
   setIconVariant,
-} from './icon-store';
+} from '@/hooks/icon-store';
 import {
   addListener,
   clearNativeIconCache,

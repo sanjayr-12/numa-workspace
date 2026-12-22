@@ -4,7 +4,7 @@ import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { isDemoMode } from '@/constants/demo';
+import { isDemoMode } from '@/features/demo/demo';
 
 import { fetchLatestRelease, isNewerVersion, type LatestRelease } from './github-release';
 import type { AppUpdate } from './types';

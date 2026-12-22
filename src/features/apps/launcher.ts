@@ -1,4 +1,4 @@
-import { isDemoMode } from '@/constants/demo';
+import { isDemoMode } from '@/features/demo/demo';
 import WorkspaceClockView from '@modules/numa-space/src/WorkspaceClockView';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
@@ -16,7 +16,7 @@ export type { AppShortcut, BatteryStatus, InstalledApp, LauncherStatus };
 
 /**
  * The Kotlin module only exists in a development or release build. In Expo Go the demo module stands
- * in (see `constants/demo.ts`); `isDemoMode` already requires the native module to be missing, so a
+ * in (see `features/demo/demo.ts`); `isDemoMode` already requires the native module to be missing, so a
  * dev client always gets the real one. Every call below degrades to a safe no-op when there is no
  * module, so the UI can render an honest state instead of crashing during the import graph.
  */

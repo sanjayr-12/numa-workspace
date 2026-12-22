@@ -12,12 +12,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
-import {
-  Challenge,
-  generateChallenge,
-  isCorrectAnswer,
-  promptFor,
-} from '@/features/challenge/challenge';
+import { Challenge, generateChallenge, isCorrectAnswer, promptFor } from '../challenge';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 

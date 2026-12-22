@@ -28,7 +28,7 @@ import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { BatteryIndicator } from '@/components/battery-indicator';
-import { ChallengeGate } from '@/components/challenge-gate';
+import { ChallengeGate } from '@/features/challenge/components/challenge-gate';
 import { ClockDisplay } from '@/components/clock-display';
 import { HomeArrangeView } from '@/components/home-arrange-view';
 import { QuickAction } from '@/components/quick-action';

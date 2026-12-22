@@ -4,7 +4,7 @@ import type {
   WorkspaceLauncherNativeModule,
 } from '@modules/numa-space/src/WorkspaceLauncher.types';
 
-import { DEMO_INSTALLED_APPS, DEMO_SHORTCUTS, demoIconUri } from '@/constants/demo';
+import { DEMO_INSTALLED_APPS, DEMO_SHORTCUTS, demoIconUri } from '@/features/demo/demo';
 
 /**
  * Stand-in for the Kotlin module so the real screens can be exercised in Expo Go. Every method

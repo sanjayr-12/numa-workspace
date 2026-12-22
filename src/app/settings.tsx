@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ChallengeModal } from '@/components/challenge-modal';
+import { ChallengeModal } from '@/features/challenge/components/challenge-modal';
 import { ReleaseNotesModal } from '@/components/release-notes-modal';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SettingsRow } from '@/components/settings-row';

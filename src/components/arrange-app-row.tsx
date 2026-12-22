@@ -12,7 +12,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { APP_ROW_HEIGHT, type AppGridItem } from '@/components/app-grid';
 import { Grid, Radii, Spacing } from '@/constants/theme';
-import { useIconUri } from '@/features/apps/use-icon';
+import { useIconUri } from '@/hooks/use-icon';
 import { useTheme } from '@/hooks/use-theme';
 
 const SPRING = { damping: 24, stiffness: 300, mass: 0.55 };

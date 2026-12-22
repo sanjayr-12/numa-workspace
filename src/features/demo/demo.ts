@@ -2,11 +2,14 @@ import { isRunningInExpoGo } from 'expo';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'react-native';
 
+import { DEFAULT_SORT_ORDER, type SortOrder } from '@/constants/sort';
+import {
+  getWorkspaceIconOption,
+  WORKSPACE_ICONS,
+  type WorkspaceIconId,
+} from '@/constants/workspace-icons';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type { AppShortcut, InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
-
-import { DEFAULT_SORT_ORDER, type SortOrder } from './sort';
-import { getWorkspaceIconOption, WORKSPACE_ICONS, type WorkspaceIconId } from './workspace-icons';
 
 /**
  * Expo Go contains no Kotlin module, so the launcher has no apps to show. These fixtures stand in for

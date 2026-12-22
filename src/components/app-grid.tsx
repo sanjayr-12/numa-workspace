@@ -29,7 +29,7 @@ import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Radii, Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
-import { useIconUri } from '@/features/apps/use-icon';
+import { useIconUri } from '@/hooks/use-icon';
 import { useDragReorder } from '@/hooks/use-drag-reorder';
 import { usePagination } from '@/hooks/use-pagination';
 import { useSwipeUp } from '@/hooks/use-swipe-up';

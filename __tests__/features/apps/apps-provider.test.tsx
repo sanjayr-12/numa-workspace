@@ -28,7 +28,7 @@ jest.mock('@/features/apps/launcher', () => ({
   loadInstalledApps: jest.fn(),
 }));
 
-jest.mock('@/features/apps/icon-store', () => ({
+jest.mock('@/hooks/icon-store', () => ({
   clearIconCache: jest.fn(),
   configureIconStore: jest.fn(),
   invalidateIconsForPackages: jest.fn(),

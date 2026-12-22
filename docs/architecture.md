@@ -13,13 +13,14 @@ modules/numa-space/           Local Expo Module (Kotlin). The only place native 
 src/
   app/                        expo-router routes ONLY. Screens are thin — no native calls, no business logic.
   features/
-    apps/                     Installed-app index: native module wrapper, icon store, context provider.
+    apps/                     Installed-app index: native module wrapper, context provider, demo native-module stand-in.
     workspaces/               Domain: types, persistence repository, hooks.
-    challenge/                Generated arithmetic gate for the all-apps drawer.
+    challenge/                Generated arithmetic gate and its gate/modal UI.
     updates/                  Update checks, version resolution, bundled release notes.
-  components/                 Shared, reusable UI. No screen-specific components.
-  constants/                  theme.ts (colors, spacing, fonts, metrics), sort.ts, ui-icons.ts, workspace-icons.ts, release-notes.ts, release-notes.generated.ts (generated from release-notes/*.md).
-  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures).
+    demo/                     Expo Go-only fixtures and gating; unreachable in release builds.
+  components/                 Shared, reusable UI. Only constants and hooks. No screen-specific components.
+  constants/                  Static tokens, icons, sort, launcher item keys, and release-note types/generated data.
+  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures, app icon store).
 assets/                       Images, monochrome workspace icons, bundled Open Sans fonts. Referenced via @/assets/*.
 docs/                         Harness knowledge base. Linked from AGENTS.md.
 __tests__/                    Jest tests mirroring src/; never shipped in the app bundle.

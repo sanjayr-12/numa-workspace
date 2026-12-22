@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.0 — 2026-12-22
+
+### Added
+
+- View the current version's release notes in a changelog sheet from Settings.
+- Show a localized weekday, day and month below the Home clock, with a separate tap target to open the calendar.
+
+### Fixed
+
+- Retry failed GitHub update checks with a short foreground backoff instead of hiding updates for an hour.
+
 ## 1.14.1 — 2026-12-20
 
 ### Fixed

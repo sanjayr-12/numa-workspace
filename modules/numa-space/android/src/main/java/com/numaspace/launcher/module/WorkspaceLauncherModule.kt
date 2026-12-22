@@ -669,9 +669,19 @@ class WorkspaceLauncherModule : Module() {
   }
 
   private fun toSourceBounds(sourceX: Double?, sourceY: Double?): Rect? {
-    if (sourceX == null || sourceY == null) return null
-    val x = sourceX.toInt()
-    val y = sourceY.toInt()
+    if (
+      sourceX == null ||
+      sourceY == null ||
+      !sourceX.isFinite() ||
+      !sourceY.isFinite() ||
+      sourceX < 0 ||
+      sourceY < 0
+    ) {
+      return null
+    }
+    val density = context.resources.displayMetrics.density.toDouble()
+    val x = (sourceX * density).roundToInt()
+    val y = (sourceY * density).roundToInt()
     return Rect(x, y, x + 1, y + 1)
   }
 

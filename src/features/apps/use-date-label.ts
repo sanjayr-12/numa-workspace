@@ -3,12 +3,25 @@ import { AppState } from 'react-native';
 
 import { addListener } from './launcher';
 
+const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+};
+
+let dateFormatter: Intl.DateTimeFormat | null = null;
+
+function getDateFormatter(): Intl.DateTimeFormat {
+  dateFormatter ??= new Intl.DateTimeFormat(undefined, DATE_FORMAT_OPTIONS);
+  return dateFormatter;
+}
+
+export function invalidateDateFormatter(): void {
+  dateFormatter = null;
+}
+
 export function formatDateLabel(date: Date = new Date()): string {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(date);
+  return getDateFormatter().format(date);
 }
 
 export function useDateLabel(): { label: string; refresh: () => void } {
@@ -18,18 +31,23 @@ export function useDateLabel(): { label: string; refresh: () => void } {
     setLabel(formatDateLabel());
   }, []);
 
+  const refreshForEnvironmentChange = useCallback(() => {
+    invalidateDateFormatter();
+    setLabel(formatDateLabel());
+  }, []);
+
   useEffect(() => {
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        refresh();
+        refreshForEnvironmentChange();
       }
     });
-    const dateSubscription = addListener('onDateChanged', refresh);
+    const dateSubscription = addListener('onDateChanged', refreshForEnvironmentChange);
     return () => {
       appStateSubscription.remove();
       dateSubscription.remove();
     };
-  }, [refresh]);
+  }, [refreshForEnvironmentChange]);
 
   return { label, refresh };
 }

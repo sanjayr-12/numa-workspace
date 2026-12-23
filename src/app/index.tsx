@@ -124,6 +124,7 @@ export default function WorkspaceHomeScreen() {
   } | null>(null);
 
   const interactivePressRef = useRef(0);
+  const hasFocusedHomeRef = useRef(false);
   const shake = useSharedValue(0);
   const isDragging = isDraggingHomeApps || isDraggingWorkspaces;
   const { update, restart, download, isApplying, isDownloading, isRestarting, downloadProgress } =
@@ -360,7 +361,11 @@ export default function WorkspaceHomeScreen() {
     useCallback(() => {
       // Reset on focus, never on blur. Blur fires in the same commit that pushes the next screen,
       // before that screen has painted — so scrolling there burned a frame showing the workspace.
-      refreshDateLabel();
+      if (hasFocusedHomeRef.current) {
+        refreshDateLabel();
+      } else {
+        hasFocusedHomeRef.current = true;
+      }
       setIsHomeFocused(true);
       exitEditMode();
       if (pageRef.current !== 0) {

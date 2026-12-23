@@ -12,7 +12,6 @@ import { useApps } from '@/features/apps/apps-provider';
 import { InstalledApp } from '@/features/apps/launcher';
 import { useWorkspaces } from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
-import { usePagination } from '@/hooks/use-pagination';
 import { useTheme } from '@/hooks/use-theme';
 
 const PICKER_ROW_HEIGHT = 56;
@@ -112,12 +111,8 @@ export default function PickerScreen() {
     });
   }, [apps, query, showSystem]);
 
-  const paginationKey = `${query}-${showSystem}`;
-  const prevPaginationKeyRef = useRef(paginationKey);
-  const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(
-    filtered,
-    paginationKey
-  );
+  const filterKey = `${query}-${showSystem}`;
+  const prevFilterKeyRef = useRef(filterKey);
 
   const scrollToOffset = useCallback((offset: number) => {
     listRef.current?.scrollToOffset({ offset, animated: false });
@@ -134,12 +129,12 @@ export default function PickerScreen() {
   });
 
   useEffect(() => {
-    if (prevPaginationKeyRef.current === paginationKey) {
+    if (prevFilterKeyRef.current === filterKey) {
       return;
     }
-    prevPaginationKeyRef.current = paginationKey;
+    prevFilterKeyRef.current = filterKey;
     resetScrollPosition();
-  }, [paginationKey, resetScrollPosition]);
+  }, [filterKey, resetScrollPosition]);
 
   const toggle = useCallback((packageName: string) => {
     setSelected((current) => {
@@ -180,22 +175,6 @@ export default function PickerScreen() {
       />
     ),
     [selected, toggle]
-  );
-
-  const listFooter = useMemo(
-    () =>
-      hasMore ? (
-        <Pressable
-          onPress={loadMore}
-          accessibilityRole="button"
-          accessibilityLabel={`Show ${remainingCount} more apps`}
-          style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textTertiary">
-            Show more ({remainingCount})
-          </ThemedText>
-        </Pressable>
-      ) : undefined,
-    [hasMore, loadMore, remainingCount]
   );
 
   return (
@@ -248,7 +227,7 @@ export default function PickerScreen() {
       <View style={styles.listWrapper} onLayout={handleLayout}>
         <Animated.FlatList
           ref={listRef}
-          data={visibleItems}
+          data={filtered}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           getItemLayout={getItemLayout}
@@ -260,8 +239,6 @@ export default function PickerScreen() {
           scrollEventThrottle={16}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
-          onEndReached={hasMore ? loadMore : undefined}
-          onEndReachedThreshold={0.4}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews
@@ -274,7 +251,6 @@ export default function PickerScreen() {
               No matching apps.
             </ThemedText>
           }
-          ListFooterComponent={listFooter}
         />
         <Scrollbar {...scrollbarProps} />
       </View>
@@ -336,10 +312,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: Radii.pill,
-  },
-  loadMore: {
-    minHeight: 44,
-    justifyContent: 'center',
   },
   empty: {
     paddingTop: Spacing.five,

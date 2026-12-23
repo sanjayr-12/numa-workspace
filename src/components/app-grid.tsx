@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type ComponentProps,
@@ -31,7 +30,6 @@ import { Grid, Radii, Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useIconUri } from '@/hooks/use-icon';
 import { useDragReorder } from '@/hooks/use-drag-reorder';
-import { usePagination } from '@/hooks/use-pagination';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -64,7 +62,6 @@ type AppGridProps = {
   emptyMessage: string;
   onPressEmpty: () => void;
   onSwipeUp?: () => void;
-  paginationKey?: string;
   header?: ReactElement;
   footer?: ReactElement;
   editing?: boolean;
@@ -269,7 +266,6 @@ export const AppGrid = memo(function AppGrid({
   emptyMessage,
   onPressEmpty,
   onSwipeUp,
-  paginationKey,
   header,
   footer,
   editing = false,
@@ -296,8 +292,6 @@ export const AppGrid = memo(function AppGrid({
   useEffect(() => {
     onEnterEditModeRef.current = onEnterEditMode;
   }, [onEnterEditMode]);
-
-  const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(items, paginationKey);
 
   const scrollToOffset = useCallback((offset: number) => {
     scrollOffsetRef.current = offset;
@@ -431,7 +425,7 @@ export const AppGrid = memo(function AppGrid({
     startArmed,
     releaseIfUnmoved,
   } = useDragReorder({
-    items: visibleItems,
+    items,
     rowHeight: APP_ROW_HEIGHT,
     enabled: Boolean(onReorder),
     onCommitOrder: handleCommitOrder,
@@ -546,28 +540,6 @@ export const AppGrid = memo(function AppGrid({
     ]
   );
 
-  const listFooter = useMemo(() => {
-    if (!hasMore && !footer) {
-      return undefined;
-    }
-    return (
-      <>
-        {hasMore ? (
-          <Pressable
-            onPress={loadMore}
-            accessibilityRole="button"
-            accessibilityLabel={`Show ${remainingCount} more apps`}
-            style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
-            <ThemedText type="small" themeColor="textTertiary">
-              Show more ({remainingCount})
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        {footer}
-      </>
-    );
-  }, [footer, hasMore, loadMore, remainingCount]);
-
   if (items.length === 0 && !header) {
     return (
       <View style={styles.container} {...swipeUpHandlers}>
@@ -601,7 +573,7 @@ export const AppGrid = memo(function AppGrid({
           {...dragHandlers}>
           <Animated.FlatList
             ref={listRef}
-            data={visibleItems}
+            data={items}
             extraData={`${activeMenuItemId ?? ''}-${dragItemId ?? ''}-${dragIndex}-${targetIndex}-${hasMoved ? 1 : 0}`}
             keyExtractor={keyExtractor}
             renderItem={renderItem}
@@ -616,8 +588,6 @@ export const AppGrid = memo(function AppGrid({
             onScrollBeginDrag={syncScrollMetrics}
             onScrollEndDrag={syncScrollMetrics}
             onMomentumScrollEnd={syncScrollMetrics}
-            onEndReached={hasMore ? loadMore : undefined}
-            onEndReachedThreshold={0.4}
             // Keep view clipping constant during drags; toggling removeClippedSubviews mid-touch
             // causes Android Fabric to detach or hide the active cell.
             removeClippedSubviews={!onReorder}
@@ -636,7 +606,7 @@ export const AppGrid = memo(function AppGrid({
                 </ThemedText>
               </Pressable>
             }
-            ListFooterComponent={listFooter}
+            ListFooterComponent={footer}
           />
           <Scrollbar {...scrollbarProps} />
         </View>
@@ -718,10 +688,6 @@ const styles = StyleSheet.create({
   },
   inlineEmpty: {
     minHeight: APP_ROW_HEIGHT,
-    justifyContent: 'center',
-  },
-  loadMore: {
-    minHeight: 44,
     justifyContent: 'center',
   },
   pressed: {

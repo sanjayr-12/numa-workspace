@@ -20,7 +20,7 @@ src/
     demo/                     Expo Go-only fixtures and gating; unreachable in release builds.
   components/                 Shared, reusable UI. Only constants and hooks. No screen-specific components.
   constants/                  Static tokens, icons, sort, launcher item keys, and release-note types/generated data.
-  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, pagination, gestures, app icon store).
+  hooks/                      Cross-cutting hooks (theme, color scheme, keyboard, gestures, app icon store).
 assets/                       Images, monochrome workspace icons, bundled Open Sans fonts. Referenced via @/assets/*.
 docs/                         Harness knowledge base. Linked from AGENTS.md.
 __tests__/                    Jest tests mirroring src/; never shipped in the app bundle.

@@ -17,7 +17,6 @@ import { ThemedText } from '@/components/themed-text';
 import { Fonts, Grid, Radii, Spacing } from '@/constants/theme';
 import { UI_ICONS } from '@/constants/ui-icons';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
-import { usePagination } from '@/hooks/use-pagination';
 import { useTheme } from '@/hooks/use-theme';
 
 const ALL_APPS_ROW_HEIGHT = 52;
@@ -134,8 +133,6 @@ export const AllAppsPanel = memo(function AllAppsPanel({
     );
   }, [items, query]);
 
-  const { visibleItems, hasMore, remainingCount, loadMore } = usePagination(filtered, query);
-
   const scrollToOffset = useCallback((offset: number) => {
     listRef.current?.scrollToOffset({ offset, animated: false });
   }, []);
@@ -186,22 +183,6 @@ export const AllAppsPanel = memo(function AllAppsPanel({
     [activeMenuPackage, handlePressApp, onLongPressApp, onPressAppMenu]
   );
 
-  const listFooter = useMemo(
-    () =>
-      hasMore ? (
-        <Pressable
-          onPress={loadMore}
-          accessibilityRole="button"
-          accessibilityLabel={`Show ${remainingCount} more apps`}
-          style={({ pressed }) => [styles.loadMore, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textTertiary">
-            Show more ({remainingCount})
-          </ThemedText>
-        </Pressable>
-      ) : undefined,
-    [hasMore, loadMore, remainingCount]
-  );
-
   return (
     <View style={styles.container}>
       <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
@@ -232,7 +213,7 @@ export const AllAppsPanel = memo(function AllAppsPanel({
       <View style={styles.listWrapper} onLayout={handleLayout}>
         <Animated.FlatList
           ref={listRef}
-          data={visibleItems}
+          data={filtered}
           extraData={activeMenuPackage}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
@@ -245,8 +226,6 @@ export const AllAppsPanel = memo(function AllAppsPanel({
           scrollEventThrottle={16}
           onContentSizeChange={handleContentSizeChange}
           onScroll={handleScroll}
-          onEndReached={hasMore ? loadMore : undefined}
-          onEndReachedThreshold={0.4}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews
@@ -258,7 +237,6 @@ export const AllAppsPanel = memo(function AllAppsPanel({
               No matching apps.
             </ThemedText>
           }
-          ListFooterComponent={listFooter}
         />
         <Scrollbar {...scrollbarProps} />
       </View>
@@ -321,10 +299,6 @@ const styles = StyleSheet.create({
   menuIcon: {
     width: Grid.pickerIconSize,
     height: Grid.pickerIconSize,
-  },
-  loadMore: {
-    minHeight: 44,
-    justifyContent: 'center',
   },
   empty: {
     paddingTop: Spacing.five,

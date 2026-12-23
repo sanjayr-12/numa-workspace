@@ -63,7 +63,6 @@ export const Grid = {
   batteryIconSize: 16,
   folderTileMinHeight: 88,
   rowChevronSize: 16,
-  pageSize: 24,
 } as const;
 
 export const ScrollbarMetrics = {

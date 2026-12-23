@@ -33,7 +33,7 @@ Two deliberate paths leave the Home surface:
 Rules that must not regress:
 
 - Workspace lists scroll **vertically** inside a **horizontal** pager. Keeping the axes independent is what stops the two gestures from fighting; do not make the pager vertical.
-- Scrollable lists and views share the global themed scrollbar (`src/components/scrollbar.tsx` / `ThemedScrollView`) and incremental pagination (`usePagination`) where long lists appear.
+- Scrollable lists and views share the global themed scrollbar (`src/components/scrollbar.tsx` / `ThemedScrollView`). `FlatList`-backed lists pass the full data array and rely on fixed-row `getItemLayout`, `removeClippedSubviews`, and bounded render windows; do not slice data into pages, because that breaks scrollbar proportionality and drag range and causes content-size jumps while scrolling.
 - Questions are **generated, never hardcoded** (`src/features/challenge/challenge.ts`). A wrong answer issues a _new_ question rather than locking the user out — this is a speed bump, not a security control.
 - To add a puzzle type, add a generator to `CHALLENGE_GENERATORS`. Do not add branching to the screen; it consumes `Challenge` only.
 - The gate and the unlocked All Apps panel live inline on the gated pager screen (`index.tsx`) and re-lock whenever returning to Home, pressing Home, or backgrounding — never as a directly linkable `/all-apps` route. When `disableFriction` is on (the default), the panel renders without the gate.

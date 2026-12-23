@@ -21,7 +21,7 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 
 ## Lists and components
 
-- Any `FlatList` with fixed-height rows needs `getItemLayout` and `removeClippedSubviews`. Use an exact `height`, not `minHeight`, or the layout cannot be predicted.
+- Any `FlatList` with fixed-height rows needs `getItemLayout` and `removeClippedSubviews`, and must receive the full data array. Virtualization bounds rendered rows; slicing data into pages breaks scrollbar proportion and drag range and causes content-size jumps on `onEndReached`. Use an exact row `height`, not `minHeight`, or the layout cannot be predicted.
 - `renderItem` is a `useCallback`. Inline arrows defeat cell identity for every visible row.
 - `memo` shared leaf components that take primitives (`ScreenHeader`, `QuickAction`, `OptionRow`).
 - Pass stable callbacks. An inline arrow to a memoized child makes the memo useless.

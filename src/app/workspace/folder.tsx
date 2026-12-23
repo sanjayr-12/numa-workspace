@@ -341,7 +341,6 @@ export default function WorkspaceFolderScreen() {
           onPressMenu={openFolderActions}
           emptyMessage="No apps yet. Tap to add."
           onPressEmpty={openPicker}
-          paginationKey={workspace.id}
         />
       </View>
 

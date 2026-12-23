@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.1 — 2026-12-23
+
+### Fixed
+
+- Start app launch animations from the tapped row by scaling the source bounds to screen pixels.
+- Keep long app lists fully scrollable with accurate scrollbars by relying on FlatList virtualization instead of page slicing.
+
+### Performance
+
+- Speed up app scans by skipping duplicate packages before resolving app labels.
+
 ## 1.15.0 — 2026-12-22
 
 ### Added

@@ -3,6 +3,23 @@ import type { ReleaseNote } from './release-notes';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.15.1',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Start app launch animations from the tapped row by scaling the source bounds to screen pixels.',
+          'Keep long app lists fully scrollable with accurate scrollbars by relying on FlatList virtualization instead of page slicing.',
+        ],
+      },
+      {
+        title: 'Performance',
+        items: ['Speed up app scans by skipping duplicate packages before resolving app labels.'],
+      },
+    ],
+  },
+  {
     version: '1.15.0',
     date: '2026-12-22',
     sections: [

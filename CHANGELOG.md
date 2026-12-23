@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.2 — 2026-12-23
+
+### Fixed
+
+- Prevent truncated or blank cached app icons with atomic, locked icon writes.
+
+### Performance
+
+- Reduce Home mount work by caching the localized date formatter and skipping the duplicate initial refresh.
+
 ## 1.15.1 — 2026-12-23
 
 ### Fixed

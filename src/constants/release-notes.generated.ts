@@ -3,6 +3,22 @@ import type { ReleaseNote } from './release-notes';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.15.2',
+    date: '2026-12-23',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ['Prevent truncated or blank cached app icons with atomic, locked icon writes.'],
+      },
+      {
+        title: 'Performance',
+        items: [
+          'Reduce Home mount work by caching the localized date formatter and skipping the duplicate initial refresh.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.15.1',
     date: '2026-12-23',
     sections: [

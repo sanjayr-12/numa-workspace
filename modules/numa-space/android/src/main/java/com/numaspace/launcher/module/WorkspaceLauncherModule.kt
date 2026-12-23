@@ -486,8 +486,8 @@ class WorkspaceLauncherModule : Module() {
     fun addApp(
       packageName: String?,
       activityName: String?,
-      label: CharSequence?,
-      applicationFlags: Int
+      applicationFlags: Int,
+      label: () -> CharSequence?
     ) {
       val pkg = packageName?.takeIf { it.isNotEmpty() } ?: return
       val activity = activityName?.takeIf { it.isNotEmpty() } ?: return
@@ -496,7 +496,7 @@ class WorkspaceLauncherModule : Module() {
       appsByPackage[pkg] = InstalledAppRecord().apply {
         this.packageName = pkg
         this.activityName = activity
-        this.label = label?.toString()?.trim().orEmpty().ifEmpty { pkg }
+        this.label = label()?.toString()?.trim().orEmpty().ifEmpty { pkg }
         this.isSystem = (applicationFlags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
           (applicationFlags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
       }
@@ -509,12 +509,9 @@ class WorkspaceLauncherModule : Module() {
           val component = info.componentName
           val activityInfo = info.activityInfo
           val appInfo = info.applicationInfo
-          addApp(
-            component.packageName,
-            component.className,
-            activityInfo.loadLabel(pm),
-            appInfo.flags
-          )
+          addApp(component.packageName, component.className, appInfo.flags) {
+            activityInfo.loadLabel(pm)
+          }
         }
       }
     }
@@ -525,12 +522,9 @@ class WorkspaceLauncherModule : Module() {
       for (info in resolved) {
         val activityInfo = info.activityInfo ?: continue
         val appInfo = activityInfo.applicationInfo
-        addApp(
-          activityInfo.packageName,
-          activityInfo.name,
-          info.loadLabel(pm),
-          appInfo.flags
-        )
+        addApp(activityInfo.packageName, activityInfo.name, appInfo.flags) {
+          info.loadLabel(pm)
+        }
       }
     }
 

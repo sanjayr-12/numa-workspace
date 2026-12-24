@@ -8,8 +8,8 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 
 - The reducer in `workspace-provider.tsx` must stay **pure**. React invokes reducers more than once per dispatch (eagerly for bail-out, again in the render phase, twice in dev), so any I/O there multiplies. Persist in an effect, and only write the slices that changed.
 - Dispatch actions must return the **same state object** when nothing changed, so React bails without a render, a write, or a context broadcast.
-- Context `useMemo` deps are **slices**, never the whole state object. Depending on `state` guarantees the memo never hits, because the reducer replaces it on every action.
-- First-frame state may be read synchronously from `getItemSync` in a lazy initial state (workspace state and the installed-apps snapshot). Never do async/native I/O in an initializer, reducer, or component body; schedule it after the first frame with `requestAnimationFrame`.
+- Context `useMemo` deps are **slices**, never the whole state object. Depending on `state` guarantees the memo never hits, because the reducer replaces it on every action. Keep the workspace provider split into focused contexts (actions, settings, home, folders, shortcuts, bootstrap) so reordering apps or updating shortcuts does not re-render settings readers, the splash gate, or background screens.
+- First-frame state may be read synchronously from `getItemSync` in a lazy initial state (workspace state and the installed-apps snapshot). Never do async/native I/O in an initializer, reducer, or component body; schedule it after the first frame with `requestAnimationFrame`. Read the settings version once in `readSettings()` (returning `needsInitialWrite`) and persist only the settings slice for a version migration; do not rewrite every workspace slice on launch.
 - The installed-app snapshot paints Home and folders before the native scan answers. Empty or failed scans never overwrite it. The startup scan may retry at most twice (`250 ms`, `750 ms`) while no scan has succeeded; clear the one-shot timer on unmount and do not add polling.
 
 ## Native

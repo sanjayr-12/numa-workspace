@@ -164,7 +164,7 @@ describe('readInitialWorkspacesAndHomeApps', () => {
 });
 
 describe('readSettings', () => {
-  it('returns defaults for an unmigrated settings version', () => {
+  it('returns defaults and needsInitialWrite for an unmigrated version with one version read', () => {
     mockStorage({
       'mw.settingsVersion.v1': '3',
       'mw.settings.v1': JSON.stringify({
@@ -175,13 +175,18 @@ describe('readSettings', () => {
     });
 
     expect(readSettings()).toEqual({
-      showIcons: false,
-      greyscaleIcons: true,
-      disableFriction: true,
+      settings: {
+        showIcons: false,
+        greyscaleIcons: true,
+        disableFriction: true,
+      },
+      needsInitialWrite: true,
     });
+    expect(storage.getItemSync).toHaveBeenCalledTimes(1);
+    expect(storage.getItemSync).toHaveBeenCalledWith('mw.settingsVersion.v1');
   });
 
-  it('parses valid booleans and falls back per field', () => {
+  it('parses valid booleans and falls back per field without requesting an initial write', () => {
     mockStorage({
       'mw.settingsVersion.v1': '4',
       'mw.settings.v1': JSON.stringify({
@@ -192,10 +197,14 @@ describe('readSettings', () => {
     });
 
     expect(readSettings()).toEqual({
-      showIcons: true,
-      greyscaleIcons: true,
-      disableFriction: false,
+      settings: {
+        showIcons: true,
+        greyscaleIcons: true,
+        disableFriction: false,
+      },
+      needsInitialWrite: false,
     });
+    expect(storage.getItemSync).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -20,7 +20,10 @@ import {
 } from '@/features/apps/launcher';
 import { getAppVersion } from '@/features/updates/app-version';
 import { getReleaseNotes } from '@/features/updates/release-notes';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import {
+  useWorkspaceActions,
+  useWorkspaceSettings,
+} from '@/features/workspaces/workspace-provider';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -28,7 +31,8 @@ export default function SettingsScreen() {
   const appVersion = getAppVersion();
   const releaseNotes = getReleaseNotes(appVersion);
 
-  const { settings, toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaces();
+  const settings = useWorkspaceSettings();
+  const { toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaceActions();
 
   // Seeded from the cached status so the section paints immediately, then refreshed after the
   // first frame: resolving the HOME intent must not block the push transition.

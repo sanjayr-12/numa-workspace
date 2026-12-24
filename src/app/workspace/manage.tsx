@@ -11,7 +11,7 @@ import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { useApps } from '@/features/apps/apps-provider';
 import { isLauncherItemAvailable } from '@/features/apps/launcher-items';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useWorkspaceActions, useWorkspaceFolders } from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,7 +22,8 @@ export default function ManageWorkspaceScreen() {
   const keyboardHeight = useKeyboardHeight();
 
   const params = useLocalSearchParams<{ workspaceId?: string }>();
-  const { workspaces, updateWorkspace, deleteWorkspace, setWorkspaceApps } = useWorkspaces();
+  const workspaces = useWorkspaceFolders();
+  const { updateWorkspace, deleteWorkspace, setWorkspaceApps } = useWorkspaceActions();
   const { appsByPackage } = useApps();
 
   const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);

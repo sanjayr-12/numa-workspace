@@ -10,7 +10,11 @@ import { parseShortcutItemKey } from '@/constants/launcher-items';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
 import { InstalledApp } from '@/features/apps/launcher';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import {
+  useWorkspaceActions,
+  useWorkspaceFolders,
+  useWorkspaceHome,
+} from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -77,7 +81,9 @@ export default function PickerScreen() {
   const keyboardHeight = useKeyboardHeight();
 
   const params = useLocalSearchParams<{ workspaceId?: string }>();
-  const { homeApps, workspaces, setHomeApps, setWorkspaceApps } = useWorkspaces();
+  const { homeApps } = useWorkspaceHome();
+  const workspaces = useWorkspaceFolders();
+  const { setHomeApps, setWorkspaceApps } = useWorkspaceActions();
   const { apps } = useApps();
 
   const workspace = params.workspaceId

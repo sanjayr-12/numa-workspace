@@ -2,11 +2,11 @@ import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
 import { OptionsPanel, type WorkspaceOptionItem } from '@/components/options-panel';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useWorkspaceFolders } from '@/features/workspaces/workspace-provider';
 
 export default function OptionsScreen() {
   const router = useRouter();
-  const { workspaces } = useWorkspaces();
+  const workspaces = useWorkspaceFolders();
 
   const workspaceItems = useMemo<WorkspaceOptionItem[]>(
     () =>

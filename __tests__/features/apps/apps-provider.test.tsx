@@ -16,7 +16,11 @@ jest.mock('@/features/workspaces/repository', () => ({
 }));
 
 jest.mock('@/features/workspaces/workspace-provider', () => ({
-  useWorkspaces: () => ({ settings: { greyscaleIcons: true } }),
+  useWorkspaceSettings: () => ({
+    showIcons: false,
+    greyscaleIcons: true,
+    disableFriction: true,
+  }),
 }));
 
 jest.mock('@/features/apps/launcher', () => ({

@@ -8,6 +8,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type Context,
 } from 'react';
 
 import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
@@ -16,7 +17,6 @@ import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/worksp
 
 import {
   createWorkspace as buildWorkspace,
-  needsInitialSettingsWrite,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
@@ -69,26 +69,26 @@ type Action =
  * dispatch, so this must never live in the reducer — doing so turned a single tap into many
  * blocking SQLite writes before the screen could paint.
  */
-function persist(next: WorkspaceState, previous: WorkspaceState | null): void {
-  if (!previous || next.homeApps !== previous.homeApps) {
+function persist(next: WorkspaceState, previous: WorkspaceState): void {
+  if (next.homeApps !== previous.homeApps) {
     writeHomeApps(next.homeApps);
   }
-  if (!previous || next.homeSortOrder !== previous.homeSortOrder) {
+  if (next.homeSortOrder !== previous.homeSortOrder) {
     writeHomeSortOrder(next.homeSortOrder);
   }
-  if (!previous || next.homeWorkspaceSortOrder !== previous.homeWorkspaceSortOrder) {
+  if (next.homeWorkspaceSortOrder !== previous.homeWorkspaceSortOrder) {
     writeHomeWorkspaceSortOrder(next.homeWorkspaceSortOrder);
   }
-  if (!previous || next.workspaces !== previous.workspaces) {
+  if (next.workspaces !== previous.workspaces) {
     writeWorkspaces(next.workspaces);
   }
-  if (!previous || next.shortcutItems !== previous.shortcutItems) {
+  if (next.shortcutItems !== previous.shortcutItems) {
     writeShortcutItems(next.shortcutItems);
   }
-  if (!previous || next.settings !== previous.settings) {
+  if (next.settings !== previous.settings) {
     writeSettings(next.settings);
   }
-  if (!previous || next.onboarded !== previous.onboarded) {
+  if (next.onboarded !== previous.onboarded) {
     writeOnboarded(next.onboarded);
   }
 }
@@ -375,25 +375,33 @@ function samePackages(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-function createInitialState(): WorkspaceState {
+type InitialWorkspaceState = {
+  state: WorkspaceState;
+  settingsWriteNeeded: boolean;
+};
+
+function createInitialState(): InitialWorkspaceState {
   const { homeApps, homeSortOrder, homeWorkspaceSortOrder, workspaces } =
     readInitialWorkspacesAndHomeApps();
-  const settings = readSettings();
+  const { settings, needsInitialWrite: settingsWriteNeeded } = readSettings();
   const onboarded = readOnboarded();
   const shortcutItems = readShortcutItems();
 
   return {
-    homeApps,
-    homeSortOrder,
-    homeWorkspaceSortOrder,
-    workspaces,
-    shortcutItems,
-    settings,
-    onboarded,
+    state: {
+      homeApps,
+      homeSortOrder,
+      homeWorkspaceSortOrder,
+      workspaces,
+      shortcutItems,
+      settings,
+      onboarded,
+    },
+    settingsWriteNeeded,
   };
 }
 
-type WorkspaceContextValue = WorkspaceState & {
+type WorkspaceActions = {
   createWorkspace: (name: string, icon?: WorkspaceIconId, appPackages?: string[]) => Workspace;
   updateWorkspace: (id: string, patch: { name?: string; icon?: WorkspaceIconId }) => void;
   deleteWorkspace: (id: string) => void;
@@ -417,25 +425,55 @@ type WorkspaceContextValue = WorkspaceState & {
   completeOnboarding: () => void;
 };
 
-const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+type WorkspaceHomeState = {
+  homeApps: string[];
+  homeSortOrder: SortOrder;
+  homeWorkspaceSortOrder: SortOrder;
+};
+
+type WorkspaceBootstrapState = {
+  onboarded: boolean;
+  hasContent: boolean;
+};
+
+const WorkspaceActionsContext = createContext<WorkspaceActions | null>(null);
+const WorkspaceSettingsContext = createContext<Settings | null>(null);
+const WorkspaceHomeContext = createContext<WorkspaceHomeState | null>(null);
+const WorkspaceFoldersContext = createContext<Workspace[] | null>(null);
+const WorkspaceShortcutItemsContext = createContext<ShortcutItem[] | null>(null);
+const WorkspaceBootstrapContext = createContext<WorkspaceBootstrapState | null>(null);
+
+function useRequiredContext<T>(context: Context<T | null>, hookName: string): T {
+  const value = useContext(context);
+  if (value === null) {
+    throw new Error(`${hookName} must be used within a WorkspaceProvider`);
+  }
+  return value;
+}
 
 export function WorkspaceProvider({ children }: PropsWithChildren) {
-  const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
+  const [initial] = useState(createInitialState);
+  const [state, dispatch] = useReducer(reducer, initial.state);
 
-  // Last state written to storage, so the effect below only touches changed slices. The initial
-  // write is skipped for already-migrated installs; it is a read-only launch otherwise. A fresh
-  // install or an old settings version still writes once so the migration sticks.
+  // Last state written to storage, so the effect below only touches changed slices. Already
+  // migrated installs are read-only at launch; version migrations write only the settings slice.
   const persisted = useRef<WorkspaceState | null>(null);
-  const [initialWriteNeeded] = useState(() => needsInitialSettingsWrite());
 
   useEffect(() => {
-    if (persisted.current === null && !initialWriteNeeded) {
+    const previous = persisted.current;
+    if (previous === null) {
+      if (initial.settingsWriteNeeded) {
+        writeSettings(state.settings);
+      }
+      if (state !== initial.state) {
+        persist(state, initial.state);
+      }
       persisted.current = state;
       return;
     }
-    persist(state, persisted.current);
+    persist(state, previous);
     persisted.current = state;
-  }, [initialWriteNeeded, state]);
+  }, [initial, state]);
 
   const createWorkspace = useCallback(
     (name: string, icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON, appPackages?: string[]) => {
@@ -530,17 +568,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'setOnboarded', value: true });
   }, []);
 
-  // Slice-level dependencies: depending on the whole `state` object meant the memo could never
-  // bail, so every dispatch re-rendered all consumers.
-  const value = useMemo<WorkspaceContextValue>(
+  const actions = useMemo<WorkspaceActions>(
     () => ({
-      homeApps: state.homeApps,
-      homeSortOrder: state.homeSortOrder,
-      homeWorkspaceSortOrder: state.homeWorkspaceSortOrder,
-      workspaces: state.workspaces,
-      shortcutItems: state.shortcutItems,
-      settings: state.settings,
-      onboarded: state.onboarded,
       createWorkspace,
       updateWorkspace,
       deleteWorkspace,
@@ -564,13 +593,6 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       completeOnboarding,
     }),
     [
-      state.homeApps,
-      state.homeSortOrder,
-      state.homeWorkspaceSortOrder,
-      state.workspaces,
-      state.shortcutItems,
-      state.settings,
-      state.onboarded,
       createWorkspace,
       updateWorkspace,
       deleteWorkspace,
@@ -595,13 +617,61 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     ]
   );
 
-  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
+  const home = useMemo<WorkspaceHomeState>(
+    () => ({
+      homeApps: state.homeApps,
+      homeSortOrder: state.homeSortOrder,
+      homeWorkspaceSortOrder: state.homeWorkspaceSortOrder,
+    }),
+    [state.homeApps, state.homeSortOrder, state.homeWorkspaceSortOrder]
+  );
+
+  const hasContent = state.homeApps.length > 0 || state.workspaces.length > 0;
+  const bootstrap = useMemo<WorkspaceBootstrapState>(
+    () => ({
+      onboarded: state.onboarded,
+      hasContent,
+    }),
+    [state.onboarded, hasContent]
+  );
+
+  return (
+    <WorkspaceActionsContext.Provider value={actions}>
+      <WorkspaceSettingsContext.Provider value={state.settings}>
+        <WorkspaceHomeContext.Provider value={home}>
+          <WorkspaceFoldersContext.Provider value={state.workspaces}>
+            <WorkspaceShortcutItemsContext.Provider value={state.shortcutItems}>
+              <WorkspaceBootstrapContext.Provider value={bootstrap}>
+                {children}
+              </WorkspaceBootstrapContext.Provider>
+            </WorkspaceShortcutItemsContext.Provider>
+          </WorkspaceFoldersContext.Provider>
+        </WorkspaceHomeContext.Provider>
+      </WorkspaceSettingsContext.Provider>
+    </WorkspaceActionsContext.Provider>
+  );
 }
 
-export function useWorkspaces(): WorkspaceContextValue {
-  const context = useContext(WorkspaceContext);
-  if (!context) {
-    throw new Error('useWorkspaces must be used within a WorkspaceProvider');
-  }
-  return context;
+export function useWorkspaceActions(): WorkspaceActions {
+  return useRequiredContext(WorkspaceActionsContext, 'useWorkspaceActions');
+}
+
+export function useWorkspaceSettings(): Settings {
+  return useRequiredContext(WorkspaceSettingsContext, 'useWorkspaceSettings');
+}
+
+export function useWorkspaceHome(): WorkspaceHomeState {
+  return useRequiredContext(WorkspaceHomeContext, 'useWorkspaceHome');
+}
+
+export function useWorkspaceFolders(): Workspace[] {
+  return useRequiredContext(WorkspaceFoldersContext, 'useWorkspaceFolders');
+}
+
+export function useWorkspaceShortcutItems(): ShortcutItem[] {
+  return useRequiredContext(WorkspaceShortcutItemsContext, 'useWorkspaceShortcutItems');
+}
+
+export function useWorkspaceBootstrap(): WorkspaceBootstrapState {
+  return useRequiredContext(WorkspaceBootstrapContext, 'useWorkspaceBootstrap');
 }

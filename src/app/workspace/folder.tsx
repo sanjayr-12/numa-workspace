@@ -26,26 +26,31 @@ import {
 } from '@/features/apps/launcher-items';
 import { launchAppOrShortcut } from '@/features/apps/launcher';
 import { useAppActions } from '@/features/apps/use-app-actions';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import {
+  useWorkspaceActions,
+  useWorkspaceFolders,
+  useWorkspaceHome,
+  useWorkspaceSettings,
+  useWorkspaceShortcutItems,
+} from '@/features/workspaces/workspace-provider';
 
 export default function WorkspaceFolderScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ workspaceId?: string }>();
 
+  const { homeApps, homeWorkspaceSortOrder } = useWorkspaceHome();
+  const workspaces = useWorkspaceFolders();
+  const shortcutItems = useWorkspaceShortcutItems();
+  const settings = useWorkspaceSettings();
   const {
-    homeApps,
-    homeWorkspaceSortOrder,
-    workspaces,
-    shortcutItems,
     reorderWorkspaceApps,
     setWorkspaceSortOrder,
     removeWorkspaceApp,
     addHomeApp,
     addWorkspaceApp,
     addWorkspaceShortcut,
-    settings,
-  } = useWorkspaces();
+  } = useWorkspaceActions();
   const { appsByPackage, ready } = useApps();
 
   const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);

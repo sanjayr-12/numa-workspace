@@ -71,7 +71,14 @@ import { useAppActions } from '@/features/apps/use-app-actions';
 import { useBatteryStatus } from '@/features/apps/use-battery';
 import { useDateLabel } from '@/features/apps/use-date-label';
 import { useAppUpdate } from '@/features/updates/use-app-update';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import {
+  useWorkspaceActions,
+  useWorkspaceBootstrap,
+  useWorkspaceFolders,
+  useWorkspaceHome,
+  useWorkspaceSettings,
+  useWorkspaceShortcutItems,
+} from '@/features/workspaces/workspace-provider';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -83,12 +90,12 @@ export default function WorkspaceHomeScreen() {
   const theme = useTheme();
   const { width } = useWindowDimensions();
 
+  const { homeApps, homeSortOrder, homeWorkspaceSortOrder } = useWorkspaceHome();
+  const workspaces = useWorkspaceFolders();
+  const shortcutItems = useWorkspaceShortcutItems();
+  const settings = useWorkspaceSettings();
+  const { onboarded } = useWorkspaceBootstrap();
   const {
-    homeApps,
-    homeSortOrder,
-    homeWorkspaceSortOrder,
-    workspaces,
-    shortcutItems,
     reorderHomeApps,
     reorderWorkspaces,
     setHomeSortOrder,
@@ -97,9 +104,7 @@ export default function WorkspaceHomeScreen() {
     addHomeShortcut,
     addHomeApp,
     addWorkspaceApp,
-    onboarded,
-    settings,
-  } = useWorkspaces();
+  } = useWorkspaceActions();
   const { apps, appsByPackage, ready } = useApps();
 
   const [isDefaultLauncher, setIsDefaultLauncher] = useState(

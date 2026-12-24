@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { WorkspaceIconPicker } from '@/components/workspace-icon-picker';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useWorkspaceActions } from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -21,7 +21,7 @@ export default function NewWorkspaceScreen() {
   const params = useLocalSearchParams<{ packageName?: string }>();
   const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
-  const { createWorkspace } = useWorkspaces();
+  const { createWorkspace } = useWorkspaceActions();
   const initialPackage =
     typeof params.packageName === 'string' && params.packageName.length > 0
       ? params.packageName

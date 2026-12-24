@@ -14,7 +14,7 @@ import {
   refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useWorkspaceActions } from '@/features/workspaces/workspace-provider';
 import { useTheme } from '@/hooks/use-theme';
 
 type LauncherStatus = 'default' | 'not-default' | 'stale';
@@ -35,7 +35,7 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
-  const { completeOnboarding } = useWorkspaces();
+  const { completeOnboarding } = useWorkspaceActions();
 
   const [status, setStatus] = useState<LauncherStatus>(readCachedStatus);
 

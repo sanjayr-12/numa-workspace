@@ -144,47 +144,46 @@ export function writeHomeWorkspaceSortOrder(sortOrder: SortOrder): void {
   Storage.setItemSync(KEY_HOME_WORKSPACE_SORT, sortOrder);
 }
 
-export function needsInitialSettingsWrite(): boolean {
-  const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
-  const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
-  return !Number.isFinite(version) || version < SETTINGS_VERSION;
-}
-
-export function readSettings(): Settings {
+export function readSettings(): { settings: Settings; needsInitialWrite: boolean } {
   const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
   const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
 
   if (!Number.isFinite(version) || version < SETTINGS_VERSION) {
     // A getter must not write: this runs during the first render. The provider's persistence
     // effect writes the migrated defaults once the first frame is up.
-    return DEFAULT_SETTINGS;
+    return { settings: DEFAULT_SETTINGS, needsInitialWrite: true };
   }
 
   const raw = Storage.getItemSync(KEY_SETTINGS);
   if (!raw) {
-    return DEFAULT_SETTINGS;
+    return { settings: DEFAULT_SETTINGS, needsInitialWrite: false };
   }
 
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) {
-      return DEFAULT_SETTINGS;
+      return { settings: DEFAULT_SETTINGS, needsInitialWrite: false };
     }
     const candidate = parsed as Partial<Settings>;
     return {
-      showIcons:
-        typeof candidate.showIcons === 'boolean' ? candidate.showIcons : DEFAULT_SETTINGS.showIcons,
-      greyscaleIcons:
-        typeof candidate.greyscaleIcons === 'boolean'
-          ? candidate.greyscaleIcons
-          : DEFAULT_SETTINGS.greyscaleIcons,
-      disableFriction:
-        typeof candidate.disableFriction === 'boolean'
-          ? candidate.disableFriction
-          : DEFAULT_SETTINGS.disableFriction,
+      settings: {
+        showIcons:
+          typeof candidate.showIcons === 'boolean'
+            ? candidate.showIcons
+            : DEFAULT_SETTINGS.showIcons,
+        greyscaleIcons:
+          typeof candidate.greyscaleIcons === 'boolean'
+            ? candidate.greyscaleIcons
+            : DEFAULT_SETTINGS.greyscaleIcons,
+        disableFriction:
+          typeof candidate.disableFriction === 'boolean'
+            ? candidate.disableFriction
+            : DEFAULT_SETTINGS.disableFriction,
+      },
+      needsInitialWrite: false,
     };
   } catch {
-    return DEFAULT_SETTINGS;
+    return { settings: DEFAULT_SETTINGS, needsInitialWrite: false };
   }
 }
 

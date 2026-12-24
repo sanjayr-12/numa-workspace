@@ -14,7 +14,7 @@ import {
   readCachedInstalledApps,
   writeCachedInstalledApps,
 } from '@/features/workspaces/repository';
-import { useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { useWorkspaceSettings } from '@/features/workspaces/workspace-provider';
 
 import {
   clearIconCache,
@@ -63,7 +63,7 @@ function sameInstalledApps(a: readonly InstalledApp[], b: readonly InstalledApp[
 const AppsContext = createContext<AppsContextValue | null>(null);
 
 export function AppsProvider({ children }: PropsWithChildren) {
-  const { settings } = useWorkspaces();
+  const settings = useWorkspaceSettings();
   const greyscale = settings.greyscaleIcons;
 
   const [apps, setApps] = useState<InstalledApp[]>(readCachedInstalledApps);

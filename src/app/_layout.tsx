@@ -10,7 +10,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import { Colors, Fonts } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { addListener, isNativeAvailable, refreshWindow } from '@/features/apps/launcher';
-import { WorkspaceProvider, useWorkspaces } from '@/features/workspaces/workspace-provider';
+import { WorkspaceProvider, useWorkspaceBootstrap } from '@/features/workspaces/workspace-provider';
 import { useRouteRefresh } from '@/hooks/use-route-refresh';
 
 SplashScreen.preventAutoHideAsync();
@@ -31,10 +31,9 @@ type SplashGateProps = PropsWithChildren<{
 /** Hides the splash only once the first grid can be painted, so labels never pop in. */
 function SplashGate({ fontsReady, children }: SplashGateProps) {
   const { ready } = useApps();
-  const { onboarded, homeApps, workspaces } = useWorkspaces();
+  const { onboarded, hasContent } = useWorkspaceBootstrap();
   const hidden = useRef(false);
-  const waitingForLabels =
-    isNativeAvailable && onboarded && (homeApps.length > 0 || workspaces.length > 0) && !ready;
+  const waitingForLabels = isNativeAvailable && onboarded && hasContent && !ready;
 
   useEffect(() => {
     if (hidden.current || !fontsReady) {

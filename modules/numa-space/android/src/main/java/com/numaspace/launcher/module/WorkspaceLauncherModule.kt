@@ -6,6 +6,7 @@ import android.app.role.RoleManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -785,7 +786,12 @@ class WorkspaceLauncherModule : Module() {
    */
   private fun openCalendar(): Boolean {
     val atTime = Intent(Intent.ACTION_VIEW)
-      .setData(CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build())
+      .setData(
+        ContentUris.appendId(
+          CalendarContract.CONTENT_URI.buildUpon().appendPath("time"),
+          System.currentTimeMillis()
+        ).build()
+      )
     if (startIntentSafely(atTime)) {
       return true
     }

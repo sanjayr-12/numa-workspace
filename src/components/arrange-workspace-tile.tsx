@@ -7,11 +7,31 @@ import Animated, {
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 
 import { WorkspaceTileVisual } from '@/components/workspace-tile';
 import type { WorkspaceTileItem } from '@/components/workspace-grid';
 
 const SPRING = { damping: 24, stiffness: 300, mass: 0.55 };
+
+function syncInactiveTilePosition(
+  activeId: SharedValue<string | null>,
+  translateX: SharedValue<number>,
+  translateY: SharedValue<number>,
+  workspaceId: string,
+  index: number,
+  columns: number,
+  tileWidth: number,
+  tileHeight: number,
+  gap: number
+) {
+  'worklet';
+  if (activeId.value === workspaceId) {
+    return;
+  }
+  translateX.value = (index % columns) * (tileWidth + gap);
+  translateY.value = Math.floor(index / columns) * (tileHeight + gap);
+}
 
 type ArrangeWorkspaceTileProps = {
   workspace: WorkspaceTileItem;
@@ -48,11 +68,18 @@ export const ArrangeWorkspaceTile = memo(function ArrangeWorkspaceTile({
   const translateY = useSharedValue(Math.floor(index / columns) * (tileHeight + gap));
 
   useEffect(() => {
-    if (activeId.value === workspace.id) {
-      return;
-    }
-    translateX.value = (index % columns) * (tileWidth + gap);
-    translateY.value = Math.floor(index / columns) * (tileHeight + gap);
+    scheduleOnUI(
+      syncInactiveTilePosition,
+      activeId,
+      translateX,
+      translateY,
+      workspace.id,
+      index,
+      columns,
+      tileWidth,
+      tileHeight,
+      gap
+    );
   }, [activeId, columns, gap, index, tileHeight, tileWidth, translateX, translateY, workspace.id]);
 
   useAnimatedReaction(

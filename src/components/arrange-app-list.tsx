@@ -1,7 +1,8 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS, withTiming, type SharedValue } from 'react-native-reanimated';
+import { cancelAnimation, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { ArrangeAppRow } from '@/components/arrange-app-row';
 import { APP_ROW_HEIGHT, type AppGridItem } from '@/components/app-grid';
@@ -37,6 +38,8 @@ export const ArrangeAppList = memo(function ArrangeAppList({
     dragY,
     targetIndex,
     settling,
+    dragToken,
+    initialOrder,
     commit,
     setActive,
   } = useReorderState(ids, onReorder, onDragActiveChange);
@@ -46,12 +49,20 @@ export const ArrangeAppList = memo(function ArrangeAppList({
       Gesture.Pan()
         .enabled(count > 1)
         .minDistance(2)
-        .onBegin((event) => {
-          const index = clampNumber(Math.floor(event.y / APP_ROW_HEIGHT), 0, count - 1);
+        .onStart((event) => {
+          const touchY = event.y - event.translationY;
+          const index = clampNumber(Math.floor(touchY / APP_ROW_HEIGHT), 0, count - 1);
           const id = order.value[index];
           if (!id) {
             return;
           }
+          if (settling.value) {
+            scheduleOnRN(commit, order.value.slice());
+          }
+          dragToken.value += 1;
+          cancelAnimation(dragX);
+          cancelAnimation(dragY);
+          initialOrder.value = order.value.slice();
           activeId.value = id;
           startX.value = 0;
           startY.value = index * APP_ROW_HEIGHT;
@@ -59,7 +70,7 @@ export const ArrangeAppList = memo(function ArrangeAppList({
           dragY.value = 0;
           targetIndex.value = index;
           settling.value = false;
-          runOnJS(setActive)(true);
+          scheduleOnRN(setActive, true);
         })
         .onUpdate((event) => {
           const id = activeId.value;
@@ -80,34 +91,74 @@ export const ArrangeAppList = memo(function ArrangeAppList({
             order.value = moveId(order.value, id, target);
           }
         })
-        .onEnd(() => {
+        .onEnd((_event, success) => {
           const id = activeId.value;
           if (!id) {
             return;
           }
+          if (!success) {
+            dragToken.value += 1;
+            activeId.value = null;
+            order.value = initialOrder.value.slice();
+            dragX.value = 0;
+            dragY.value = 0;
+            settling.value = false;
+            scheduleOnRN(setActive, false);
+            return;
+          }
+          const token = dragToken.value;
           settling.value = true;
           const target = order.value.indexOf(id);
           const targetY = target * APP_ROW_HEIGHT;
+          cancelAnimation(dragY);
           dragY.value = withTiming(targetY - startY.value, { duration: 160 }, (finished) => {
-            if (finished) {
-              runOnJS(commit)(order.value);
+            if (dragToken.value !== token) {
+              return;
             }
+            if (!finished) {
+              activeId.value = null;
+              order.value = initialOrder.value.slice();
+              dragX.value = 0;
+              dragY.value = 0;
+              settling.value = false;
+              scheduleOnRN(setActive, false);
+              return;
+            }
+            scheduleOnRN(commit, order.value.slice());
             activeId.value = null;
             dragX.value = 0;
             dragY.value = 0;
             settling.value = false;
-            runOnJS(setActive)(false);
+            scheduleOnRN(setActive, false);
           });
         })
-        .onFinalize(() => {
-          if (activeId.value !== null && !settling.value) {
-            activeId.value = null;
-            dragX.value = 0;
-            dragY.value = 0;
-            runOnJS(setActive)(false);
+        .onFinalize((_event, success) => {
+          if (activeId.value === null || (success && settling.value)) {
+            return;
           }
+          dragToken.value += 1;
+          activeId.value = null;
+          order.value = initialOrder.value.slice();
+          dragX.value = 0;
+          dragY.value = 0;
+          settling.value = false;
+          scheduleOnRN(setActive, false);
         }),
-    [activeId, commit, count, dragX, dragY, order, setActive, settling, startX, startY, targetIndex]
+    [
+      activeId,
+      commit,
+      count,
+      dragToken,
+      dragX,
+      dragY,
+      initialOrder,
+      order,
+      setActive,
+      settling,
+      startX,
+      startY,
+      targetIndex,
+    ]
   );
 
   return (

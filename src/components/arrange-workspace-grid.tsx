@@ -1,7 +1,8 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { runOnJS, withTiming, type SharedValue } from 'react-native-reanimated';
+import { cancelAnimation, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { ArrangeWorkspaceTile } from '@/components/arrange-workspace-tile';
 import type { WorkspaceTileItem } from '@/components/workspace-grid';
@@ -44,6 +45,8 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
     dragY,
     targetIndex,
     settling,
+    dragToken,
+    initialOrder,
     commit,
     setActive,
   } = useReorderState(ids, onReorder, onDragActiveChange);
@@ -53,9 +56,11 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
       Gesture.Pan()
         .enabled(count > 1 && tileWidth > 0 && tileHeight > 0)
         .minDistance(2)
-        .onBegin((event) => {
-          const column = clampNumber(Math.floor(event.x / (tileWidth + GAP)), 0, columns - 1);
-          const row = clampNumber(Math.floor(event.y / (tileHeight + GAP)), 0, rowCount - 1);
+        .onStart((event) => {
+          const touchX = event.x - event.translationX;
+          const touchY = event.y - event.translationY;
+          const column = clampNumber(Math.floor(touchX / (tileWidth + GAP)), 0, columns - 1);
+          const row = clampNumber(Math.floor(touchY / (tileHeight + GAP)), 0, rowCount - 1);
           const index = row * columns + column;
           if (index >= count) {
             return;
@@ -64,6 +69,13 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
           if (!id) {
             return;
           }
+          if (settling.value) {
+            scheduleOnRN(commit, order.value.slice());
+          }
+          dragToken.value += 1;
+          cancelAnimation(dragX);
+          cancelAnimation(dragY);
+          initialOrder.value = order.value.slice();
           activeId.value = id;
           startX.value = column * (tileWidth + GAP);
           startY.value = row * (tileHeight + GAP);
@@ -71,7 +83,7 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
           dragY.value = 0;
           targetIndex.value = index;
           settling.value = false;
-          runOnJS(setActive)(true);
+          scheduleOnRN(setActive, true);
         })
         .onUpdate((event) => {
           const id = activeId.value;
@@ -91,43 +103,72 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
             order.value = moveId(order.value, id, target);
           }
         })
-        .onEnd(() => {
+        .onEnd((_event, success) => {
           const id = activeId.value;
           if (!id) {
             return;
           }
+          if (!success) {
+            dragToken.value += 1;
+            activeId.value = null;
+            order.value = initialOrder.value.slice();
+            dragX.value = 0;
+            dragY.value = 0;
+            settling.value = false;
+            scheduleOnRN(setActive, false);
+            return;
+          }
+          const token = dragToken.value;
           settling.value = true;
           const target = order.value.indexOf(id);
           const targetX = (target % columns) * (tileWidth + GAP);
           const targetY = Math.floor(target / columns) * (tileHeight + GAP);
+          cancelAnimation(dragX);
+          cancelAnimation(dragY);
           dragX.value = withTiming(targetX - startX.value, { duration: 160 });
           dragY.value = withTiming(targetY - startY.value, { duration: 160 }, (finished) => {
-            if (finished) {
-              runOnJS(commit)(order.value);
+            if (dragToken.value !== token) {
+              return;
             }
+            if (!finished) {
+              activeId.value = null;
+              order.value = initialOrder.value.slice();
+              dragX.value = 0;
+              dragY.value = 0;
+              settling.value = false;
+              scheduleOnRN(setActive, false);
+              return;
+            }
+            scheduleOnRN(commit, order.value.slice());
             activeId.value = null;
             dragX.value = 0;
             dragY.value = 0;
             settling.value = false;
-            runOnJS(setActive)(false);
+            scheduleOnRN(setActive, false);
           });
         })
-        .onFinalize(() => {
-          if (activeId.value !== null && !settling.value) {
-            activeId.value = null;
-            dragX.value = 0;
-            dragY.value = 0;
-            runOnJS(setActive)(false);
+        .onFinalize((_event, success) => {
+          if (activeId.value === null || (success && settling.value)) {
+            return;
           }
+          dragToken.value += 1;
+          activeId.value = null;
+          order.value = initialOrder.value.slice();
+          dragX.value = 0;
+          dragY.value = 0;
+          settling.value = false;
+          scheduleOnRN(setActive, false);
         }),
     [
       activeId,
       columns,
       commit,
       count,
+      dragToken,
       dragX,
       dragY,
       height,
+      initialOrder,
       order,
       rowCount,
       setActive,

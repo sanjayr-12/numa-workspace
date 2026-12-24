@@ -7,6 +7,7 @@ import Animated, {
   withSpring,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -16,6 +17,19 @@ import { useIconUri } from '@/hooks/use-icon';
 import { useTheme } from '@/hooks/use-theme';
 
 const SPRING = { damping: 24, stiffness: 300, mass: 0.55 };
+
+function syncInactiveRowPosition(
+  activeId: SharedValue<string | null>,
+  translateY: SharedValue<number>,
+  itemId: string,
+  index: number,
+  rowHeight: number
+) {
+  'worklet';
+  if (activeId.value !== itemId) {
+    translateY.value = index * rowHeight;
+  }
+}
 
 type ArrangeAppRowProps = {
   item: AppGridItem;
@@ -45,9 +59,7 @@ export const ArrangeAppRow = memo(function ArrangeAppRow({
   const translateY = useSharedValue(index * APP_ROW_HEIGHT);
 
   useEffect(() => {
-    if (activeId.value !== item.itemId) {
-      translateY.value = index * APP_ROW_HEIGHT;
-    }
+    scheduleOnUI(syncInactiveRowPosition, activeId, translateY, item.itemId, index, APP_ROW_HEIGHT);
   }, [activeId, index, item.itemId, translateY]);
 
   useAnimatedReaction(

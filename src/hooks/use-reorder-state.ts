@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 
 export type ReorderSharedState = {
   order: SharedValue<string[]>;
@@ -10,12 +11,25 @@ export type ReorderSharedState = {
   dragY: SharedValue<number>;
   targetIndex: SharedValue<number>;
   settling: SharedValue<boolean>;
+  dragToken: SharedValue<number>;
+  initialOrder: SharedValue<string[]>;
 };
 
 type UseReorderStateResult = ReorderSharedState & {
   commit: (orderedIds: string[]) => void;
   setActive: (active: boolean) => void;
 };
+
+function syncOrderWhenIdle(
+  ids: string[],
+  activeId: SharedValue<string | null>,
+  order: SharedValue<string[]>
+) {
+  'worklet';
+  if (activeId.value === null) {
+    order.value = ids;
+  }
+}
 
 /**
  * Shared values for one reorder surface. The visual order is kept as an array of ids on the UI
@@ -34,11 +48,11 @@ export function useReorderState(
   const dragY = useSharedValue(0);
   const targetIndex = useSharedValue(0);
   const settling = useSharedValue(false);
+  const dragToken = useSharedValue(0);
+  const initialOrder = useSharedValue<string[]>([...ids]);
 
   useEffect(() => {
-    if (activeId.value === null) {
-      order.value = [...ids];
-    }
+    scheduleOnUI(syncOrderWhenIdle, [...ids], activeId, order);
   }, [activeId, ids, order]);
 
   const commit = useCallback(
@@ -64,6 +78,8 @@ export function useReorderState(
     dragY,
     targetIndex,
     settling,
+    dragToken,
+    initialOrder,
     commit,
     setActive,
   };

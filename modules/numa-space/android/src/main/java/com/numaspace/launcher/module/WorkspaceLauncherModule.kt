@@ -77,7 +77,7 @@ class WorkspaceLauncherModule : Module() {
 
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
-    AsyncFunction("getInstalledApps") Coroutine {
+    AsyncFunction("getInstalledApps").Coroutine {
       installedApps()
     }.runOnQueue(appContext.backgroundCoroutineScope)
 

@@ -29,16 +29,19 @@ import android.view.ViewTreeObserver
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 class WorkspaceLauncherModule : Module() {
   private val context
@@ -65,6 +68,7 @@ class WorkspaceLauncherModule : Module() {
   private val appsLock = Any()
   private var appsCache: List<InstalledAppRecord>? = null
   private var appsJob: Deferred<List<InstalledAppRecord>>? = null
+  private var appsShutdown = false
 
   override fun definition() = ModuleDefinition {
     Name("WorkspaceLauncher")
@@ -73,8 +77,8 @@ class WorkspaceLauncherModule : Module() {
 
     // Bulk work runs on the IO scope, NOT on Queues.DEFAULT. That queue is a single serial
     // HandlerThread, so scanning packages or decoding icons there stalls other bridge calls.
-    AsyncFunction("getInstalledApps") {
-      runBlocking { installedApps() }
+    AsyncFunction("getInstalledApps") Coroutine {
+      installedApps()
     }.runOnQueue(appContext.backgroundCoroutineScope)
 
     AsyncFunction("getIcons") { packageNames: List<String>, greyscale: Boolean ->
@@ -282,24 +286,41 @@ class WorkspaceLauncherModule : Module() {
     }
 
     OnDestroy {
-      appsDebounceJob?.cancel()
-      appsDebounceJob = null
-      appsJob?.cancel()
-      appsJob = null
-      synchronized(appsLock) {
-        appsCache = null
-      }
+      val debounceJob: Job?
       synchronized(pendingChangedPackages) {
+        debounceJob = appsDebounceJob
+        appsDebounceJob = null
         pendingChangedPackages.clear()
       }
-      appsCallback?.let { launcherApps?.unregisterCallback(it) }
+      val scanJob: Deferred<List<InstalledAppRecord>>?
+      synchronized(appsLock) {
+        appsShutdown = true
+        scanJob = appsJob
+        appsJob = null
+        appsCache = null
+      }
+      debounceJob?.cancel()
+      scanJob?.cancel()
+
+      val currentContext = appContext.reactContext
+      val launcherCallback = appsCallback
       appsCallback = null
-      batteryReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+      val battery = batteryReceiver
       batteryReceiver = null
-      dateChangeReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+      val dateReceiver = dateChangeReceiver
       dateChangeReceiver = null
-      configurationCallbacks?.let { context.unregisterComponentCallbacks(it) }
+      val configCallbacks = configurationCallbacks
       configurationCallbacks = null
+      currentContext?.let { ctx ->
+        launcherCallback?.let { callback ->
+          runCatching {
+            ctx.getSystemService(LauncherApps::class.java)?.unregisterCallback(callback)
+          }
+        }
+        battery?.let { runCatching { ctx.unregisterReceiver(it) } }
+        dateReceiver?.let { runCatching { ctx.unregisterReceiver(it) } }
+        configCallbacks?.let { runCatching { ctx.unregisterComponentCallbacks(it) } }
+      }
       releaseStatusBarGuard()
     }
 
@@ -479,9 +500,12 @@ class WorkspaceLauncherModule : Module() {
     }
   }
 
-  private fun queryLauncherApps(): List<InstalledAppRecord> {
-    val pm = context.packageManager
-    val self = context.packageName
+  private suspend fun queryLauncherApps(): List<InstalledAppRecord> {
+    val coroutineContext = currentCoroutineContext()
+    coroutineContext.ensureActive()
+    val ctx = appContext.reactContext ?: return emptyList()
+    val pm = ctx.packageManager
+    val self = ctx.packageName
     val appsByPackage = LinkedHashMap<String, InstalledAppRecord>()
 
     fun addApp(
@@ -503,10 +527,11 @@ class WorkspaceLauncherModule : Module() {
       }
     }
 
-    runCatching {
-      val apps = launcherApps
+    try {
+      val apps = ctx.getSystemService(LauncherApps::class.java)
       if (apps != null) {
         for (info in apps.getActivityList(null, userHandle)) {
+          coroutineContext.ensureActive()
           val component = info.componentName
           val activityInfo = info.activityInfo
           val appInfo = info.applicationInfo
@@ -515,54 +540,93 @@ class WorkspaceLauncherModule : Module() {
           }
         }
       }
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Throwable) {
     }
 
-    runCatching {
+    try {
       val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
       val resolved = pm.queryIntentActivities(intent, 0)
       for (info in resolved) {
+        coroutineContext.ensureActive()
         val activityInfo = info.activityInfo ?: continue
         val appInfo = activityInfo.applicationInfo
         addApp(activityInfo.packageName, activityInfo.name, appInfo.flags) {
           info.loadLabel(pm)
         }
       }
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Throwable) {
     }
 
+    coroutineContext.ensureActive()
     return appsByPackage.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
   }
 
   private suspend fun installedApps(): List<InstalledAppRecord> {
-    synchronized(appsLock) { appsCache }?.let { return it }
-    val job = synchronized(appsLock) {
-      val pending = appsJob
-      if (pending != null && pending.isActive) {
-        pending
-      } else {
-        appContext.backgroundCoroutineScope.async {
-          queryLauncherApps()
-        }.also { appsJob = it }
+    while (true) {
+      currentCoroutineContext().ensureActive()
+      val cached = synchronized(appsLock) {
+        if (appsShutdown) {
+          throw CancellationException("Launcher module is shutting down")
+        }
+        appsCache
       }
-    }
-    val apps = try {
-      job.await()
-    } catch (error: Throwable) {
-      synchronized(appsLock) {
-        if (appsJob === job) {
-          appsJob = null
+      if (cached != null) {
+        return cached
+      }
+      val job = synchronized(appsLock) {
+        if (appsShutdown) {
+          throw CancellationException("Launcher module is shutting down")
+        }
+        val pending = appsJob
+        if (pending != null && pending.isActive) {
+          pending
+        } else {
+          appContext.backgroundCoroutineScope.async {
+            queryLauncherApps()
+          }.also { appsJob = it }
         }
       }
-      throw error
-    }
-    synchronized(appsLock) {
-      if (apps.isNotEmpty()) {
-        appsCache = apps
+      val apps = try {
+        job.await()
+      } catch (cancelled: CancellationException) {
+        synchronized(appsLock) {
+          if (appsJob === job) {
+            appsJob = null
+          }
+        }
+        currentCoroutineContext().ensureActive()
+        appContext.backgroundCoroutineScope.coroutineContext.ensureActive()
+        continue
+      } catch (error: Throwable) {
+        synchronized(appsLock) {
+          if (appsJob === job) {
+            appsJob = null
+          }
+        }
+        throw error
       }
-      if (appsJob === job) {
-        appsJob = null
+      val accepted = synchronized(appsLock) {
+        if (appsJob !== job) {
+          false
+        } else {
+          if (apps.isNotEmpty()) {
+            appsCache = apps
+          }
+          appsJob = null
+          true
+        }
       }
+      if (!accepted) {
+        currentCoroutineContext().ensureActive()
+        appContext.backgroundCoroutineScope.coroutineContext.ensureActive()
+        continue
+      }
+      return apps
     }
-    return apps
   }
 
   private fun startIntentSafely(

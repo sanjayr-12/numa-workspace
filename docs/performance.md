@@ -16,7 +16,7 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 
 - A sync `Function` is only for instant reads. Anything touching `PackageManager`, the filesystem, or a role is `AsyncFunction`.
 - Never call several sync natives in a row for one screen. Expose one call returning a record (`getLauncherStatus`) and cache the result in JS so the UI can paint before the bridge answers.
-- Bulk work (icon encode, package scan) runs on `appContext.backgroundCoroutineScope`. **Never** on `Queues.DEFAULT` — that is a single serial thread shared with launching, so bulk work there delays `startMainActivity`.
+- Bulk work (icon encode, package scan) runs on `appContext.backgroundCoroutineScope`. **Never** on `Queues.DEFAULT` — that is a single serial thread shared with launching, so bulk work there delays `startMainActivity`. Suspending bridge functions use `AsyncFunction(...) Coroutine { ... }` rather than `runBlocking`; cancellable scans check `ensureActive()`, retry after invalidation, and only cache results when their job is still current.
 - Icons: `ICON_SIZE` stays 96, one bitmap per icon, no per-icon `mkdirs` (retry only after a failed write), buffered output streams. Writes are per-package locked and atomically committed from a temp file after `Bitmap.compress` succeeds; never truncate the final cache file in place. Never return bitmaps or base64 over the bridge. Greyscale must be composited through a Canvas layer; `Drawable.draw()` ignores a Paint argument.
 
 ## Lists and components

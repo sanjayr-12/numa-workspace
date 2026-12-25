@@ -3,6 +3,26 @@ import type { ReleaseNote } from './release-notes';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.15.3',
+    date: '2026-12-25',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'App lists now stay up to date when apps are installed, updated, or removed.',
+          "Tapping the date on Home now opens your calendar on today's date.",
+          'Arrange mode is now steadier: simple taps no longer lift items, cancelled drags return to their original order, and quick re-drags stay smooth.',
+        ],
+      },
+      {
+        title: 'Performance',
+        items: [
+          'Home feels smoother when rearranging apps and workspaces, and the launcher does less work when starting.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.15.2',
     date: '2026-12-23',
     sections: [

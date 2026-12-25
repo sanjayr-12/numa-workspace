@@ -3,4 +3,4 @@ bump: patch
 type: perf
 ---
 
-Reduce workspace-state re-render scope and cold-start settings storage reads.
+Home feels smoother when rearranging apps and workspaces, and the launcher does less work when starting.

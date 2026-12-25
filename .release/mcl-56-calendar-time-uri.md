@@ -3,4 +3,4 @@ bump: patch
 type: fix
 ---
 
-Open the calendar at the current time using the complete CalendarContract time URI.
+Tapping the date on Home now opens your calendar on today's date.

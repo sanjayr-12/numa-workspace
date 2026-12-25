@@ -4,151 +4,153 @@
 
 ### Fixed
 
-- Prevent truncated or blank cached app icons with atomic, locked icon writes.
+- Fixed app icons sometimes appearing blank or incomplete.
 
 ### Performance
 
-- Reduce Home mount work by caching the localized date formatter and skipping the duplicate initial refresh.
+- Home now opens a little faster.
 
 ## 1.15.1 — 2026-12-23
 
 ### Fixed
 
-- Start app launch animations from the tapped row by scaling the source bounds to screen pixels.
-- Keep long app lists fully scrollable with accurate scrollbars by relying on FlatList virtualization instead of page slicing.
+- App launch animations now start from the app you tapped.
+- Long app lists now scroll smoothly with an accurate scrollbar.
 
 ### Performance
 
-- Speed up app scans by skipping duplicate packages before resolving app labels.
+- The app list now loads faster after you install or update apps.
 
 ## 1.15.0 — 2026-12-22
 
 ### Added
 
-- View the current version's release notes in a changelog sheet from Settings.
-- Show a localized weekday, day and month below the Home clock, with a separate tap target to open the calendar.
+- You can now view what's new in the current version from Settings → About.
+- Home now shows the weekday and date below the clock, and tapping the date opens your calendar.
 
 ### Fixed
 
-- Retry failed GitHub update checks with a short foreground backoff instead of hiding updates for an hour.
+- If an update check fails, the launcher now tries again shortly instead of waiting an hour.
 
 ## 1.14.1 — 2026-12-20
 
 ### Fixed
 
-- Keep Android conversation bubbles visible over Home while preserving the launcher's status-bar-free look.
+- Message bubbles now stay visible on Home, without bringing back the system status bar.
 
 ## 1.14.0 — 2026-12-20
 
 ### Added
 
-- Add apps to Home or any workspace directly from the app options sheet.
+- You can now add apps to Home or any workspace directly from an app's options.
 
 ### Fixed
 
-- Fix removing pinned app shortcuts from Home and workspace folders.
+- Pinned app shortcuts can now be removed from Home and workspace folders again.
 
 ## 1.13.0 — 2026-12-19
 
 ### Added
 
-- Pin app shortcuts as separate Home or workspace items and rearrange them with apps.
+- You can now pin app shortcuts to Home or a workspace and rearrange them alongside your apps.
 
 ### Fixed
 
-- Clear the All Apps search after opening an app or leaving the launcher.
-- Show download and restart progress when applying an OTA update, and ignore repeat restart taps.
+- Search in All Apps now clears after you open an app or leave the launcher.
+- App updates now show download and restart progress, and repeated Restart taps are ignored.
 
 ## 1.12.0 — 2026-12-19
 
 ### Added
 
-- Show the running app version in Settings, sourced from the release version in package.json.
-- Open All Apps directly by default, with the math-question friction available as an opt-in Setting.
-- Group Settings and Options into distinct section cards with clear row dividers and controls.
+- Settings now shows which version of the app you are using.
+- All Apps now opens directly by default, and you can turn the math question on in Settings if you prefer.
+- Settings and Options are now organized into clear cards.
 
 ### Fixed
 
-- Improve Settings, Options, and sheet typography hierarchy so section titles stay clearly visible.
+- Section headings in Settings, Options, and pop-up menus are now easier to read.
 
 ## 1.11.0 — 2026-12-18
 
 ### Added
 
-- Use Open Sans across the app with bundled offline font files.
+- The whole app now uses the Open Sans font, bundled to work offline.
 
 ### Fixed
 
-- Keep the last known app list visible after a restart instead of showing empty workspaces while packages load.
+- After a restart, your app list stays visible instead of showing empty workspaces while apps load.
 
 ## 1.10.0 — 2026-12-17
 
 ### Added
 
-- Show a smooth charging indicator beside the Home battery percentage.
+- A smooth charging indicator now appears beside the Home battery percentage.
 
 ### Fixed
 
-- Match the Android bottom navigation bar background to the app surface.
-- Fix Home becoming unresponsive after opening a workspace.
+- The bottom navigation bar now matches the launcher background.
+- Fixed Home becoming unresponsive after opening a workspace.
 
 ## 1.9.1 — 2026-12-16
 
 ### Fixed
 
-- Refresh the launcher when a screen appears and ignore taps that arrive before it draws. Pressing Android Home now closes an open workspace folder.
+- Screens now appear reliably and no longer miss taps that arrive as they open.
+- Pressing Home now closes an open workspace folder.
 
 ## 1.9.0 — 2026-12-16
 
 ### Added
 
-- Sort Home workspaces separately from Home apps from the Home sort sheet.
-- Show the battery percentage in the Home header.
+- Sort Home apps and workspaces separately from the Home sort menu.
+- The Home header now shows your battery percentage.
 
 ### Fixed
 
-- Keep the native status bar hidden when returning to the launcher or closing dialogs.
-- Keep the app picker's Add/Done action in the top header so the keyboard never hides it.
+- The system status bar stays out of the way when returning to the launcher or closing dialogs.
+- The Add/Done button in the app picker now stays at the top, so the keyboard never hides it.
 
 ## 1.8.1 — 2026-12-14
 
 ### Fixed
 
-- Ensure devices running the 1.8.0 preview build can install this update without uninstalling.
+- You can now install this update over the 1.8.0 preview build without uninstalling the app first.
 
 ## 1.7.1 — 2026-12-14
 
 ### Fixed
 
-- Keep a single pin in its original position on Home or in a workspace when saving the app picker while an app is uninstalled.
+- A pinned app now stays in place when you save the app picker, even if that app was uninstalled.
 
 ### Performance
 
-- Show onboarding and an empty Home sooner. Reduce icon loading during quick scrolls and repeated update checks when returning to Home.
+- Onboarding and an empty Home now appear sooner.
+- Icons load more smoothly while scrolling quickly, and returning to Home no longer repeats update checks unnecessarily.
 
 ## 1.7.0 — 2026-12-14
 
 ### Added
 
-- Add a Settings option to disable the All Apps math gate, guarded by the challenge.
+- You can now turn off the All Apps math question in Settings by answering it once.
 
 ### Performance
 
-- Speed up app launching, Home rendering, and cold-start work.
+- Apps open faster, and Home is ready sooner after starting the launcher.
 
 ## 1.6.1 — 2026-12-13
 
 ### Fixed
 
-- Keep the launcher open when BACK is pressed on Home instead of finishing the activity.
-- Hide the native status bar so the launcher top stays clean.
+- Pressing Back on Home now keeps the launcher open instead of closing it.
+- The top of the launcher now stays clean without the system status bar.
 
 ## 1.6.0 — 2026-12-13
 
 ### Added
 
-- Open the default phone app's home from the Phone shortcut instead of the dialer keypad.
+- The Phone button now opens your phone app directly instead of the dial pad.
 
 ### Fixed
 
-- Remove uninstalled apps from Home and workspaces instead of showing their package name.
+- Uninstalled apps are now removed from Home and workspaces.

@@ -119,6 +119,18 @@ function readEntry(name) {
   if (!body) {
     fail(`.release/${name} needs a release note body`);
   }
+  if (body.length > 220) {
+    fail(
+      `.release/${name} body must be 220 characters or fewer to stay scannable in the changelog`
+    );
+  }
+  if (
+    /`|https?:\/\/|\]\(|@[\w-]+\/|\.(?:kt|kts|tsx?|jsx?|json|md|ya?ml)\b|^[#>*_-]\s/i.test(body)
+  ) {
+    fail(
+      `.release/${name} body should be plain user-facing copy without code spans, links, file paths, or Markdown formatting`
+    );
+  }
 
   return {
     name,

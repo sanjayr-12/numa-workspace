@@ -12,7 +12,7 @@ describe('getReleaseNotes', () => {
       {
         title: 'Fixed',
         items: [
-          "Keep Android conversation bubbles visible over Home while preserving the launcher's status-bar-free look.",
+          'Message bubbles now stay visible on Home, without bringing back the system status bar.',
         ],
       },
     ]);

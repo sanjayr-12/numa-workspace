@@ -53,6 +53,7 @@ type AppGridProps = {
   onPressEmpty: () => void;
   onSwipeUp?: () => void;
   header?: ReactElement;
+  headerHeight?: number;
   footer?: ReactElement;
   onEnterEditMode?: () => void;
   interactivePressRef?: MutableRefObject<number>;
@@ -178,10 +179,6 @@ function keyExtractor(item: AppGridItem): string {
   return item.itemId;
 }
 
-function getItemLayout(_: ArrayLike<AppGridItem> | null | undefined, index: number) {
-  return { length: APP_ROW_HEIGHT, offset: APP_ROW_HEIGHT * index, index };
-}
-
 export const AppGrid = memo(function AppGrid({
   items,
   showIcons,
@@ -193,6 +190,7 @@ export const AppGrid = memo(function AppGrid({
   onPressEmpty,
   onSwipeUp,
   header,
+  headerHeight = 0,
   footer,
   onEnterEditMode,
   interactivePressRef,
@@ -304,6 +302,16 @@ export const AppGrid = memo(function AppGrid({
     [handleContentSizeChange]
   );
 
+  const headerOffset = header ? headerHeight : 0;
+  const getItemLayout = useCallback(
+    (_: ArrayLike<AppGridItem> | null | undefined, index: number) => ({
+      length: APP_ROW_HEIGHT,
+      offset: headerOffset + APP_ROW_HEIGHT * index,
+      index,
+    }),
+    [headerOffset]
+  );
+
   const renderItem = useCallback(
     ({ item }: { item: AppGridItem }) => (
       <AppRow
@@ -359,7 +367,7 @@ export const AppGrid = memo(function AppGrid({
         extraData={activeMenuItemId}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        getItemLayout={header ? undefined : getItemLayout}
+        getItemLayout={getItemLayout}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         scrollEnabled={onSwipeUp ? hasOverflow : true}

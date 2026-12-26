@@ -397,6 +397,13 @@ export default function WorkspaceHomeScreen() {
     }));
   }, [appsByPackage, homeWorkspaceSortOrder, ready, shortcutItemsByKey, workspaces]);
 
+  // WorkspaceGrid's measured height excludes its bottom margin; the list's first row also follows
+  // the content container's top padding.
+  const folderHeaderHeight =
+    workspaceTiles.length > 0 && workspaceGridSize
+      ? workspaceGridSize.height + Spacing.three + Spacing.one
+      : 0;
+
   const resolvedHomeItems = useMemo(() => {
     const resolved = resolveLauncherItems(homeApps, appsByPackage, shortcutItemsByKey, ready);
     return sortLauncherItems(resolved, homeSortOrder);
@@ -813,6 +820,7 @@ export default function WorkspaceHomeScreen() {
                   onPressEmpty={openHomePicker}
                   onSwipeUp={handleSwipeUpSearch}
                   header={folderHeader}
+                  headerHeight={folderHeaderHeight}
                 />
               )}
             </View>

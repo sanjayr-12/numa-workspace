@@ -1,10 +1,11 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, BackHandler, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
+import { ArrangeAppList } from '@/components/arrange-app-list';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SortSheet } from '@/components/sort-sheet';
 import { ThemedText } from '@/components/themed-text';
@@ -33,6 +34,7 @@ import {
   useWorkspaceSettings,
   useWorkspaceShortcutItems,
 } from '@/features/workspaces/workspace-provider';
+import { useArrangeShake } from '@/hooks/use-arrange-shake';
 
 export default function WorkspaceFolderScreen() {
   const insets = useSafeAreaInsets();
@@ -57,10 +59,14 @@ export default function WorkspaceFolderScreen() {
   const workspaceId = workspace?.id;
 
   const [sortVisible, setSortVisible] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [workspacePickerTarget, setWorkspacePickerTarget] = useState<{
     packageName: string;
     label: string;
   } | null>(null);
+
+  const interactivePressRef = useRef(0);
 
   const folderActions = useAppActions(appsByPackage);
   const {
@@ -81,27 +87,18 @@ export default function WorkspaceFolderScreen() {
     ? homeApps.includes(activeAddTarget.packageName)
     : false;
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (sortVisible) {
-        setSortVisible(false);
-        return true;
-      }
-      if (folderMenuItemId !== null && !folderTarget) {
-        clearFolderMenu();
-        return true;
-      }
-      return false;
-    });
-    return () => subscription.remove();
-  }, [clearFolderMenu, folderMenuItemId, folderTarget, sortVisible]);
+  const enterEditMode = useCallback(() => {
+    clearFolderMenu();
+    setSortVisible(false);
+    interactivePressRef.current = 0;
+    setIsEditing(true);
+  }, [clearFolderMenu]);
 
-  useFocusEffect(
-    useCallback(() => {
-      clearFolderMenu();
-      setSortVisible(false);
-    }, [clearFolderMenu])
-  );
+  const exitEditMode = useCallback(() => {
+    setIsEditing(false);
+    setIsDragging(false);
+    interactivePressRef.current = 0;
+  }, []);
 
   const shortcutItemsByKey = useMemo(() => buildShortcutItemMap(shortcutItems), [shortcutItems]);
 
@@ -125,6 +122,47 @@ export default function WorkspaceFolderScreen() {
         unavailable: false,
       })),
     [resolvedItems]
+  );
+  const canSort = items.length >= 2;
+  const isArranging = isEditing && canSort;
+  const shake = useArrangeShake(isArranging, isDragging);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isArranging) {
+        exitEditMode();
+        return true;
+      }
+      if (sortVisible) {
+        setSortVisible(false);
+        return true;
+      }
+      if (folderMenuItemId !== null && !folderTarget) {
+        clearFolderMenu();
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [clearFolderMenu, exitEditMode, folderMenuItemId, folderTarget, isArranging, sortVisible]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'background') {
+        clearFolderMenu();
+        setSortVisible(false);
+        exitEditMode();
+      }
+    });
+    return () => subscription.remove();
+  }, [clearFolderMenu, exitEditMode]);
+
+  useFocusEffect(
+    useCallback(() => {
+      clearFolderMenu();
+      setSortVisible(false);
+      exitEditMode();
+    }, [clearFolderMenu, exitEditMode])
   );
 
   const addedShortcutIds = useMemo(
@@ -318,35 +356,49 @@ export default function WorkspaceFolderScreen() {
     );
   }
 
-  const canSort = items.length >= 2;
-
   return (
     <Screen>
       <ScreenHeader
         title={workspace.name}
-        onBack={goBack}
-        backAccessibilityLabel="Go back to home"
-        secondaryActionIcon={canSort ? UI_ICONS.sort : undefined}
-        onSecondaryAction={canSort ? openSort : undefined}
+        onBack={isArranging ? exitEditMode : goBack}
+        backAccessibilityLabel={isArranging ? 'Exit rearrange mode' : 'Go back to home'}
+        secondaryActionIcon={!isArranging && canSort ? UI_ICONS.sort : undefined}
+        onSecondaryAction={!isArranging && canSort ? openSort : undefined}
         secondaryActionAccessibilityLabel={`Sort ${workspace.name} apps`}
-        actionIcon={UI_ICONS.plus}
-        onAction={openPicker}
-        actionAccessibilityLabel={`Add apps to ${workspace.name}`}
+        actionLabel={isArranging ? 'Done' : undefined}
+        actionIcon={isArranging ? undefined : UI_ICONS.plus}
+        onAction={isArranging ? exitEditMode : openPicker}
+        actionAccessibilityLabel={
+          isArranging ? 'Done rearranging' : `Add apps to ${workspace.name}`
+        }
       />
 
       <View style={[styles.list, { paddingBottom: insets.bottom }]}>
-        <AppGrid
-          items={items}
-          showIcons={settings.showIcons}
-          onPressItem={handleLaunch}
-          onLongPressItem={handleLongPress}
-          onReorder={handleReorder}
-          onDragStart={clearFolderMenu}
-          activeMenuItemId={folderMenuItemId}
-          onPressMenu={openFolderActions}
-          emptyMessage="No apps yet. Tap to add."
-          onPressEmpty={openPicker}
-        />
+        {isArranging ? (
+          <View style={styles.arrange}>
+            <ArrangeAppList
+              items={items}
+              showIcons={settings.showIcons}
+              onReorder={handleReorder}
+              onDragActiveChange={setIsDragging}
+              shake={shake}
+              scrollable
+            />
+          </View>
+        ) : (
+          <AppGrid
+            items={items}
+            showIcons={settings.showIcons}
+            onPressItem={handleLaunch}
+            onLongPressItem={handleLongPress}
+            onEnterEditMode={canSort ? enterEditMode : undefined}
+            interactivePressRef={interactivePressRef}
+            activeMenuItemId={folderMenuItemId}
+            onPressMenu={openFolderActions}
+            emptyMessage="No apps yet. Tap to add."
+            onPressEmpty={openPicker}
+          />
+        )}
       </View>
 
       {sortVisible ? (
@@ -354,6 +406,10 @@ export default function WorkspaceFolderScreen() {
           activeSort={workspace.sortOrder}
           onSelect={handleSelectSort}
           onClose={closeSort}
+          onArrange={enterEditMode}
+          sheetTitle="SORT APPS"
+          arrangeLabel="Arrange apps"
+          arrangeDescription="Press and hold an app, then drag to rearrange"
         />
       ) : null}
 
@@ -393,6 +449,11 @@ export default function WorkspaceFolderScreen() {
 const styles = StyleSheet.create({
   list: {
     flex: 1,
+  },
+  arrange: {
+    flex: 1,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.one,
   },
   missing: {
     paddingHorizontal: Spacing.four,

@@ -23,6 +23,9 @@ type SortSheetProps = {
   workspaceSort?: WorkspaceSort;
   onClose: () => void;
   onArrange?: () => void;
+  sheetTitle?: string;
+  arrangeLabel?: string;
+  arrangeDescription?: string;
 };
 
 type SortRowProps = {
@@ -64,6 +67,9 @@ export function SortSheet({
   workspaceSort,
   onClose,
   onArrange,
+  sheetTitle,
+  arrangeLabel = 'Arrange home',
+  arrangeDescription = 'Drag workspaces and apps to rearrange',
 }: SortSheetProps) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -73,6 +79,7 @@ export function SortSheet({
   const options = tab === 'workspaces' ? WORKSPACE_SORT_OPTIONS : SORT_OPTIONS;
   const currentSort = tab === 'workspaces' && workspaceSort ? workspaceSort.activeSort : activeSort;
   const handleSelect = tab === 'workspaces' && workspaceSort ? workspaceSort.onSelect : onSelect;
+  const resolvedSheetTitle = sheetTitle ?? (onArrange ? 'HOME' : 'SORT APPS');
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
@@ -91,7 +98,7 @@ export function SortSheet({
           // Swallow taps inside the sheet so interacting with options does not dismiss it.
           onPress={() => {}}>
           <View style={styles.header}>
-            <ThemedText type="section">{onArrange ? 'HOME' : 'SORT APPS'}</ThemedText>
+            <ThemedText type="section">{resolvedSheetTitle}</ThemedText>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -158,12 +165,12 @@ export function SortSheet({
                   onClose();
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Arrange home, drag workspaces and apps to rearrange"
+                accessibilityLabel={`${arrangeLabel}, ${arrangeDescription.toLowerCase()}`}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
                 <View style={styles.rowText}>
-                  <ThemedText type="default">Arrange home</ThemedText>
+                  <ThemedText type="default">{arrangeLabel}</ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    Drag workspaces and apps to rearrange
+                    {arrangeDescription}
                   </ThemedText>
                 </View>
               </Pressable>

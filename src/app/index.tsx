@@ -15,13 +15,6 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewInstance,
 } from 'react-native';
-import {
-  cancelAnimation,
-  useSharedValue,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
@@ -79,6 +72,7 @@ import {
   useWorkspaceSettings,
   useWorkspaceShortcutItems,
 } from '@/features/workspaces/workspace-provider';
+import { useArrangeShake } from '@/hooks/use-arrange-shake';
 import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -130,8 +124,8 @@ export default function WorkspaceHomeScreen() {
 
   const interactivePressRef = useRef(0);
   const hasFocusedHomeRef = useRef(false);
-  const shake = useSharedValue(0);
   const isDragging = isDraggingHomeApps || isDraggingWorkspaces;
+  const shake = useArrangeShake(isEditing, isDragging);
   const { update, restart, download, isApplying, isDownloading, isRestarting, downloadProgress } =
     useAppUpdate();
   const battery = useBatteryStatus();
@@ -209,28 +203,6 @@ export default function WorkspaceHomeScreen() {
   const markInteractivePress = useCallback(() => {
     interactivePressRef.current = Date.now();
   }, []);
-
-  useEffect(() => {
-    if (!isEditing || isDragging) {
-      cancelAnimation(shake);
-      shake.value = 0;
-      return;
-    }
-
-    shake.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 90 }),
-        withTiming(-1, { duration: 180 }),
-        withTiming(0, { duration: 90 })
-      ),
-      -1
-    );
-
-    return () => {
-      cancelAnimation(shake);
-      shake.value = 0;
-    };
-  }, [isDragging, isEditing, shake]);
 
   const handleWorkspaceGridSize = useCallback((size: { width: number; height: number }) => {
     setWorkspaceGridSize((current) =>

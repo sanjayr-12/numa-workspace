@@ -37,9 +37,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/images/icon.png',
   scheme: 'numaspace',
   userInterfaceStyle: 'automatic',
-  // Painted by the OS behind the React root. Without this Android uses the theme default, which
-  // is white — that is the flash seen between screens and while a screen mounts.
-  backgroundColor: '#101012',
+  // Painted by the OS behind the React root. Match the light app surface here; the matching
+  // night activityBackground is set in withLauncher so startup never flashes the wrong theme.
+  backgroundColor: '#ffffff',
   platforms: ['android'],
   android: {
     package: 'com.numaspace.launcher',
@@ -75,7 +75,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#101012',
+        backgroundColor: '#ffffff',
+        dark: {
+          backgroundColor: '#000000',
+        },
         image: './assets/images/splash-icon.png',
         imageWidth: 120,
       },

@@ -1,5 +1,7 @@
 const {
   AndroidConfig,
+  withAndroidColors,
+  withAndroidColorsNight,
   withAndroidManifest,
   withAndroidStyles,
   withDangerousMod,
@@ -42,6 +44,9 @@ const FORBIDDEN_PERMISSIONS = new Set([
   'android.permission.ACCESS_NETWORK_STATE',
   'android.permission.VIBRATE',
 ]);
+
+const LIGHT_BACKGROUND_COLOR = '#ffffff';
+const DARK_BACKGROUND_COLOR = '#000000';
 
 const LAUNCHER_ATTRIBUTES = {
   'android:launchMode': 'singleTask',
@@ -266,6 +271,29 @@ function applySystemBarStyles(config) {
   });
 }
 
+function applyBackgroundColors(config) {
+  config = withAndroidColors(config, (configWithColors) => {
+    configWithColors.modResults = AndroidConfig.Colors.assignColorValue(
+      configWithColors.modResults,
+      {
+        name: 'activityBackground',
+        value: LIGHT_BACKGROUND_COLOR,
+      }
+    );
+    return configWithColors;
+  });
+  return withAndroidColorsNight(config, (configWithColors) => {
+    configWithColors.modResults = AndroidConfig.Colors.assignColorValue(
+      configWithColors.modResults,
+      {
+        name: 'activityBackground',
+        value: DARK_BACKGROUND_COLOR,
+      }
+    );
+    return configWithColors;
+  });
+}
+
 /** @type {import('expo/config-plugins').ConfigPlugin} */
 function withLauncher(config) {
   config = withAndroidManifest(config, (configWithManifest) => {
@@ -282,6 +310,7 @@ function withLauncher(config) {
   });
 
   config = applySystemBarStyles(config);
+  config = applyBackgroundColors(config);
   return stripForbiddenPermissionsFromVariantManifests(config);
 }
 

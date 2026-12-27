@@ -5,7 +5,7 @@ const MAX_CACHE_ENTRIES = 400;
 // single native call. The delay is invisible next to the decode time it saves.
 const FLUSH_DELAY_MS = 100;
 
-const cache = new Map<string, string>();
+const cache = new Map<string, string | null>();
 const inFlight = new Map<string, symbol>();
 const queue = new Set<string>();
 // Subscribers are keyed by package only, never by variant, so a variant switch keeps the
@@ -21,11 +21,23 @@ function keyFor(packageName: string, greyscale: boolean): string {
   return `${greyscale ? 'g' : 'c'}:${packageName}`;
 }
 
-function remember(key: string, uri: string): void {
+function touch(key: string): string | null | undefined {
+  if (!cache.has(key)) {
+    return undefined;
+  }
+  const entry = cache.get(key) ?? null;
+  // Refresh the insertion order so frequently used icons survive eviction.
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry;
+}
+
+function remember(key: string, uri: string | null): void {
+  cache.delete(key);
   cache.set(key, uri);
 
-  // Insertion-order eviction. Icons are re-derivable from the native cache, so dropping the
-  // oldest entries is safe and keeps memory bounded on devices with many apps.
+  // True LRU eviction. Icons are re-derivable from the native cache, so dropping the least
+  // recently used entries is safe and keeps memory bounded on devices with many apps.
   if (cache.size > MAX_CACHE_ENTRIES) {
     const oldest = cache.keys().next();
     if (!oldest.done) {
@@ -85,6 +97,10 @@ function scheduleFlush(): void {
         if (variant === greyscaleVariant) {
           notify(pkg);
         }
+      } else {
+        // Remember misses and failed batches too; package changes and explicit cache clears
+        // invalidate these entries instead of retrying the bridge on every mount or scroll.
+        remember(key, null);
       }
     }
   }, FLUSH_DELAY_MS);
@@ -120,7 +136,11 @@ export function setIconVariant(greyscale: boolean): void {
 
 function requestIcon(packageName: string): void {
   const key = keyFor(packageName, greyscaleVariant);
-  if (cache.has(key) || inFlight.has(key)) {
+  if (cache.has(key)) {
+    touch(key);
+    return;
+  }
+  if (inFlight.has(key)) {
     return;
   }
   queue.add(packageName);
@@ -128,7 +148,7 @@ function requestIcon(packageName: string): void {
 }
 
 export function getIconSnapshot(packageName: string): string | undefined {
-  return cache.get(keyFor(packageName, greyscaleVariant));
+  return touch(keyFor(packageName, greyscaleVariant)) ?? undefined;
 }
 
 export function subscribeIcon(packageName: string, listener: () => void): () => void {

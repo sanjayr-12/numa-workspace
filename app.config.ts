@@ -14,78 +14,84 @@ function deriveVersionCode(semver: string): number {
   return major * 10000 + minor * 100 + patch;
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
-  ...config,
-  name: 'Numa Space',
-  slug: 'numa-space',
-  version,
-  runtimeVersion: {
-    policy: 'fingerprint',
-  },
-  updates: {
-    enabled: true,
-    url: `${OTA_ORIGIN}/numa-space/manifest`,
-    checkAutomatically: 'ON_LOAD',
-    fallbackToCacheTimeout: 0,
-    codeSigningCertificate: './certs/certificate.pem',
-    codeSigningMetadata: {
-      keyid: 'main',
-      alg: 'rsa-v1_5-sha256',
+export default ({ config }: ConfigContext): ExpoConfig => {
+  // APP_VARIANT=dev builds the side-by-side Numa Space Dev app; default is production.
+  const isDev = process.env.APP_VARIANT === 'dev';
+  const appSlug = isDev ? 'numa-space-dev' : 'numa-space';
+
+  return {
+    ...config,
+    name: isDev ? 'Numa Space Dev' : 'Numa Space',
+    slug: appSlug,
+    version,
+    runtimeVersion: {
+      policy: 'fingerprint',
     },
-  },
-  orientation: 'portrait',
-  icon: './assets/images/icon.png',
-  scheme: 'numaspace',
-  userInterfaceStyle: 'automatic',
-  // Painted by the OS behind the React root. Match the light app surface here; the matching
-  // night activityBackground is set in withLauncher so startup never flashes the wrong theme.
-  backgroundColor: '#ffffff',
-  platforms: ['android'],
-  android: {
-    package: 'com.numaspace.launcher',
-    versionCode: deriveVersionCode(version),
-    adaptiveIcon: {
-      backgroundColor: '#101012',
-      foregroundImage: './assets/images/android-icon-foreground.png',
-      monochromeImage: './assets/images/android-icon-monochrome.png',
+    updates: {
+      enabled: true,
+      url: `${OTA_ORIGIN}/${appSlug}/manifest`,
+      checkAutomatically: 'ON_LOAD',
+      fallbackToCacheTimeout: 0,
+      codeSigningCertificate: './certs/certificate.pem',
+      codeSigningMetadata: {
+        keyid: 'main',
+        alg: 'rsa-v1_5-sha256',
+      },
     },
-    predictiveBackGestureEnabled: false,
-  },
-  plugins: [
-    'expo-router',
-    'expo-sqlite',
-    [
-      'expo-font',
-      {
-        fonts: [
-          './assets/fonts/OpenSans-Regular.ttf',
-          './assets/fonts/OpenSans-Medium.ttf',
-          './assets/fonts/OpenSans-SemiBold.ttf',
-          './assets/fonts/OpenSans-Bold.ttf',
-        ],
+    orientation: 'portrait',
+    icon: './assets/images/icon.png',
+    scheme: isDev ? 'numaspace-dev' : 'numaspace',
+    userInterfaceStyle: 'automatic',
+    // Painted by the OS behind the React root. Match the light app surface here; the matching
+    // night activityBackground is set in withLauncher so startup never flashes the wrong theme.
+    backgroundColor: '#ffffff',
+    platforms: ['android'],
+    android: {
+      package: isDev ? 'com.numaspace.launcher.dev' : 'com.numaspace.launcher',
+      versionCode: deriveVersionCode(version),
+      adaptiveIcon: {
+        backgroundColor: '#101012',
+        foregroundImage: './assets/images/android-icon-foreground.png',
+        monochromeImage: './assets/images/android-icon-monochrome.png',
       },
-    ],
-    './plugins/withLauncher',
-    [
-      'expo-status-bar',
-      {
-        hidden: false,
-      },
-    ],
-    [
-      'expo-splash-screen',
-      {
-        backgroundColor: '#ffffff',
-        dark: {
-          backgroundColor: '#000000',
+      predictiveBackGestureEnabled: false,
+    },
+    plugins: [
+      'expo-router',
+      'expo-sqlite',
+      [
+        'expo-font',
+        {
+          fonts: [
+            './assets/fonts/OpenSans-Regular.ttf',
+            './assets/fonts/OpenSans-Medium.ttf',
+            './assets/fonts/OpenSans-SemiBold.ttf',
+            './assets/fonts/OpenSans-Bold.ttf',
+          ],
         },
-        image: './assets/images/splash-icon.png',
-        imageWidth: 120,
-      },
+      ],
+      './plugins/withLauncher',
+      [
+        'expo-status-bar',
+        {
+          hidden: false,
+        },
+      ],
+      [
+        'expo-splash-screen',
+        {
+          backgroundColor: '#ffffff',
+          dark: {
+            backgroundColor: '#000000',
+          },
+          image: './assets/images/splash-icon.png',
+          imageWidth: 120,
+        },
+      ],
     ],
-  ],
-  experiments: {
-    typedRoutes: true,
-    reactCompiler: true,
-  },
-});
+    experiments: {
+      typedRoutes: true,
+      reactCompiler: true,
+    },
+  };
+};

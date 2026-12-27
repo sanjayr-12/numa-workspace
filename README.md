@@ -73,22 +73,24 @@ package names, never `ComponentName`, so they survive app updates that move a la
 
 ## Release and OTA
 
-Releases are tag-triggered; ordinary pushes to `main` do not build or deploy anything.
+`dev` is the base branch (and GitHub default branch). Push `dev` to build the separate **Numa Space
+Dev** app (`com.numaspace.launcher.dev`, slug `numa-space-dev`) and upload only to Cloudflare R2 —
+never a GitHub Release. Test it on your phone before merging to `main`.
 
-Changes accumulate as `.release/*.md` declarations (`bump: patch | minor | major`). Run
+Changes accumulate as `.release/*.md` declarations (`bump: patch | minor | major`). On `dev`, run
 `pnpm release:status` to see the next version, then `pnpm release:prepare` when you want to release.
-That bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, and prints the git
-commands. It never commits, tags, or pushes.
+That bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, and prints the merge
+commands. It never commits, tags, or pushes. Merge `dev` to `main` with a commit subject
+`chore(release): X.Y.Z` (or push a `vX.Y.Z` tag / use `workflow_dispatch` as manual alternatives).
 
-Commit and push the release commit to `main`, then push the `vX.Y.Z` tag. CI verifies the tag
-against `package.json` and chooses the delivery path with a secret-free `detect` job:
+Release Build verifies the version against `package.json` and chooses the delivery path with a
+secret-free `detect` job:
 
-- **Native:** a tag whose fingerprint differs from the published runtime builds the APK, publishes
-  it to Cloudflare R2, and attaches it to a GitHub Release using `release-notes/vX.Y.Z.md`.
-- **JS OTA:** a tag whose fingerprint matches an existing runtime exports the JS bundle and
-  publishes a signed OTA update. Gradle does not run. OTA-only tags keep their notes in
-  `CHANGELOG.md` and do not create an APK-less GitHub Release, so the in-app APK update banner keeps
-  pointing at a real APK.
+- **Native:** a changed fingerprint builds the production APK, publishes it to Cloudflare R2, and
+  creates the `vX.Y.Z` tag and GitHub Release using `release-notes/vX.Y.Z.md`.
+- **JS OTA:** a matching runtime exports the JS bundle and publishes a signed OTA update. Gradle
+  does not run. OTA-only releases keep their notes in `CHANGELOG.md` and do not create an APK-less
+  GitHub Release, so the in-app APK update banner keeps pointing at a real APK.
 - `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
 
 The first APK that includes `expo-updates` must be a native release; installs that predate it cannot

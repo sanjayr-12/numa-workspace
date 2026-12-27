@@ -251,17 +251,21 @@ function prepare({ createTag }) {
   if (createTag) {
     console.log(`Created local tag v${next}. It has not been pushed.`);
   } else {
-    console.log(`No tag created. Create one with: git tag v${next}`);
+    console.log('No tag created; pushing a release commit to main triggers Release Build.');
   }
   console.log('');
-  console.log('Next:');
+  console.log('Next (on dev):');
   console.log(
     '  git add package.json CHANGELOG.md release-notes src/constants/release-notes.generated.ts .release'
   );
   console.log(`  git commit -m "chore(release): ${next}"`);
+  console.log('  git push origin dev');
+  console.log(
+    '  # After testing the Numa Space Dev build, merge into main with the release subject:'
+  );
+  console.log('  git switch main');
+  console.log(`  git merge --no-ff dev -m "chore(release): ${next}"`);
   console.log('  git push origin main');
-  console.log(`  git tag v${next}`);
-  console.log(`  git push origin v${next}`);
 }
 
 const [command = 'status', ...flags] = process.argv.slice(2);

@@ -2,6 +2,15 @@ import { nativeApplicationVersion } from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 export const UNKNOWN_APP_VERSION = 'Unknown';
+export const DEV_APP_SLUG = 'numa-space-dev';
+
+export function isDevVariantSlug(slug: string | null | undefined): boolean {
+  return slug === DEV_APP_SLUG;
+}
+
+export function isDevBuild(): boolean {
+  return isDevVariantSlug(Constants.expoConfig?.slug);
+}
 
 export function resolveAppVersion(
   configuredVersion: string | null | undefined,

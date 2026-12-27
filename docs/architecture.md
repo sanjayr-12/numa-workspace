@@ -8,6 +8,8 @@ The layout is fixed. Do not invent top-level directories. Do not move files betw
 
 ```
 app.config.ts                 Expo config (dynamic). NOT app.json — it was deleted deliberately.
+                              Production by default; APP_VARIANT=dev builds the side-by-side
+                              Numa Space Dev app (com.numaspace.launcher.dev, slug numa-space-dev).
 plugins/withLauncher.js       Config plugin: <queries>, HOME intent, launcher attributes, permission stripping.
 modules/numa-space/           Local Expo Module (Kotlin). The only place native code lives.
 src/

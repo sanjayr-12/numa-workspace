@@ -1,4 +1,4 @@
-import { getAppVersion, resolveAppVersion } from '@/features/updates/app-version';
+import { getAppVersion, isDevVariantSlug, resolveAppVersion } from '@/features/updates/app-version';
 
 jest.mock('expo-application', () => ({
   nativeApplicationVersion: '1.10.0',
@@ -39,5 +39,14 @@ describe('resolveAppVersion', () => {
 describe('getAppVersion', () => {
   it('reads the version from the Expo runtime config', () => {
     expect(getAppVersion()).toBe('1.11.0');
+  });
+});
+
+describe('isDevVariantSlug', () => {
+  it('recognizes only the dev app slug', () => {
+    expect(isDevVariantSlug('numa-space-dev')).toBe(true);
+    expect(isDevVariantSlug('numa-space')).toBe(false);
+    expect(isDevVariantSlug(null)).toBe(false);
+    expect(isDevVariantSlug(undefined)).toBe(false);
   });
 });

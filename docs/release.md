@@ -1,21 +1,57 @@
-# Release and OTA
+# Release, dev builds, and OTA
 
-Read this when preparing a release, changing the release workflow, or touching OTA. `AGENTS.md` is the contract; this doc is the detail. The declaration format lives in `.release/README.md`.
+Read this when preparing a release, changing the dev/prod workflows, or touching OTA. `AGENTS.md` is
+the contract; this doc is the detail. The declaration format lives in `.release/README.md`.
 
-Releases are tag-triggered. Ordinary pushes to `main` do not build or deploy anything.
+## Branches and app variants
+
+- **`dev` is the base branch and GitHub default branch.** Feature and fix work lands on `dev`; never
+  push untested work directly to `main`.
+- **`dev` → `dev-build.yml`**: pushing `dev` builds the separate **Numa Space Dev** app and uploads
+  only to Cloudflare R2 (`app-slug: numa-space-dev`). It never creates a GitHub Release or a Git tag.
+  The dev build uses `APP_VARIANT=dev`:
+  - name `Numa Space Dev`, package `com.numaspace.launcher.dev`, slug `numa-space-dev`, scheme
+    `numaspace-dev`, OTA URL `https://app-ota.sanjayr-bit22.workers.dev/numa-space-dev/manifest`
+  - installed side by side with production; it does not show production GitHub APK update prompts.
+- **`main` → production**: `APP_VARIANT` unset (or `production`) keeps `Numa Space`
+  (`com.numaspace.launcher`, slug `numa-space`, scheme `numaspace`) and the production OTA path.
+- CI runs for pushes and pull requests targeting `dev` and `main`. Test dev builds on a phone from
+  the app-infra R2 dashboard before merging to `main`.
+- Local native builds/prebuilds for the dev variant need `APP_VARIANT=dev` (for example
+  `APP_VARIANT=dev pnpm exec expo prebuild -p android --clean --no-install`). Production is the
+  default when the variable is unset.
+
+## Release trigger
+
+Production releases are triggered when a commit reaches `main` whose first line is exactly
+`chore(release): X.Y.Z`. A merge or squash commit with that subject, or a fast-forward merge whose
+HEAD is that release commit, triggers `.github/workflows/release-build.yml`. Ordinary pushes to
+`main` deploy nothing. Pushing an existing `vX.Y.Z` tag and `workflow_dispatch` remain explicit
+manual paths.
+
+To release:
+
+1. Work and test on `dev`.
+2. On `dev`, run `pnpm release:prepare` (after adding `.release/*.md` declarations). Commit the
+   prepared version/changelog/notes on `dev`.
+3. Create or update the Linear project milestone `vX.Y.Z` for the included issues; leave issues In
+   Review until the release is published.
+4. Merge `dev` into `main` with commit subject `chore(release): X.Y.Z` (or ask for the merge with
+   that commit message). Push `main`.
+5. Release Build verifies the commit subject version matches `package.json`, detects native vs
+   JS-only OTA, and publishes. Move the milestone issues to Done once published.
 
 ## Ledger
 
 - **Do not bump `package.json` `version` for individual fixes or features.** Add one `.release/<slug>.md` declaration with `bump: patch | minor | major` and an optional `type` (`feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `test`). The release script computes the next version from all accumulated declarations; the highest bump wins. An optional `version: X.Y.Z` pins an exact target (still validated as newer than the current version) when a version must be skipped.
 - Docs, tests, chores, and internal refactors with no user-visible behaviour do **not** get a declaration and do not contribute to a release.
 - Release note bodies are user-facing copy for non-technical readers: they appear in Settings → View changelog and as the GitHub Release body. Describe the visible change or benefit in one short plain sentence; avoid code names, file paths, APIs, and implementation terms. Internal-only changes get no note, and performance work only gets one when users can notice the difference. See `.release/README.md` for the style rules the release script enforces.
-- Group shipped Linear issues by release with a project milestone named `vX.Y.Z` in the relevant project (the `Workspace` project for this repo). Create it when preparing the release, attach every issue covered by the consumed `.release` declarations, and leave them In Review until the release is published; move them to Done afterward. Linear's built-in Releases / Release Pipelines are CI/CD-driven and are not used for this manual tag workflow; project milestones provide the release grouping and filtering.
+- Group shipped Linear issues by release with a project milestone named `vX.Y.Z` in the relevant project (the `Workspace` project for this repo). Create it when preparing the release, attach every issue covered by the consumed `.release` declarations, and leave them In Review until the release is published; move them to Done afterward. Linear's built-in Releases / Release Pipelines are CI/CD-driven and are not used for this manual workflow; project milestones provide the release grouping and filtering.
 - `pnpm release:status` is read-only. `pnpm release:prepare` bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, regenerates `src/constants/release-notes.generated.ts` from `release-notes/*.md` via `scripts/release-notes.mjs`, consumes the declarations, and prints the exact git commands. It never commits, tags, pushes, or publishes. `pnpm release:notes` regenerates the bundled notes module standalone; commit that generated file with every release (and after editing an existing release note).
 - `package.json` `version` is the single source for the runtime version display. `app.config.ts` copies it into the Expo config, and Settings reads `getAppVersion()` from `src/features/updates/app-version.ts` (the current Expo config version first, then a safe native fallback). Never hardcode a version in UI code.
-- The developer commits and pushes the release commit to `main`, then pushes the `vX.Y.Z` tag. The tag is the only deployment trigger. CI verifies the tag version matches `package.json` (`app.config.ts` derives Android `versionCode` from `package.json`).
-- A tag with native changes builds the APK, publishes it to R2, and attaches it to a GitHub Release using `release-notes/vX.Y.Z.md` as the body. A JS-only tag on an existing runtime publishes a signed OTA only. `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
-- OTA-only tags keep their notes in `CHANGELOG.md` and do not create an APK-less GitHub Release; `releases/latest` must keep pointing at a real APK for the in-app update banner.
-- `release:prepare --tag` exists for an explicitly requested local tag. The agent must never run `git tag`, commit, or push on its own.
+- The production release build checks the commit-subject version against `package.json` (`app.config.ts` derives Android `versionCode` from `package.json`). A native release builds the APK, publishes it to R2, and creates the `vX.Y.Z` tag and GitHub Release using `release-notes/vX.Y.Z.md` as the body. A JS-only release on an existing runtime publishes a signed OTA only. `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
+- OTA-only releases keep their notes in `CHANGELOG.md` and do not create an APK-less GitHub Release; `releases/latest` must keep pointing at a real APK for the in-app update banner.
+- `release:prepare --tag` exists for an explicitly requested local tag. The agent must never merge to `main`, create release tags, commit, or push unless the user explicitly asks.
 
 ## Commit conventions
 
@@ -23,7 +59,19 @@ Commit messages are Conventional Commits. Ordinary feature/fix commits carry **n
 
 - A user-facing feature/fix adds a `.release/*.md` declaration and uses `feat:` / `fix:`.
 - A change with no user-visible effect (docs/tests/chore/refactor) gets no declaration and no release.
-- If the user explicitly asks to prepare a release, run `pnpm release:prepare`, report the resulting version and release notes, and print the commit/tag commands. Do not create the tag unless explicitly requested; never commit, push, or publish.
+- If the user explicitly asks to prepare a release, run `pnpm release:prepare`, report the resulting version and release notes, and print the merge/tag commands. Do not merge to `main` unless explicitly requested; never create release tags or publish on your own.
+
+## Dev Build workflow
+
+`.github/workflows/dev-build.yml` mirrors the production native/OTA detect flow for the `dev`
+variant and requires no GitHub release permissions:
+
+- `detect` computes the dev runtime fingerprint and checks the `numa-space-dev` R2 OTA namespace.
+- `build-native` runs prebuild/assembleRelease only when the dev runtime is new or changed, verifies
+  the dev package name/app label/runtime fingerprint and INTERNET-only permissions.
+- `build-ota` exports the JS bundle when only JS/assets changed on an existing dev runtime.
+- `publish-native` and `publish-ota` upload to R2 under `app-name: Numa Space Dev`,
+  `app-slug: numa-space-dev`; there is no GitHub Release job. Build jobs hold no R2 secrets.
 
 ## OTA updates
 
@@ -33,6 +81,6 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
 - `certs/certificate.pem` is public and must be committed. `private-key.pem`, `ota-keys/`, and any other private key stay out of Git. The private key goes only in the `OTA_SIGNING_PRIVATE_KEY` GitHub secret.
 - Keep `codeSigningMetadata` (`keyid: main`, `alg: rsa-v1_5-sha256`) aligned with `r2-ota-publish`'s `ota-signing-key-id`.
 - The fingerprint does not hash certificate contents. Rotating the signing key requires shipping a new APK; do not replace the certificate and publish OTA to an existing runtime.
-- Use the pinned `sanjayr-12/app-infra` actions from `.github/workflows/release-build.yml`; do not write a second upload or signing path.
+- Use the pinned `sanjayr-12/app-infra` actions from `.github/workflows/release-build.yml` / `dev-build.yml`; do not write a second upload or signing path.
 - `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and `publish-ota` do.
-- A JS-only release tag on an existing native runtime publishes OTA only; it does not rebuild the APK. The OTA carries the new `package.json` version while the installed binary keeps its native version. Force an APK with `build_mode: native` when a release needs a new binary.
+- A JS-only release on an existing native runtime publishes OTA only; it does not rebuild the APK. The OTA carries the new `package.json` version while the installed binary keeps its native version. Force an APK with `build_mode: native` when a release needs a new binary.

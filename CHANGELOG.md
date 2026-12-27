@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.15.4 — 2026-12-27
+
+### Fixed
+
+- Starting the launcher no longer flashes a different background color before Home appears.
+
+### Performance
+
+- Home scrolling and its scrollbar are now more accurate when workspace folders are shown.
+- Reordering apps in workspace folders is now smoother, and browsing large folders uses less memory.
+- App icons now load more smoothly, especially on devices with many apps.
+
 ## 1.15.3 — 2026-12-25
 
 ### Fixed

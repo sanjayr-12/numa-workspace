@@ -1,6 +1,6 @@
 {
   "name": "numa-space",
-  "version": "1.15.3",
+  "version": "1.15.4",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.4",

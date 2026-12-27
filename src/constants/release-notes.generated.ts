@@ -3,6 +3,26 @@ import type { ReleaseNote } from './release-notes';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.15.4',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Starting the launcher no longer flashes a different background color before Home appears.',
+        ],
+      },
+      {
+        title: 'Performance',
+        items: [
+          'Home scrolling and its scrollbar are now more accurate when workspace folders are shown.',
+          'Reordering apps in workspace folders is now smoother, and browsing large folders uses less memory.',
+          'App icons now load more smoothly, especially on devices with many apps.',
+        ],
+      },
+    ],
+  },
+  {
     version: '1.15.3',
     date: '2026-12-25',
     sections: [

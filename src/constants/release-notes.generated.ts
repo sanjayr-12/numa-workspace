@@ -3,6 +3,16 @@ import type { ReleaseNote } from './release-notes';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.15.5',
+    date: '2026-12-27',
+    sections: [
+      {
+        title: 'Fixed',
+        items: ['Fixed the launcher crashing on startup after the last update.'],
+      },
+    ],
+  },
+  {
     version: '1.15.4',
     date: '2026-12-27',
     sections: [

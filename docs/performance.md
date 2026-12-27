@@ -21,7 +21,7 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 
 ## Lists and components
 
-- Any `FlatList` with fixed-height rows needs `getItemLayout` and `removeClippedSubviews`, and must receive the full data array. Virtualization bounds rendered rows; slicing data into pages breaks scrollbar proportion and drag range and causes content-size jumps on `onEndReached`. Use an exact row `height`, not `minHeight`, or the layout cannot be predicted. When the list has a `ListHeaderComponent`, keep `getItemLayout` enabled and include the measured header height in the row offsets; never disable prediction just because a header exists.
+- Any `FlatList` with fixed-height rows needs `getItemLayout` and `removeClippedSubviews`, and must receive the full data array. Virtualization bounds rendered rows; slicing data into pages breaks scrollbar proportion and drag range and causes content-size jumps on `onEndReached`. Use an exact row `height`, not `minHeight`, or the layout cannot be predicted. When the list has a `ListHeaderComponent`, keep `getItemLayout` enabled and include the measured header height in the row offsets; never disable prediction just because a header exists. Lists that pass the shared scrollbar's native-driver `Animated.event` `onScroll` must render as `Animated.FlatList`; a plain `FlatList` throws the VirtualizedList native `onScroll` invariant and crashes on startup.
 - `renderItem` is a `useCallback`. Inline arrows defeat cell identity for every visible row.
 - `memo` shared leaf components that take primitives (`ScreenHeader`, `QuickAction`, `OptionRow`).
 - Pass stable callbacks. An inline arrow to a memoized child makes the memo useless.

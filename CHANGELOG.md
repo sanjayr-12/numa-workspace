@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.5 — 2026-12-27
+
+### Fixed
+
+- Fixed the launcher crashing on startup after the last update.
+
 ## 1.15.4 — 2026-12-27
 
 ### Fixed

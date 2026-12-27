@@ -1,6 +1,6 @@
 {
   "name": "numa-space",
-  "version": "1.15.4",
+  "version": "1.15.5",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.4",
@@ -54,6 +54,7 @@
     "test:watch": "jest --watch",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm docs:check && pnpm test",
     "docs:check": "node scripts/check-docs.mjs",
+    "config:check": "node scripts/check-android-config.mjs",
     "release:status": "node scripts/release.mjs status",
     "release:notes": "node scripts/release-notes.mjs",
     "release:prepare": "node scripts/release.mjs prepare"

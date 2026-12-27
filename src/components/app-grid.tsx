@@ -9,10 +9,11 @@ import {
   type ReactElement,
 } from 'react';
 import {
-  FlatList,
+  Animated,
   Pressable,
   StyleSheet,
   View,
+  type FlatList,
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -361,7 +362,7 @@ export const AppGrid = memo(function AppGrid({
       onTouchMove={onEnterEditMode ? handleBackgroundTouchMove : undefined}
       onTouchEnd={onEnterEditMode ? handleBackgroundTouchEnd : undefined}
       onTouchCancel={onEnterEditMode ? handleBackgroundTouchEnd : undefined}>
-      <FlatList
+      <Animated.FlatList
         ref={listRef}
         data={items}
         extraData={activeMenuItemId}

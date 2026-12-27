@@ -34,17 +34,17 @@ pnpm docs:check           # AGENTS/docs guardrails
 pnpm verify               # typecheck + lint + format + docs + tests
 ```
 
-CI also verifies the generated manifest and exports the Android bundle. Run the manifest check
-locally after changing native configuration:
+CI also verifies the generated manifest and theme background resources (`pnpm config:check`) and
+exports the Android bundle. Run that check locally after changing native configuration:
 
 ```bash
 CI=1 pnpm exec expo prebuild -p android --clean --no-install
-grep "uses-permission" android/app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"'
+pnpm config:check
 ```
 
-Only `android.permission.INTERNET` may be listed. Native code changes also require a local rebuild
-(`pnpm android` or `pnpm prebuild` followed by a build) and a device check; Fast Refresh does not
-pick up Kotlin changes.
+Only `android.permission.INTERNET` may be listed, and day/night window and splash colors must match
+the app surfaces. Native code changes also require a local rebuild (`pnpm android` or `pnpm prebuild`
+followed by a build) and a device check; Fast Refresh does not pick up Kotlin changes.
 
 ## Tests
 

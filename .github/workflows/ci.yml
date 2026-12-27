@@ -55,24 +55,8 @@ jobs:
       - name: Generate native project
         run: pnpm exec expo prebuild -p android --clean --no-install
 
-      - name: Verify manifest permissions
-        run: |
-          MANIFEST=android/app/src/main/AndroidManifest.xml
-          PERMISSIONS=$(grep "uses-permission" "$MANIFEST" | grep -v 'tools:node="remove"' || true)
-          echo "$PERMISSIONS"
-
-          if ! echo "$PERMISSIONS" | grep -q 'android.permission.INTERNET'; then
-            echo "::error::Generated manifest is missing android.permission.INTERNET."
-            exit 1
-          fi
-
-          UNEXPECTED=$(echo "$PERMISSIONS" | grep -oE 'android\.permission\.[A-Z_]+' \
-            | sort -u | grep -vx 'android.permission.INTERNET' || true)
-          if [ -n "$UNEXPECTED" ]; then
-            echo "::error::Generated manifest declares permissions other than INTERNET: $UNEXPECTED"
-            exit 1
-          fi
-          echo "Permission check passed: INTERNET only."
+      - name: Verify Android config
+        run: pnpm config:check
 
       - name: Export Android bundle
         run: pnpm exec expo export --platform android --output-dir ./ota-dist

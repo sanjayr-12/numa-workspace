@@ -66,12 +66,16 @@ Commit messages are Conventional Commits. Ordinary feature/fix commits carry **n
 `.github/workflows/dev-build.yml` mirrors the production native/OTA detect flow for the `dev`
 variant and requires no GitHub release permissions:
 
-- `detect` computes the dev runtime fingerprint and checks the `numa-space-dev` R2 OTA namespace.
-- `build-native` runs prebuild/assembleRelease only when the dev runtime is new or changed, verifies
-  the dev package name/app label/runtime fingerprint and INTERNET-only permissions.
-- `build-ota` exports the JS bundle when only JS/assets changed on an existing dev runtime.
-- `publish-native` and `publish-ota` upload to R2 under `app-name: Numa Space Dev`,
-  `app-slug: numa-space-dev`; there is no GitHub Release job. Build jobs hold no R2 secrets.
+- `detect` computes the dev runtime fingerprint and checks the `numa-space-dev` R2 OTA namespace
+  without R2 secrets.
+- `build-and-publish` builds the dev APK when the dev runtime is new or changed, or exports the JS
+  bundle when only JS/assets changed on an existing dev runtime, then uploads directly to R2 under
+  `app-name: Numa Space Dev`, `app-slug: numa-space-dev`. The R2/signing secrets are passed only to
+  the publish steps, and there is no GitHub Release job.
+- Because the repository is public, GitHub Actions artifacts are world-readable to anyone with
+  repository read access. Do not use `actions/upload-artifact` in the dev workflow (or for any
+  private-test artifact); hand builds directly to the R2 publish steps instead. Production release
+  artifacts are only temporary and correspond to the public release.
 
 ## OTA updates
 

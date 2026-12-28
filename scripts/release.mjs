@@ -260,6 +260,8 @@ function prepare({ createTag }) {
   );
   console.log(`  git commit -m "chore(release): ${next}"`);
   console.log('  git push origin dev');
+  console.log('  # When ready for device testing, trigger the Numa Space Dev build:');
+  console.log('  pnpm release:dev');
   console.log(
     '  # After testing the Numa Space Dev build, merge into main with the release subject:'
   );
@@ -268,11 +270,69 @@ function prepare({ createTag }) {
   console.log('  git push origin main');
 }
 
+function gitOutput(args) {
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+}
+
+function triggerDevBuild(flags) {
+  const modeFlags = flags.filter((flag) => flag === '--native' || flag === '--ota');
+  if (modeFlags.length > 1) {
+    fail('choose at most one of --native or --ota');
+  }
+  const unknown = flags.filter((flag) => flag !== '--native' && flag !== '--ota');
+  if (unknown.length > 0) {
+    fail(`unknown dev release option(s): ${unknown.join(', ')}`);
+  }
+  const buildMode = flags.includes('--native')
+    ? 'native'
+    : flags.includes('--ota')
+      ? 'ota'
+      : 'auto';
+
+  let branch;
+  let status;
+  let localCommit;
+  let remoteCommit;
+  try {
+    branch = gitOutput(['rev-parse', '--abbrev-ref', 'HEAD']);
+    status = gitOutput(['status', '--porcelain']);
+    localCommit = gitOutput(['rev-parse', 'HEAD']);
+    remoteCommit = gitOutput(['ls-remote', 'origin', 'refs/heads/dev']).split(/\s+/)[0] ?? '';
+  } catch {
+    fail('could not inspect the git repository or origin/dev');
+  }
+  if (branch !== 'dev') {
+    fail(`switch to the dev branch before triggering a dev release (current: ${branch})`);
+  }
+  if (status) {
+    fail('commit all changes on dev before triggering a dev release');
+  }
+  if (!remoteCommit || remoteCommit !== localCommit) {
+    fail('push dev first; origin/dev does not match the local commit');
+  }
+
+  try {
+    execFileSync(
+      'gh',
+      ['workflow', 'run', 'dev-build.yml', '--ref', 'dev', '-f', `build_mode=${buildMode}`],
+      { cwd: root, stdio: 'inherit' }
+    );
+  } catch {
+    fail('could not trigger Dev Build; check that GitHub CLI is installed and authenticated');
+  }
+  console.log(
+    `Triggered Numa Space Dev build (${buildMode}) for dev at ${localCommit.slice(0, 7)}.`
+  );
+  console.log('Track it with: gh run list --workflow dev-build.yml --branch dev --limit 1');
+}
+
 const [command = 'status', ...flags] = process.argv.slice(2);
 if (command === 'status') {
   printStatus();
 } else if (command === 'prepare') {
   prepare({ createTag: flags.includes('--tag') });
+} else if (command === 'dev') {
+  triggerDevBuild(flags);
 } else {
-  fail(`unknown command "${command}"; use status or prepare`);
+  fail(`unknown command "${command}"; use status, prepare, or dev`);
 }

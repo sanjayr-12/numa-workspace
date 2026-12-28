@@ -7,9 +7,11 @@ the contract; this doc is the detail. The declaration format lives in `.release/
 
 - **`dev` is the base branch and GitHub default branch.** Feature and fix work lands on `dev`; never
   push untested work directly to `main`.
-- **`dev` → `dev-build.yml`**: pushing `dev` builds the separate **Numa Space Dev** app and uploads
-  only to Cloudflare R2 (`app-slug: numa-space-dev`). It never creates a GitHub Release or a Git tag.
-  The dev build uses `APP_VARIANT=dev`:
+- **`dev` → `dev-build.yml`**: ordinary pushes to `dev` run CI only; they do **not** publish. When a
+  group of changes is ready for device testing, trigger Dev Build explicitly with
+  `pnpm release:dev` (or `workflow_dispatch` on `dev-build.yml`). It builds the separate **Numa
+  Space Dev** app and uploads only to Cloudflare R2 (`app-slug: numa-space-dev`). It never creates
+  a GitHub Release or a Git tag. The dev build uses `APP_VARIANT=dev`:
   - name `Numa Space Dev`, package `com.numaspace.launcher.dev`, slug `numa-space-dev`, scheme
     `numaspace-dev`, OTA URL `https://app-ota.sanjayr-bit22.workers.dev/numa-space-dev/manifest`
   - installed side by side with production; it does not show production GitHub APK update prompts.
@@ -29,16 +31,25 @@ HEAD is that release commit, triggers `.github/workflows/release-build.yml`. Ord
 `main` deploy nothing. Pushing an existing `vX.Y.Z` tag and `workflow_dispatch` remain explicit
 manual paths.
 
+Dev releases are grouped and explicit, matching the production trigger model: land multiple fixes
+on `dev`, then run `pnpm release:dev` when the group is ready to test on a phone. The command
+requires a clean `dev` branch matching `origin/dev`, dispatches `dev-build.yml`, and prints how to
+follow the run. Pass `--native` or `--ota` to force a path instead of auto-detecting against the
+current dev runtime. Dev releases do not bump `package.json` or consume `.release/*.md`
+declarations; those stay for production preparation.
+
 To release:
 
 1. Work and test on `dev`.
 2. On `dev`, run `pnpm release:prepare` (after adding `.release/*.md` declarations). Commit the
-   prepared version/changelog/notes on `dev`.
-3. Create or update the Linear project milestone `vX.Y.Z` for the included issues; leave issues In
+   prepared version/changelog/notes on `dev` and push.
+3. When ready for device testing, run `pnpm release:dev` and install the resulting **Numa Space
+   Dev** build from R2. Fix any issues on `dev`, push, and trigger another dev release if needed.
+4. Create or update the Linear project milestone `vX.Y.Z` for the included issues; leave issues In
    Review until the release is published.
-4. Merge `dev` into `main` with commit subject `chore(release): X.Y.Z` (or ask for the merge with
+5. Merge `dev` into `main` with commit subject `chore(release): X.Y.Z` (or ask for the merge with
    that commit message). Push `main`.
-5. Release Build verifies the commit subject version matches `package.json`, detects native vs
+6. Release Build verifies the commit subject version matches `package.json`, detects native vs
    JS-only OTA, and publishes. Move the milestone issues to Done once published.
 
 ## Ledger
@@ -66,6 +77,8 @@ Commit messages are Conventional Commits. Ordinary feature/fix commits carry **n
 `.github/workflows/dev-build.yml` mirrors the production native/OTA detect flow for the `dev`
 variant and requires no GitHub release permissions:
 
+- Trigger is `workflow_dispatch` only, normally via `pnpm release:dev`. Pushing `dev` never triggers
+  a dev release; CI still runs on every push and pull request.
 - `detect` computes the dev runtime fingerprint and checks the `numa-space-dev` R2 OTA namespace
   without R2 secrets.
 - `build-and-publish` builds the dev APK when the dev runtime is new or changed, or exports the JS
@@ -86,5 +99,5 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
 - Keep `codeSigningMetadata` (`keyid: main`, `alg: rsa-v1_5-sha256`) aligned with `r2-ota-publish`'s `ota-signing-key-id`.
 - The fingerprint does not hash certificate contents. Rotating the signing key requires shipping a new APK; do not replace the certificate and publish OTA to an existing runtime.
 - Use the pinned `sanjayr-12/app-infra` actions from `.github/workflows/release-build.yml` / `dev-build.yml`; do not write a second upload or signing path.
-- `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and `publish-ota` do.
+- In production Release Build, `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and `publish-ota` do. In Dev Build, build and publish share one job to avoid public Actions artifacts, with R2/signing secrets scoped to the publish steps.
 - A JS-only release on an existing native runtime publishes OTA only; it does not rebuild the APK. The OTA carries the new `package.json` version while the installed binary keeps its native version. Force an APK with `build_mode: native` when a release needs a new binary.

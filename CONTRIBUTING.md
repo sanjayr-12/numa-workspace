@@ -64,8 +64,9 @@ followed by a build) and a device check; Fast Refresh does not pick up Kotlin ch
 ## Pull requests
 
 - Branch from `dev` (the base branch), keep each pull request focused, and use Conventional Commits.
-  Pushing `dev` builds the separate **Numa Space Dev** app to R2 for device testing; `main` is
-  production and receives tested merges only.
+  Pushing `dev` runs CI only; maintainers explicitly trigger the separate **Numa Space Dev** build
+  with `pnpm release:dev` when a group is ready for device testing. `main` is production and
+  receives tested merges only.
 - Make sure CI passes (`Verify` workflow). The pre-commit hook runs formatting, typecheck, and
   docs checks; it deliberately does not run tests or native builds.
 - User-visible features and fixes add one `.release/<slug>.md` declaration. Never hand-bump

@@ -1,12 +1,10 @@
 name: Dev Build
 
 on:
-  push:
-    branches: [dev]
   workflow_dispatch:
     inputs:
       build_mode:
-        description: Force the dev build path
+        description: Build mode (auto detects native vs OTA)
         required: false
         default: auto
         type: choice

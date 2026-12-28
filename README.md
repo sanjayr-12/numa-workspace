@@ -73,9 +73,11 @@ package names, never `ComponentName`, so they survive app updates that move a la
 
 ## Release and OTA
 
-`dev` is the base branch (and GitHub default branch). Push `dev` to build the separate **Numa Space
-Dev** app (`com.numaspace.launcher.dev`, slug `numa-space-dev`) and upload only to Cloudflare R2 —
-never a GitHub Release. Test it on your phone before merging to `main`.
+`dev` is the base branch (and GitHub default branch). Ordinary pushes to `dev` run CI only. When a
+group of changes is ready for device testing, run `pnpm release:dev` (or trigger `Dev Build` via
+`workflow_dispatch`) to build the separate **Numa Space Dev** app (`com.numaspace.launcher.dev`,
+slug `numa-space-dev`) and upload only to Cloudflare R2 — never a GitHub Release. Test it on your
+phone before merging to `main`.
 
 Changes accumulate as `.release/*.md` declarations (`bump: patch | minor | major`). On `dev`, run
 `pnpm release:status` to see the next version, then `pnpm release:prepare` when you want to release.
@@ -100,8 +102,8 @@ OTA uses `expo-updates` against the self-hosted Worker at
 `https://app-ota.sanjayr-bit22.workers.dev` with the `fingerprint` runtime version policy. Every
 update is signed with the private key matching the public certificate committed at
 `certs/certificate.pem`; the private key lives only in the `OTA_SIGNING_PRIVATE_KEY` GitHub secret.
-The build jobs have no storage or signing credentials, and repository write access is scoped to the
-release job.
+The production build jobs have no storage or signing credentials, and repository write access is
+scoped to the release job; the dev workflow scopes R2/signing secrets to its publish steps.
 
 ## License
 

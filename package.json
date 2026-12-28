@@ -57,7 +57,8 @@
     "config:check": "node scripts/check-android-config.mjs",
     "release:status": "node scripts/release.mjs status",
     "release:notes": "node scripts/release-notes.mjs",
-    "release:prepare": "node scripts/release.mjs prepare"
+    "release:prepare": "node scripts/release.mjs prepare",
+    "release:dev": "node scripts/release.mjs dev"
   },
   "private": true,
   "packageManager": "pnpm@12.26.0",

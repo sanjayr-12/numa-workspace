@@ -72,9 +72,10 @@ version in `package.json` and fetch `https://docs.expo.dev/versions/v<major>.0.0
 
 ## Release
 
-`dev` is the base branch and GitHub default branch. Pushing `dev` builds the separate **Numa Space
-Dev** app (`APP_VARIANT=dev`: `com.numaspace.launcher.dev`, slug `numa-space-dev`) and uploads only
-to R2 — no GitHub Release or tag. `main` is production (`Numa Space`, `com.numaspace.launcher`).
+`dev` is the base branch and GitHub default branch. Ordinary `dev` pushes run CI only; a grouped dev
+release is explicit via `pnpm release:dev` (or `workflow_dispatch`), builds **Numa Space Dev**
+(`APP_VARIANT=dev`: `com.numaspace.launcher.dev`, slug `numa-space-dev`), and uploads only to R2 —
+no GitHub Release or tag. `main` is production (`Numa Space`, `com.numaspace.launcher`).
 User-visible work adds one `.release/<slug>.md` declaration (`bump: patch|minor|major`, optional
 `type`); never hand-bump `package.json`. `pnpm release:status` is read-only; `pnpm release:prepare`
 writes the version, `CHANGELOG.md`, and `release-notes/vX.Y.Z.md`. A commit reaching `main` with

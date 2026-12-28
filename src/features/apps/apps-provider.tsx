@@ -72,6 +72,9 @@ export function AppsProvider({ children }: PropsWithChildren) {
   const appsRef = useRef(apps);
   const appStateRef = useRef(AppState.currentState);
   const dirtyPackagesRef = useRef<Set<string> | null>(null);
+  const pendingFullRefreshRef = useRef(false);
+  const scanGenerationRef = useRef(0);
+  const cancelStartupRetriesRef = useRef<(() => void) | null>(null);
 
   const applyInstalledApps = useCallback((next: InstalledApp[]) => {
     if (next.length === 0) {
@@ -105,10 +108,20 @@ export function AppsProvider({ children }: PropsWithChildren) {
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     let retryIndex = 0;
 
+    const cancelRetry = () => {
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
+    cancelStartupRetriesRef.current = cancelRetry;
+
     const load = async () => {
       retryTimer = null;
+      const generation = scanGenerationRef.current + 1;
+      scanGenerationRef.current = generation;
       const result = await loadInstalledApps();
-      if (!active) {
+      if (!active || generation !== scanGenerationRef.current) {
         return;
       }
       if (result.length > 0) {
@@ -128,15 +141,24 @@ export function AppsProvider({ children }: PropsWithChildren) {
 
     return () => {
       active = false;
-      if (retryTimer !== null) {
-        clearTimeout(retryTimer);
+      cancelRetry();
+      if (cancelStartupRetriesRef.current === cancelRetry) {
+        cancelStartupRetriesRef.current = null;
       }
     };
   }, [applyInstalledApps]);
 
   const reloadApps = useCallback(() => {
+    cancelStartupRetriesRef.current?.();
+    const generation = scanGenerationRef.current + 1;
+    scanGenerationRef.current = generation;
     invalidateInstalledApps();
-    void loadInstalledApps().then(applyInstalledApps);
+    void loadInstalledApps().then((result) => {
+      if (generation !== scanGenerationRef.current) {
+        return;
+      }
+      applyInstalledApps(result);
+    });
   }, [applyInstalledApps]);
 
   const refresh = useCallback(
@@ -163,9 +185,13 @@ export function AppsProvider({ children }: PropsWithChildren) {
       if (nextState !== 'active') {
         return;
       }
+      const pendingFullRefresh = pendingFullRefreshRef.current;
       const dirty = dirtyPackagesRef.current;
-      if (dirty !== null) {
-        dirtyPackagesRef.current = null;
+      pendingFullRefreshRef.current = false;
+      dirtyPackagesRef.current = null;
+      if (pendingFullRefresh) {
+        refresh();
+      } else if (dirty !== null) {
         refresh([...dirty]);
       } else if (appsRef.current.length === 0) {
         reloadApps();
@@ -175,6 +201,14 @@ export function AppsProvider({ children }: PropsWithChildren) {
     const appsSub = addListener('onAppsChanged', (event) => {
       const packages = event?.packages ?? [];
       if (appStateRef.current !== 'active') {
+        if (packages.length === 0) {
+          pendingFullRefreshRef.current = true;
+          dirtyPackagesRef.current = null;
+          return;
+        }
+        if (pendingFullRefreshRef.current) {
+          return;
+        }
         const pending = dirtyPackagesRef.current ?? new Set<string>();
         for (const pkg of packages) {
           pending.add(pkg);

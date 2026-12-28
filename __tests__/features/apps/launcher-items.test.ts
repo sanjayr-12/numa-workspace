@@ -87,11 +87,16 @@ describe('launcher item resolution', () => {
     ]);
   });
 
-  it('checks availability through the parent package for shortcuts', () => {
-    expect(isLauncherItemAvailable('com.example.mail', appsByPackage)).toBe(true);
-    expect(isLauncherItemAvailable('shortcut:com.example.mail:compose', appsByPackage)).toBe(true);
-    expect(isLauncherItemAvailable('shortcut:com.example.missing:compose', appsByPackage)).toBe(
-      false
-    );
+  it('checks availability through both the parent package and shortcut metadata', () => {
+    expect(isLauncherItemAvailable('com.example.mail', appsByPackage, shortcutsByKey)).toBe(true);
+    expect(
+      isLauncherItemAvailable('shortcut:com.example.mail:compose', appsByPackage, shortcutsByKey)
+    ).toBe(true);
+    expect(
+      isLauncherItemAvailable('shortcut:com.example.mail:missing', appsByPackage, shortcutsByKey)
+    ).toBe(false);
+    expect(
+      isLauncherItemAvailable('shortcut:com.example.missing:compose', appsByPackage, shortcutsByKey)
+    ).toBe(false);
   });
 });

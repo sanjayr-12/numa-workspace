@@ -99,8 +99,12 @@ export function sortLauncherItems(
 
 export function isLauncherItemAvailable(
   itemKey: string,
-  appsByPackage: ReadonlyMap<string, InstalledApp>
+  appsByPackage: ReadonlyMap<string, InstalledApp>,
+  shortcutsByKey: ReadonlyMap<string, ShortcutItem>
 ): boolean {
   const parsed = parseShortcutItemKey(itemKey);
-  return appsByPackage.has(parsed ? parsed.packageName : itemKey);
+  if (!parsed) {
+    return appsByPackage.has(itemKey);
+  }
+  return appsByPackage.has(parsed.packageName) && shortcutsByKey.has(itemKey);
 }

@@ -10,8 +10,12 @@ import { WorkspaceIconPicker } from '@/components/workspace-icon-picker';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { useApps } from '@/features/apps/apps-provider';
-import { isLauncherItemAvailable } from '@/features/apps/launcher-items';
-import { useWorkspaceActions, useWorkspaceFolders } from '@/features/workspaces/workspace-provider';
+import { buildShortcutItemMap, isLauncherItemAvailable } from '@/features/apps/launcher-items';
+import {
+  useWorkspaceActions,
+  useWorkspaceFolders,
+  useWorkspaceShortcutItems,
+} from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -23,8 +27,9 @@ export default function ManageWorkspaceScreen() {
 
   const params = useLocalSearchParams<{ workspaceId?: string }>();
   const workspaces = useWorkspaceFolders();
+  const shortcutItems = useWorkspaceShortcutItems();
   const { updateWorkspace, deleteWorkspace, setWorkspaceApps } = useWorkspaceActions();
-  const { appsByPackage } = useApps();
+  const { appsByPackage, ready } = useApps();
 
   const workspace = workspaces.find((candidate) => candidate.id === params.workspaceId);
 
@@ -32,14 +37,16 @@ export default function ManageWorkspaceScreen() {
   const [icon, setIcon] = useState<WorkspaceIconId>(workspace?.icon ?? DEFAULT_WORKSPACE_ICON);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  const shortcutsByKey = useMemo(() => buildShortcutItemMap(shortcutItems), [shortcutItems]);
+
   const unavailable = useMemo(() => {
-    if (!workspace) {
+    if (!workspace || !ready) {
       return [];
     }
     return workspace.appPackages.filter(
-      (itemKey) => !isLauncherItemAvailable(itemKey, appsByPackage)
+      (itemKey) => !isLauncherItemAvailable(itemKey, appsByPackage, shortcutsByKey)
     );
-  }, [workspace, appsByPackage]);
+  }, [workspace, appsByPackage, shortcutsByKey, ready]);
 
   if (!workspace) {
     return (
@@ -65,9 +72,14 @@ export default function ManageWorkspaceScreen() {
   };
 
   const removeUnavailable = () => {
+    if (!ready) {
+      return;
+    }
     setWorkspaceApps(
       workspace.id,
-      workspace.appPackages.filter((itemKey) => isLauncherItemAvailable(itemKey, appsByPackage))
+      workspace.appPackages.filter((itemKey) =>
+        isLauncherItemAvailable(itemKey, appsByPackage, shortcutsByKey)
+      )
     );
   };
 

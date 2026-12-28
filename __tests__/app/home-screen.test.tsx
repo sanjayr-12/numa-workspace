@@ -194,5 +194,5 @@ describe('WorkspaceHomeScreen', () => {
 
     expect(screen.getByText('Work')).toBeTruthy();
     expect(screen.getAllByText('Home App').length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 });

@@ -178,7 +178,6 @@ const ScrollbarTrack = memo(function ScrollbarTrack({
     <View
       pointerEvents="box-only"
       {...(panResponder?.panHandlers ?? {})}
-      accessibilityRole="adjustable"
       accessibilityLabel="Scroll bar"
       style={[
         styles.touchArea,

@@ -18,8 +18,10 @@ import {
   WorkspaceProvider,
   useWorkspaceActions,
   useWorkspaceBootstrap,
+  useWorkspaceFolders,
   useWorkspaceHome,
   useWorkspaceSettings,
+  useWorkspaceShortcutItems,
 } from '@/features/workspaces/workspace-provider';
 
 jest.mock('@/features/workspaces/repository', () => ({
@@ -118,6 +120,167 @@ describe('WorkspaceProvider', () => {
     expect(writeWorkspacesMock).not.toHaveBeenCalled();
     expect(writeShortcutsMock).not.toHaveBeenCalled();
     expect(writeOnboardedMock).not.toHaveBeenCalled();
+    await unmount();
+  });
+
+  it('preserves unavailable home items and shortcut metadata when reordering visible items', async () => {
+    const visibleShortcutKey = 'shortcut:com.example.app:pinned';
+    const hiddenShortcutKey = 'shortcut:com.example.missing:ghost';
+    const shortcut = {
+      packageName: 'com.example.app',
+      shortcutId: 'pinned',
+      label: 'Pinned',
+    };
+    readInitial.mockReturnValue({
+      homeApps: [
+        'com.example.hidden',
+        'com.example.first',
+        visibleShortcutKey,
+        'com.example.second',
+        hiddenShortcutKey,
+      ],
+      homeSortOrder: 'custom',
+      homeWorkspaceSortOrder: 'custom',
+      workspaces: [workspace],
+    });
+    readShortcutsMock.mockReturnValue([shortcut]);
+
+    const { result, unmount } = await renderHook(
+      () => ({
+        home: useWorkspaceHome(),
+        shortcuts: useWorkspaceShortcutItems(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => {
+      result.current.actions.reorderHomeApps([
+        'com.example.second',
+        visibleShortcutKey,
+        'com.example.first',
+      ]);
+    });
+
+    expect(result.current.home.homeApps).toEqual([
+      'com.example.hidden',
+      'com.example.second',
+      visibleShortcutKey,
+      'com.example.first',
+      hiddenShortcutKey,
+    ]);
+    expect(result.current.home.homeSortOrder).toBe('custom');
+    expect(result.current.shortcuts).toEqual([shortcut]);
+    expect(writeHomeAppsMock).toHaveBeenCalledWith([
+      'com.example.hidden',
+      'com.example.second',
+      visibleShortcutKey,
+      'com.example.first',
+      hiddenShortcutKey,
+    ]);
+    expect(writeShortcutsMock).not.toHaveBeenCalled();
+    await unmount();
+  });
+
+  it('preserves unavailable workspace items and shortcut metadata when reordering visible items', async () => {
+    const visibleShortcutKey = 'shortcut:com.example.app:pinned';
+    const hiddenShortcutKey = 'shortcut:com.example.missing:ghost';
+    const shortcut = {
+      packageName: 'com.example.app',
+      shortcutId: 'pinned',
+      label: 'Pinned',
+    };
+    const populatedWorkspace: Workspace = {
+      ...workspace,
+      appPackages: [
+        'com.example.hidden',
+        'com.example.first',
+        visibleShortcutKey,
+        'com.example.second',
+        hiddenShortcutKey,
+      ],
+    };
+    readInitial.mockReturnValue({
+      homeApps: [],
+      homeSortOrder: 'custom',
+      homeWorkspaceSortOrder: 'custom',
+      workspaces: [populatedWorkspace],
+    });
+    readShortcutsMock.mockReturnValue([shortcut]);
+
+    const { result, unmount } = await renderHook(
+      () => ({
+        workspaces: useWorkspaceFolders(),
+        shortcuts: useWorkspaceShortcutItems(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => {
+      result.current.actions.reorderWorkspaceApps('work', [
+        'com.example.second',
+        visibleShortcutKey,
+        'com.example.first',
+      ]);
+    });
+
+    expect(result.current.workspaces[0].appPackages).toEqual([
+      'com.example.hidden',
+      'com.example.second',
+      visibleShortcutKey,
+      'com.example.first',
+      hiddenShortcutKey,
+    ]);
+    expect(result.current.workspaces[0].sortOrder).toBe('custom');
+    expect(result.current.shortcuts).toEqual([shortcut]);
+    expect(writeWorkspacesMock).toHaveBeenCalledWith([
+      {
+        ...populatedWorkspace,
+        appPackages: [
+          'com.example.hidden',
+          'com.example.second',
+          visibleShortcutKey,
+          'com.example.first',
+          hiddenShortcutKey,
+        ],
+      },
+    ]);
+    expect(writeShortcutsMock).not.toHaveBeenCalled();
+    await unmount();
+  });
+
+  it('rejects workspace reorders containing duplicate IDs', async () => {
+    const secondWorkspace: Workspace = {
+      ...workspace,
+      id: 'personal',
+      name: 'Personal',
+      createdAt: 2,
+    };
+    readInitial.mockReturnValue({
+      homeApps: [],
+      homeSortOrder: 'custom',
+      homeWorkspaceSortOrder: 'az',
+      workspaces: [workspace, secondWorkspace],
+    });
+
+    const { result, unmount } = await renderHook(
+      () => ({
+        workspaces: useWorkspaceFolders(),
+        home: useWorkspaceHome(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => {
+      result.current.actions.reorderWorkspaces(['work', 'work']);
+    });
+
+    expect(result.current.workspaces).toEqual([workspace, secondWorkspace]);
+    expect(result.current.home.homeWorkspaceSortOrder).toBe('az');
+    expect(writeWorkspacesMock).not.toHaveBeenCalled();
+    expect(writeHomeWorkspaceSortOrderMock).not.toHaveBeenCalled();
     await unmount();
   });
 

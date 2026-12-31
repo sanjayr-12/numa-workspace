@@ -3,7 +3,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter }
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { Platform, StyleSheet, TurboModuleRegistry, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
@@ -14,6 +14,12 @@ import { WorkspaceProvider, useWorkspaceBootstrap } from '@/features/workspaces/
 import { useRouteRefresh } from '@/hooks/use-route-refresh';
 
 SplashScreen.preventAutoHideAsync();
+
+if (Platform.OS === 'android') {
+  // Gesture Handler 3.3.0's root view reads a JSI global injected only after this TurboModule is
+  // instantiated; release builds can skip the lazy import chain and mount it with module ID -1.
+  TurboModuleRegistry.getEnforcing('RNGestureHandlerModule');
+}
 
 const SPLASH_WATCHDOG_MS = 1500;
 

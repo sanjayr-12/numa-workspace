@@ -85,6 +85,7 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 ## Routing
 
 - Every file in `src/app/` is a route. `_layout.tsx` defines a navigator.
+- The root navigator uses Expo Router's JS stack with `detachInactiveScreens={false}` and `animation: 'none'`. On Android, native-stack fragment replacement blanks the outgoing route for a frame on replace and pop because its React content unmounts before the next screen attaches. The JS stack keeps the route swap atomic without adding motion.
 - Route files contain **no** business logic and **no** direct native module calls. They compose components and call hooks from `src/features/`.
 - This is a launcher, not a multi-tab app. **Do not add `NativeTabs`, a tab bar, a drawer, or an app drawer.** The Home screen is a single surface by design.
 - Navigation import: `Link`, `router`, `useLocalSearchParams` from `expo-router`.

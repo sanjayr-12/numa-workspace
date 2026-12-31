@@ -1,12 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PrimaryButton } from '@/components/primary-button';
 import { Screen, ScreenHeader } from '@/components/screen';
+import { SettingsRow } from '@/components/settings-row';
+import { SettingsSection } from '@/components/settings-section';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
-import { Radii, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import {
   addListener,
   getCachedLauncherStatus,
@@ -19,7 +22,6 @@ import {
   useWorkspaceActions,
   useWorkspaceBootstrap,
 } from '@/features/workspaces/workspace-provider';
-import { useTheme } from '@/hooks/use-theme';
 
 type LauncherStatus = 'default' | 'not-default' | 'stale';
 
@@ -39,7 +41,6 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ replay?: string }>();
-  const theme = useTheme();
   const { completeOnboarding } = useWorkspaceActions();
   const { setupComplete } = useWorkspaceBootstrap();
   const replaying = isDemoMode && params.replay === '1';
@@ -86,87 +87,74 @@ export default function OnboardingScreen() {
       <ScreenHeader title="Welcome" />
       <ThemedScrollView
         scrollbarInsetBottom={Spacing.two}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
-          Numa Space shows only the apps you choose. Everything else stays on your phone, exactly
-          where it is.
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.four }]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          Just the apps you choose, right on Home.
         </ThemedText>
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold">How Home works</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
-            Apps on Home are one tap away. A workspace is a folder of apps on Home; tap it to open
-            its apps. Swipe left for All apps, or swipe up to search. Phone and Camera stay at the
-            bottom.
-          </ThemedText>
-        </View>
+        <SettingsSection title="How Home works">
+          <SettingsRow
+            label="Apps & workspaces"
+            description="Tap an app to open it. A workspace is a folder of apps on Home."
+            divider
+          />
+          <SettingsRow
+            label="Swipe left or up"
+            description="Swipe left for All apps, or swipe up to search."
+            divider
+          />
+          <SettingsRow label="Phone & Camera" description="Stay at the bottom of Home." />
+        </SettingsSection>
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold">What this app will not do</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
-            It does not request any permissions. It cannot block, monitor, or see inside other apps.
-            It never interferes with banking or UPI applications such as Google Pay, PhonePe, or
-            Paytm.
-          </ThemedText>
-        </View>
+        <SettingsSection title="Private & safe">
+          <SettingsRow
+            label="No permission prompts"
+            description="Nothing to approve. Numa Space only shows the apps you choose."
+            divider
+          />
+          <SettingsRow
+            label="Safe with UPI & banking"
+            description="Can't block, monitor, or see inside other apps."
+          />
+        </SettingsSection>
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Make it your home screen</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
-            {status === 'default'
-              ? 'This app is your default home screen. Pressing Home returns here.'
-              : status === 'stale'
-                ? 'Android still lists this app as your home screen, but Home does not open it. Re-select it in Home settings to fix that.'
-                : 'Set this app as your default home screen so pressing Home returns to Numa Space and this Home screen.'}
-          </ThemedText>
-
-          {status === 'default' ? null : (
-            <Pressable
-              onPress={status === 'stale' ? openHomeSettings : requestRole}
-              accessibilityRole="button"
-              accessibilityLabel={
-                status === 'stale' ? 'Open Home settings' : 'Set as default home screen'
-              }
-              style={({ pressed }) => [
-                styles.primaryButton,
-                { backgroundColor: theme.accent },
-                pressed && styles.pressed,
-              ]}>
-              <ThemedText type="smallBold" themeColor="onAccent">
-                {status === 'stale' ? 'Open Home settings' : 'Set as default'}
-              </ThemedText>
-            </Pressable>
+        <SettingsSection title="Home screen">
+          {status === 'default' ? (
+            <SettingsRow
+              label="Default home screen"
+              description="Pressing Home returns here."
+              onPress={openHomeSettings}
+              accessibilityLabel="Open Home settings"
+            />
+          ) : status === 'stale' ? (
+            <SettingsRow
+              label="Fix home screen"
+              description="Android lists Numa Space as Home, but it is not opening."
+              onPress={openHomeSettings}
+              accessibilityLabel="Open Home settings"
+            />
+          ) : (
+            <>
+              <SettingsRow
+                label="Set as default"
+                description="Press Home to come back here."
+                onPress={requestRole}
+                accessibilityLabel="Set as default home screen"
+                divider
+              />
+              <SettingsRow
+                label="Open Home settings"
+                onPress={openHomeSettings}
+                accessibilityLabel="Open Home settings"
+              />
+            </>
           )}
-
-          <Pressable
-            onPress={openHomeSettings}
-            accessibilityRole="button"
-            accessibilityLabel="Open Home settings"
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Open Home settings
-            </ThemedText>
-          </Pressable>
-        </View>
+        </SettingsSection>
       </ThemedScrollView>
 
-      <Pressable
-        onPress={finish}
-        accessibilityRole="button"
-        accessibilityLabel={status === 'default' ? 'Continue' : 'Skip for now'}
-        style={({ pressed }) => [
-          styles.footer,
-          {
-            borderTopColor: theme.border,
-            height: 56,
-            marginBottom: insets.bottom,
-          },
-          pressed && styles.pressed,
-        ]}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {status === 'default' ? 'Continue' : 'Skip for now'}
-        </ThemedText>
-      </Pressable>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
+        <PrimaryButton label="Continue" onPress={finish} />
+      </View>
     </Screen>
   );
 }
@@ -176,31 +164,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     gap: Spacing.four,
   },
-  paragraph: {
-    marginTop: Spacing.two,
-  },
-  section: {
-    marginTop: Spacing.three,
-  },
-  primaryButton: {
-    marginTop: Spacing.three,
-    minHeight: 48,
-    borderRadius: Radii.medium,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.four,
-  },
-  secondaryButton: {
-    marginTop: Spacing.two,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
   footer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  pressed: {
-    opacity: 0.55,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
   },
 });

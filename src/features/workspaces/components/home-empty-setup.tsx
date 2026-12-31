@@ -14,20 +14,19 @@ export function HomeEmptySetup({ onAddApps, onNewWorkspace }: HomeEmptySetupProp
   return (
     <View style={styles.container}>
       <ThemedText type="small" themeColor="textSecondary">
-        Add apps directly to Home, or create a workspace for a group of apps. You can add more later
-        in Options on the All apps screen.
+        Add apps to Home, or group them in a workspace.
       </ThemedText>
 
       <SettingsSection>
         <SettingsRow
           label="Add apps"
-          description="Choose apps to show directly on Home."
+          description="Pick apps for Home."
           onPress={onAddApps}
           divider
         />
         <SettingsRow
           label="New workspace"
-          description="A folder of apps shown on Home."
+          description="Group apps in a folder."
           onPress={onNewWorkspace}
         />
       </SettingsSection>

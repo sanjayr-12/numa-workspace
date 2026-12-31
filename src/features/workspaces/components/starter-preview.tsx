@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PrimaryButton } from '@/components/primary-button';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { SettingsRow } from '@/components/settings-row';
 import { SettingsSection } from '@/components/settings-section';
@@ -8,7 +9,6 @@ import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { WorkspaceIcon } from '@/components/workspace-icon';
 import { Grid, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 
 import type { LayoutSnapshot } from '../repository';
 import { hasSetupContent } from '../setup-draft';
@@ -19,16 +19,19 @@ type StarterPreviewProps = {
   onBack: () => void;
   onEditHome: () => void;
   onEditWorkspace: (id: string) => void;
-  onRemoveWorkspace: (id: string) => void;
   onAddWorkspace: () => void;
   onUse: () => void;
 };
 
-function appSummary(keys: readonly string[], labels: ReadonlyMap<string, string>): string {
+function describeApps(keys: readonly string[], labels: ReadonlyMap<string, string>): string {
   if (keys.length === 0) {
-    return 'No apps yet.';
+    return 'No apps yet';
   }
-  return keys.map((key) => labels.get(key) ?? key).join(', ');
+  const visible = keys.length > 3 ? keys.slice(0, 2) : keys;
+  const preview = visible.map((key) => labels.get(key) ?? key).join(', ');
+  const extra = keys.length - visible.length;
+  const count = `${keys.length} ${keys.length === 1 ? 'app' : 'apps'}`;
+  return `${count} · ${preview}${extra > 0 ? ` +${extra} more` : ''}`;
 }
 
 export function StarterPreview({
@@ -37,12 +40,10 @@ export function StarterPreview({
   onBack,
   onEditHome,
   onEditWorkspace,
-  onRemoveWorkspace,
   onAddWorkspace,
   onUse,
 }: StarterPreviewProps) {
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
   const hasContent = hasSetupContent(draft);
 
   return (
@@ -51,42 +52,41 @@ export function StarterPreview({
 
       <ThemedScrollView
         scrollbarInsetBottom={insets.bottom}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.six }]}>
+        contentContainerStyle={[styles.content, { paddingBottom: Spacing.four }]}>
         <ThemedText type="small" themeColor="textSecondary">
-          This is only a preview. Nothing is saved until you tap Use this setup.
+          Tap anything to edit. Nothing is saved until you use it.
         </ThemedText>
 
-        <SettingsSection title="HOME">
+        <SettingsSection title="Home">
           <SettingsRow
             label="Home apps"
-            description={appSummary(draft.homeApps, appLabelsByPackage)}
+            description={describeApps(draft.homeApps, appLabelsByPackage)}
             onPress={onEditHome}
             accessibilityLabel={`Edit Home apps, ${draft.homeApps.length} selected`}
           />
         </SettingsSection>
 
-        {draft.workspaces.map((workspace) => (
-          <SettingsSection key={workspace.id} title={workspace.name}>
-            <SettingsRow
-              leading={<WorkspaceIcon icon={workspace.icon} size={Grid.pickerIconSize} />}
-              label="Workspace apps"
-              description={appSummary(workspace.appPackages, appLabelsByPackage)}
-              onPress={() => onEditWorkspace(workspace.id)}
-              accessibilityLabel={`Edit ${workspace.name}, ${workspace.appPackages.length} apps`}
-              divider
-            />
-            <SettingsRow
-              label="Remove workspace"
-              onPress={() => onRemoveWorkspace(workspace.id)}
-              accessibilityLabel={`Remove ${workspace.name}`}
-            />
-          </SettingsSection>
-        ))}
-
-        <SettingsSection>
+        <SettingsSection title="Workspaces">
+          {draft.workspaces.map((workspace) => {
+            const countLabel = `${workspace.appPackages.length} ${
+              workspace.appPackages.length === 1 ? 'app' : 'apps'
+            }`;
+            return (
+              <SettingsRow
+                key={workspace.id}
+                leading={<WorkspaceIcon icon={workspace.icon} size={Grid.pickerIconSize} />}
+                label={workspace.name}
+                description={describeApps(workspace.appPackages, appLabelsByPackage)}
+                onPress={() => onEditWorkspace(workspace.id)}
+                accessibilityLabel={`Edit ${workspace.name}, ${countLabel}`}
+                divider
+              />
+            );
+          })}
           <SettingsRow
-            label="Add workspace"
-            description="Create another folder of apps on Home."
+            leading={<WorkspaceIcon icon="folder" size={Grid.pickerIconSize} muted />}
+            label="New workspace"
+            description="Add another folder."
             onPress={onAddWorkspace}
             accessibilityLabel="Add workspace"
           />
@@ -94,30 +94,14 @@ export function StarterPreview({
 
         {!hasContent ? (
           <ThemedText type="small" themeColor="textSecondary">
-            Add an app or workspace to continue, or go back and start with an empty Home screen.
+            Add an app or workspace to continue.
           </ThemedText>
         ) : null}
       </ThemedScrollView>
 
-      <Pressable
-        onPress={hasContent ? onUse : undefined}
-        disabled={!hasContent}
-        accessibilityRole="button"
-        accessibilityLabel="Use this setup"
-        accessibilityState={{ disabled: !hasContent }}
-        style={({ pressed }) => [
-          styles.submit,
-          {
-            backgroundColor: hasContent ? theme.accent : theme.backgroundElement,
-            height: 56,
-            marginBottom: insets.bottom,
-          },
-          pressed && hasContent && styles.pressed,
-        ]}>
-        <ThemedText type="smallBold" themeColor={hasContent ? 'onAccent' : 'textTertiary'}>
-          Use this setup
-        </ThemedText>
-      </Pressable>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
+        <PrimaryButton label="Use this setup" onPress={onUse} disabled={!hasContent} />
+      </View>
     </Screen>
   );
 }
@@ -127,11 +111,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     gap: Spacing.four,
   },
-  submit: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.55,
+  footer: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
   },
 });

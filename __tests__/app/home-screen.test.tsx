@@ -254,9 +254,7 @@ describe('WorkspaceHomeScreen', () => {
     mockBootstrapState.hasContent = false;
     const screen = await render(<WorkspaceHomeScreen />);
 
-    expect(
-      screen.getByText(/Add apps directly to Home, or create a workspace for a group of apps/)
-    ).toBeTruthy();
+    expect(screen.getByText(/Add apps to Home, or group them in a workspace/)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Add apps'));
     expect(mockRouter.push).toHaveBeenCalledWith('/picker');
     await fireEvent.press(screen.getByLabelText('New workspace'));

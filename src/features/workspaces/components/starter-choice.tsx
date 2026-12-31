@@ -6,7 +6,8 @@ import { SettingsRow } from '@/components/settings-row';
 import { SettingsSection } from '@/components/settings-section';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { WorkspaceIcon } from '@/components/workspace-icon';
+import { Grid, Spacing } from '@/constants/theme';
 
 type StarterChoiceProps = {
   ready: boolean;
@@ -19,24 +20,24 @@ export function StarterChoice({ ready, hasMatches, onStarter, onManual }: Starte
   const insets = useSafeAreaInsets();
   const starterAvailable = ready && hasMatches;
   const starterDescription = !ready
-    ? 'Looking for apps already on your phone…'
+    ? 'Checking your apps…'
     : !hasMatches
-      ? 'No apps matched the starter groups. Set up manually instead.'
-      : 'We’ll group apps already on your phone. You can change everything before saving.';
+      ? 'No matches found. Start from scratch instead.'
+      : 'Group apps into ready-made workspaces.';
 
   return (
     <Screen>
       <ScreenHeader title="Set up Home" />
       <ThemedScrollView
         scrollbarInsetBottom={insets.bottom}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.four }]}>
         <ThemedText type="small" themeColor="textSecondary">
-          Your Home screen can show apps directly and workspaces, which are folders of apps. Choose
-          how you want to start. Nothing is saved until you review the setup.
+          Pick a starting point. You can change everything next.
         </ThemedText>
 
-        <SettingsSection title="START">
+        <SettingsSection>
           <SettingsRow
+            leading={<WorkspaceIcon icon="bolt" size={Grid.pickerIconSize} />}
             label="Use starter setup"
             description={starterDescription}
             onPress={starterAvailable ? onStarter : undefined}
@@ -47,17 +48,13 @@ export function StarterChoice({ ready, hasMatches, onStarter, onManual }: Starte
             divider
           />
           <SettingsRow
-            label="Set up manually"
-            description="Start with an empty Home screen and add apps or a workspace yourself."
+            leading={<WorkspaceIcon icon="folder" size={Grid.pickerIconSize} muted />}
+            label="Start from scratch"
+            description="Begin with an empty Home."
             onPress={onManual}
-            accessibilityLabel="Set up manually"
+            accessibilityLabel="Start from scratch"
           />
         </SettingsSection>
-
-        <ThemedText type="small" themeColor="textTertiary">
-          Starter setup creates Social, Work, and Entertainment workspaces when matching apps are
-          found. Other apps stay in All apps.
-        </ThemedText>
       </ThemedScrollView>
     </Screen>
   );

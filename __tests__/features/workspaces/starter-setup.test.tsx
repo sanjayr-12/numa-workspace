@@ -117,8 +117,8 @@ describe('StarterSetup', () => {
   it('lets manual setup finish without applying or saving a draft layout', async () => {
     const screen = await render(<StarterSetup onDone={mockOnDone} />);
 
-    expect(screen.getByText(/Your Home screen can show apps directly/)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Set up manually'));
+    expect(screen.getByText(/Pick a starting point/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Start from scratch'));
 
     expect(mockCompleteManualSetup).toHaveBeenCalledTimes(1);
     expect(mockApplySetup).not.toHaveBeenCalled();
@@ -133,7 +133,7 @@ describe('StarterSetup', () => {
     };
     const screen = await render(<StarterSetup onDone={mockOnDone} />);
 
-    expect(screen.getByText('Looking for apps already on your phone…')).toBeTruthy();
+    expect(screen.getByText('Checking your apps…')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/Use starter setup/));
     expect(screen.queryByText('Review setup')).toBeNull();
 
@@ -163,27 +163,28 @@ describe('StarterSetup', () => {
     };
     await screen.rerender(<StarterSetup onDone={mockOnDone} />);
 
-    expect(
-      screen.getByText('No apps matched the starter groups. Set up manually instead.')
-    ).toBeTruthy();
+    expect(screen.getByText('No matches found. Start from scratch instead.')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/Use starter setup/));
     expect(screen.queryByText('Review setup')).toBeNull();
     expect(mockApplySetup).not.toHaveBeenCalled();
   });
 
-  it('shows the generated review and applies it exactly once', async () => {
+  it('shows one compact cards review and applies it exactly once', async () => {
     const screen = await render(<StarterSetup onDone={mockOnDone} />);
 
     await fireEvent.press(screen.getByLabelText('Use starter setup'));
 
     expect(screen.getByText('Review setup')).toBeTruthy();
-    expect(screen.getByText(/This is only a preview/)).toBeTruthy();
+    expect(screen.getByText(/Nothing is saved until you use it/)).toBeTruthy();
     expect(screen.getAllByText('Social').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Work').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Entertainment').length).toBeGreaterThan(0);
-    expect(screen.getByText('Chat, Mail, Slack')).toBeTruthy();
-    expect(screen.getByText('Notion')).toBeTruthy();
-    expect(screen.getByText('Game')).toBeTruthy();
+    expect(screen.getByText('3 apps · Chat, Mail, Slack')).toBeTruthy();
+    expect(screen.getByText('1 app · Notion')).toBeTruthy();
+    expect(screen.getByText('1 app · Game')).toBeTruthy();
+    expect(screen.queryAllByText('Workspace app')).toHaveLength(0);
+    expect(screen.queryAllByText('Workspace apps')).toHaveLength(0);
+    expect(screen.queryByText('Remove workspace')).toBeNull();
     expect(mockApplySetup).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByLabelText('Use this setup'));
@@ -205,6 +206,7 @@ describe('StarterSetup', () => {
 
     await fireEvent.press(screen.getByLabelText('Edit Social, 3 apps'));
     expect(screen.getByText('Edit workspace')).toBeTruthy();
+    expect(screen.getByText('Remove workspace')).toBeTruthy();
 
     await fireEvent.changeText(screen.getByLabelText('Workspace name'), 'Friends');
     await fireEvent.press(screen.getByLabelText('Choose apps, 3 selected'));
@@ -218,7 +220,8 @@ describe('StarterSetup', () => {
     await fireEvent.press(screen.getByLabelText('Save workspace'));
 
     expect(screen.getByText('Friends')).toBeTruthy();
-    expect(screen.getByText('Chat, Mail, Notion')).toBeTruthy();
+    expect(screen.getByText('3 apps · Chat, Mail, Notion')).toBeTruthy();
+    expect(screen.queryByText('Remove workspace')).toBeNull();
     expect(mockApplySetup).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByLabelText('Use this setup'));
@@ -238,10 +241,11 @@ describe('StarterSetup', () => {
     expect(screen.getByText('Home apps')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Chat'));
     await fireEvent.press(screen.getByLabelText('Save selection, 1 apps'));
-    expect(screen.getByText('Chat')).toBeTruthy();
+    expect(screen.getByText('1 app · Chat')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Add workspace'));
     expect(screen.getByText('New workspace')).toBeTruthy();
+    expect(screen.queryByText('Remove workspace')).toBeNull();
     expect(screen.getByLabelText('Save workspace').props.accessibilityState.disabled).toBe(true);
     await fireEvent.changeText(screen.getByLabelText('Workspace name'), 'Personal');
     await fireEvent.press(screen.getByLabelText('Save workspace'));
@@ -252,13 +256,19 @@ describe('StarterSetup', () => {
     expect(setupApplied().workspaces.some((workspace) => workspace.name === 'Personal')).toBe(true);
   });
 
-  it('discards preview changes on Back and disables applying an empty review', async () => {
+  it('removes workspaces from their editor and disables applying an empty review', async () => {
     const screen = await render(<StarterSetup onDone={mockOnDone} />);
     await fireEvent.press(screen.getByLabelText('Use starter setup'));
 
-    await fireEvent.press(screen.getByLabelText('Remove Social'));
-    await fireEvent.press(screen.getByLabelText('Remove Work'));
-    await fireEvent.press(screen.getByLabelText('Remove Entertainment'));
+    for (const [label, name] of [
+      ['Edit Social, 3 apps', 'Social'],
+      ['Edit Work, 1 app', 'Work'],
+      ['Edit Entertainment, 1 app', 'Entertainment'],
+    ] as const) {
+      await fireEvent.press(screen.getByLabelText(label));
+      await fireEvent.press(screen.getByLabelText(`Remove ${name}`));
+      expect(screen.getByText('Review setup')).toBeTruthy();
+    }
 
     expect(screen.getByText(/Add an app or workspace to continue/)).toBeTruthy();
     expect(screen.getByLabelText('Use this setup').props.accessibilityState.disabled).toBe(true);

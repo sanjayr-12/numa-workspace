@@ -82,6 +82,15 @@ export function StarterSetup({ onDone }: StarterSetupProps) {
     setStage('preview');
   }, [draft, workspaceEdit]);
 
+  const removeEditedWorkspace = useCallback(() => {
+    if (!draft || !workspaceEdit || isNewWorkspace) {
+      return;
+    }
+    setDraft(removeDraftWorkspace(draft, workspaceEdit.id));
+    setWorkspaceEdit(null);
+    setStage('preview');
+  }, [draft, isNewWorkspace, workspaceEdit]);
+
   const saveWorkspaceApps = useCallback((selected: string[]) => {
     setWorkspaceEdit((current) => (current ? { ...current, appPackages: selected } : current));
     setStage('workspace-editor');
@@ -174,6 +183,7 @@ export function StarterSetup({ onDone }: StarterSetupProps) {
           setWorkspaceEdit((current) => (current ? { ...current, icon } : current))
         }
         onChooseApps={() => setStage('workspace-apps')}
+        onRemove={isNewWorkspace ? undefined : removeEditedWorkspace}
         onCancel={cancelEditor}
         onSave={saveEditor}
       />
@@ -191,7 +201,6 @@ export function StarterSetup({ onDone }: StarterSetupProps) {
         }}
         onEditHome={() => setStage('home-apps')}
         onEditWorkspace={editWorkspace}
-        onRemoveWorkspace={(id) => setDraft(removeDraftWorkspace(draft, id))}
         onAddWorkspace={addWorkspace}
         onUse={useSetup}
       />

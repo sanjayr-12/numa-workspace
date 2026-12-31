@@ -55,9 +55,10 @@ describe('OnboardingScreen', () => {
     expect(screen.getByText('How Home works')).toBeTruthy();
     expect(screen.getByText(/A workspace is a folder of apps on Home/)).toBeTruthy();
     expect(screen.getByText(/Swipe left for All apps, or swipe up to search/)).toBeTruthy();
+    expect(screen.getByText('Safe with UPI & banking')).toBeTruthy();
     expect(screen.queryByText(/returns to your workspace/)).toBeNull();
 
-    await fireEvent.press(screen.getByLabelText('Skip for now'));
+    await fireEvent.press(screen.getByLabelText('Continue'));
     expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith({
       pathname: '/starter',
@@ -69,7 +70,7 @@ describe('OnboardingScreen', () => {
     mockSetupComplete = true;
     const screen = await render(<OnboardingScreen />);
 
-    await fireEvent.press(screen.getByLabelText('Skip for now'));
+    await fireEvent.press(screen.getByLabelText('Continue'));
     expect(mockReplace).toHaveBeenCalledWith('/');
   });
 });

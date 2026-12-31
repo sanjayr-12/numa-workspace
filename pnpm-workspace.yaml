@@ -5,3 +5,9 @@ allowBuilds:
 permissions:
   expo-sqlite:
     skills: false
+
+# Resolve the open Dependabot alerts for glob/minimatch copied in by Jest and
+# Expo tooling whose parents do not yet accept the patched releases.
+overrides:
+  'glob@>=9.2.0 <15.0.14': 15.0.20
+  'minimatch@>=7.0.0 <11.0.8': 11.0.31

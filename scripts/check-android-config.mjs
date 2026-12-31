@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,6 +43,17 @@ const unexpected = [
 ].filter((name) => name !== requiredPermission);
 if (unexpected.length > 0) {
   fail(`Generated manifest declares permissions other than INTERNET: ${unexpected.join(', ')}`);
+}
+
+for (const variant of ['debug', 'debugOptimized']) {
+  const variantManifestPath = join(androidMain, '..', variant, 'AndroidManifest.xml');
+  if (!existsSync(variantManifestPath)) {
+    continue;
+  }
+  const variantManifest = read(variantManifestPath);
+  if (/<uses-permission\b/.test(variantManifest)) {
+    fail(`${variant} manifest still declares a uses-permission entry.`);
+  }
 }
 
 const lightColors = readColors(read(lightColorsPath));

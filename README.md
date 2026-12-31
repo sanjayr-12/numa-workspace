@@ -82,8 +82,9 @@ phone before merging to `main`.
 Changes accumulate as `.release/*.md` declarations (`bump: patch | minor | major`). On `dev`, run
 `pnpm release:status` to see the next version, then `pnpm release:prepare` when you want to release.
 That bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, and prints the merge
-commands. It never commits, tags, or pushes. Merge `dev` to `main` with a commit subject
-`chore(release): X.Y.Z` (or push a `vX.Y.Z` tag / use `workflow_dispatch` as manual alternatives).
+commands. It never commits, tags, or pushes. Open a `dev` → `main` release PR titled
+`chore(release): X.Y.Z` and merge it with a normal merge commit (or push a `vX.Y.Z` tag / use
+`workflow_dispatch` as manual alternatives).
 
 Release Build verifies the version against `package.json` and chooses the delivery path with a
 secret-free `detect` job:

@@ -25,11 +25,11 @@ the contract; this doc is the detail. The declaration format lives in `.release/
 
 ## Release trigger
 
-Production releases are triggered when a commit reaches `main` whose first line is exactly
-`chore(release): X.Y.Z`. A merge or squash commit with that subject, or a fast-forward merge whose
-HEAD is that release commit, triggers `.github/workflows/release-build.yml`. Ordinary pushes to
-`main` deploy nothing. Pushing an existing `vX.Y.Z` tag and `workflow_dispatch` remain explicit
-manual paths.
+Production releases are triggered when the `dev` → `main` release PR is merged with a normal merge
+commit and its title is `chore(release): X.Y.Z`. GitHub appends the PR number to the merge commit
+subject (`chore(release): X.Y.Z (#N)`), and Release Build accepts that form as well as the exact
+subject. Release PRs use merge commits, not squash. Ordinary pushes to `main` deploy nothing.
+Pushing an existing `vX.Y.Z` tag and `workflow_dispatch` remain explicit manual paths.
 
 Dev releases are grouped and explicit, matching the production trigger model: land multiple fixes
 on `dev`, then run `pnpm release:dev` when the group is ready to test on a phone. The command
@@ -47,8 +47,8 @@ To release:
    Dev** build from R2. Fix any issues on `dev`, push, and trigger another dev release if needed.
 4. Create or update the Linear project milestone `vX.Y.Z` for the included issues; leave issues In
    Review until the release is published.
-5. Merge `dev` into `main` with commit subject `chore(release): X.Y.Z` (or ask for the merge with
-   that commit message). Push `main`.
+5. Open a PR from `dev` to `main` titled `chore(release): X.Y.Z` and merge it with a normal merge
+   commit. Keep the PR title as the default merge subject; do not squash release PRs.
 6. Release Build verifies the commit subject version matches `package.json`, detects native vs
    JS-only OTA, and publishes. Move the milestone issues to Done once published.
 

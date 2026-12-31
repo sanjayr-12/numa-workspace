@@ -50,6 +50,9 @@ ota-dist/
 .env.*
 !.env.example
 
+# private local admin guide
+/ADMIN.md
+
 # build artifacts — never commit binaries
 *.apk
 *.aab

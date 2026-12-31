@@ -78,9 +78,10 @@ release is explicit via `pnpm release:dev` (or `workflow_dispatch`), builds **Nu
 no GitHub Release or tag. `main` is production (`Numa Space`, `com.numaspace.launcher`).
 User-visible work adds one `.release/<slug>.md` declaration (`bump: patch|minor|major`, optional
 `type`); never hand-bump `package.json`. `pnpm release:status` is read-only; `pnpm release:prepare`
-writes the version, `CHANGELOG.md`, and `release-notes/vX.Y.Z.md`. A commit reaching `main` with
-subject `chore(release): X.Y.Z` triggers Release Build; ordinary main pushes deploy nothing. Never
-merge to `main`, create release tags, commit, or publish on your own unless explicitly asked. See
+writes the version, `CHANGELOG.md`, and `release-notes/vX.Y.Z.md`. A normal merge of the `dev` → `main`
+release PR titled `chore(release): X.Y.Z` triggers Release Build (GitHub's `(#N)` merge subject
+suffix is accepted); ordinary main pushes deploy nothing. Release PRs use merge commits, not squash.
+Never merge to `main`, create release tags, commit, or publish on your own unless explicitly asked. See
 `docs/release.md` and `.release/README.md`.
 
 ## Repository map

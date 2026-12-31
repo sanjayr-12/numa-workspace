@@ -1,0 +1,243 @@
+name: Dev Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_mode:
+        description: Build mode (auto detects native vs OTA)
+        required: false
+        default: auto
+        type: choice
+        options:
+          - auto
+          - native
+          - ota
+
+permissions:
+  contents: read
+
+env:
+  APP_VARIANT: dev
+
+concurrency:
+  group: dev-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: Detect dev native or OTA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      mode: ${{ steps.detect.outputs.mode }}
+      runtime-version: ${{ steps.detect.outputs.runtime-version }}
+      ota-url: ${{ steps.detect.outputs.ota-url }}
+      version: ${{ steps.meta.outputs.version }}
+      commit-subject: ${{ steps.meta.outputs.commit_subject }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read version
+        id: meta
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit_subject=$(git log -1 --pretty=%s)" >> "$GITHUB_OUTPUT"
+          echo "Building Numa Space Dev $PKG_VERSION"
+
+      - name: Detect native vs JS-only change
+        id: detect
+        uses: sanjayr-12/app-infra/actions/r2-ota-detect@6fd12d043ff7c7bea2e6a342707144618e855392
+        with:
+          platform: android
+          app-slug: numa-space-dev
+          ota-url: https://app-ota.sanjayr-bit22.workers.dev
+          force-mode: ${{ github.event.inputs.build_mode || 'auto' }}
+
+  build-and-publish:
+    name: Build and publish dev build
+    needs: detect
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up JDK 17
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify OTA certificate
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        run: |
+          if [ ! -f certs/certificate.pem ]; then
+            echo "::error::certs/certificate.pem is missing."
+            exit 1
+          fi
+          if ! head -n 1 certs/certificate.pem | grep -q -- '-----BEGIN CERTIFICATE-----'; then
+            echo "::error::certs/certificate.pem is not a PEM certificate."
+            exit 1
+          fi
+
+      - name: Generate native project
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        run: pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
+        env:
+          CI: '1'
+
+      - name: Verify dev app identity
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        run: |
+          grep -q "applicationId 'com.numaspace.launcher.dev'" android/app/build.gradle || {
+            echo "::error::Dev APK applicationId is not com.numaspace.launcher.dev."
+            exit 1
+          }
+          grep -q '>Numa Space Dev<' android/app/src/main/res/values/strings.xml || {
+            echo "::error::Dev APK app name is not Numa Space Dev."
+            exit 1
+          }
+
+      - name: Build release APK
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Verify built runtime version
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        env:
+          EXPECTED_RUNTIME_VERSION: ${{ needs.detect.outputs.runtime-version }}
+        run: |
+          FINGERPRINT_FILE=$(find android/app/build -type f -name fingerprint -print -quit)
+          if [ -z "$FINGERPRINT_FILE" ]; then
+            echo "::error::Could not find the expo-updates fingerprint asset in the built APK."
+            exit 1
+          fi
+          ACTUAL_RUNTIME_VERSION="$(cat "$FINGERPRINT_FILE")"
+          echo "Expected runtime version: $EXPECTED_RUNTIME_VERSION"
+          echo "Built runtime version:    $ACTUAL_RUNTIME_VERSION"
+          if [ "$ACTUAL_RUNTIME_VERSION" != "$EXPECTED_RUNTIME_VERSION" ]; then
+            echo "::error::Built runtime version does not match the detect job."
+            exit 1
+          fi
+
+      - name: Verify shipped permissions
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_ROOT" ]; then
+            echo "::error::Neither ANDROID_HOME nor ANDROID_SDK_ROOT is set."
+            exit 1
+          fi
+          AAPT=$(find "$SDK_ROOT/build-tools" -name aapt -type f | sort -V | tail -n1)
+          if [ -z "$AAPT" ]; then
+            AAPT=$(find "$SDK_ROOT/build-tools" -name aapt2 -type f | sort -V | tail -n1)
+          fi
+          if [ -z "$AAPT" ]; then
+            echo "::error::Neither aapt nor aapt2 was found; cannot verify the shipped permissions."
+            exit 1
+          fi
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          PERMISSIONS=$("$AAPT" dump permissions "$APK")
+          echo "$PERMISSIONS"
+          if ! echo "$PERMISSIONS" | grep -q 'android.permission.INTERNET'; then
+            echo "::error::Dev APK is missing android.permission.INTERNET."
+            exit 1
+          fi
+          UNEXPECTED=$(echo "$PERMISSIONS" | grep -oE 'android\.permission\.[A-Z_]+' \
+            | sort -u | grep -vx 'android.permission.INTERNET' || true)
+          if [ -n "$UNEXPECTED" ]; then
+            echo "::error::Dev APK declares permissions other than INTERNET: $UNEXPECTED"
+            exit 1
+          fi
+          echo "Permission check passed: INTERNET only."
+
+      - name: Rename artifact
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "numa-space-dev-${{ needs.detect.outputs.version }}.apk"
+          ls -lh "numa-space-dev-${{ needs.detect.outputs.version }}.apk"
+
+      - name: Publish APK to R2
+        if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        uses: sanjayr-12/app-infra/actions/r2-publish@6fd12d043ff7c7bea2e6a342707144618e855392
+        with:
+          app-name: Numa Space Dev
+          app-slug: numa-space-dev
+          platform: android
+          artifact-type: apk
+          artifact-path: ./numa-space-dev-${{ needs.detect.outputs.version }}.apk
+          version: ${{ needs.detect.outputs.version }}
+          build-id: ${{ github.run_id }}-${{ github.run_attempt }}
+          content-type: application/vnd.android.package-archive
+          arch: arm64-v8a
+          runtime-version: ${{ needs.detect.outputs.runtime-version }}
+          ota-channel: production
+          commit-message: ${{ github.event.head_commit.message || needs.detect.outputs.commit-subject }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+
+      - name: Export Android bundle
+        if: needs.detect.outputs.mode == 'ota' || github.event.inputs.build_mode == 'ota'
+        run: pnpm exec expo export --platform android --output-dir ./ota-dist
+
+      - name: Publish signed OTA update
+        if: needs.detect.outputs.mode == 'ota' || github.event.inputs.build_mode == 'ota'
+        uses: sanjayr-12/app-infra/actions/r2-ota-publish@6fd12d043ff7c7bea2e6a342707144618e855392
+        with:
+          app-name: Numa Space Dev
+          app-slug: numa-space-dev
+          platform: android
+          runtime-version: ${{ needs.detect.outputs.runtime-version }}
+          build-id: ${{ github.run_id }}-${{ github.run_attempt }}
+          ota-url: ${{ needs.detect.outputs.ota-url }}
+          dist-path: ./ota-dist
+          channel: production
+          version: ${{ needs.detect.outputs.version }}
+          commit-message: ${{ github.event.head_commit.message || needs.detect.outputs.commit-subject }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}

@@ -2,6 +2,7 @@ name: Release Build
 
 on:
   push:
+    branches: [main]
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -25,6 +26,9 @@ on:
 permissions:
   contents: read
 
+env:
+  APP_VARIANT: production
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -40,12 +44,13 @@ jobs:
       version: ${{ steps.semver.outputs.version }}
 
     steps:
-      - name: Read release tag
+      - name: Read release trigger
         id: semver
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || '' }}
         run: |
           node <<'EOF'
           const fs = require('node:fs');
@@ -53,9 +58,15 @@ jobs:
           const eventName = process.env.EVENT_NAME || '';
           const refType = process.env.REF_TYPE || '';
           const refName = process.env.REF_NAME || '';
+          const commitMessage = process.env.COMMIT_MESSAGE || '';
 
           const isTag = eventName === 'push' && refType === 'tag';
+          const isMainPush = eventName === 'push' && refType === 'branch' && refName === 'main';
           const isDispatch = eventName === 'workflow_dispatch';
+          const headline = commitMessage.split(/\r?\n/, 1)[0].trim();
+          const releaseCommit = isMainPush
+            ? /^chore\(release\): (\d+\.\d+\.\d+)(?:\s*\(#\d+\))?$/.exec(headline)
+            : null;
           const tagVersion = isTag ? refName.replace(/^v/, '') : '';
 
           if (isTag && !/^\d+\.\d+\.\d+$/.test(tagVersion)) {
@@ -63,18 +74,23 @@ jobs:
             process.exit(1);
           }
 
-          const shouldRelease = isTag || isDispatch;
-          const out = process.env.GITHUB_OUTPUT;
-          fs.appendFileSync(out, `should_release=${shouldRelease}\n`);
-          fs.appendFileSync(out, `version=${tagVersion}\n`);
-
+          let version = '';
           if (isTag) {
+            version = tagVersion;
             console.log(`Release tag ${refName} accepted.`);
+          } else if (releaseCommit) {
+            version = releaseCommit[1];
+            console.log(`Release commit "${headline}" accepted.`);
           } else if (isDispatch) {
             console.log('Manual workflow_dispatch triggered; the build mode determines the delivery path.');
           } else {
-            console.log('No release tag; nothing to release.');
+            console.log('No release trigger; nothing to release.');
           }
+
+          const shouldRelease = isTag || releaseCommit !== null || isDispatch;
+          const out = process.env.GITHUB_OUTPUT;
+          fs.appendFileSync(out, `should_release=${shouldRelease}\n`);
+          fs.appendFileSync(out, `version=${version}\n`);
           EOF
 
   detect:
@@ -113,7 +129,7 @@ jobs:
         run: |
           PKG_VERSION="$(node -p "require('./package.json').version")"
           if [ -n "$COMMIT_VERSION" ] && [ "$COMMIT_VERSION" != "$PKG_VERSION" ]; then
-            echo "::error::Release tag version ($COMMIT_VERSION) does not match package.json version ($PKG_VERSION). Run pnpm release:prepare before tagging."
+            echo "::error::Release version ($COMMIT_VERSION) does not match package.json version ($PKG_VERSION). Run pnpm release:prepare before merging to main."
             exit 1
           fi
           echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
@@ -157,7 +173,7 @@ jobs:
         run: |
           PKG_VERSION="$(node -p "require('./package.json').version")"
           if [ -n "$COMMIT_VERSION" ] && [ "$COMMIT_VERSION" != "$PKG_VERSION" ]; then
-            echo "::error::Release tag version ($COMMIT_VERSION) does not match package.json version ($PKG_VERSION). Run pnpm release:prepare before tagging."
+            echo "::error::Release version ($COMMIT_VERSION) does not match package.json version ($PKG_VERSION). Run pnpm release:prepare before merging to main."
             exit 1
           fi
           COMMIT_SUBJECT="$(git log -1 --pretty=%s)"
@@ -417,6 +433,7 @@ jobs:
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: v${{ needs.build-native.outputs.version }}
+          target_commitish: ${{ github.sha }}
           name: Numa Space v${{ needs.build-native.outputs.version }}
           body_path: release-notes/v${{ needs.build-native.outputs.version }}.md
           files: ./artifacts/numa-space-${{ needs.build-native.outputs.version }}.apk

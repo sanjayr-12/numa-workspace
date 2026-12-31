@@ -20,7 +20,8 @@ pnpm start
 ```
 
 Expo Go runs against the demo fixtures because the local Kotlin module is not present there. Use a
-development build for real app discovery, icons, and launching.
+development build for real app discovery, icons, and launching. For a local dev-variant native
+build/prebuild, set `APP_VARIANT=dev` (separate app name/package; production is the default).
 
 ### Quality checks
 
@@ -62,7 +63,10 @@ followed by a build) and a device check; Fast Refresh does not pick up Kotlin ch
 
 ## Pull requests
 
-- Branch from `main`, keep each pull request focused, and use Conventional Commits.
+- Branch from `dev` (the base branch), keep each pull request focused, and use Conventional Commits.
+  Pushing `dev` runs CI only; maintainers explicitly trigger the separate **Numa Space Dev** build
+  with `pnpm release:dev` when a group is ready for device testing. `main` is production and
+  receives tested merges only.
 - Make sure CI passes (`Verify` workflow). The pre-commit hook runs formatting, typecheck, and
   docs checks; it deliberately does not run tests or native builds.
 - User-visible features and fixes add one `.release/<slug>.md` declaration. Never hand-bump

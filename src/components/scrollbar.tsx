@@ -1,14 +1,9 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Animated,
-  PanResponder,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-  type PanResponderInstance,
-} from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { Animated, PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { Radii, ScrollbarMetrics } from '@/constants/theme';
+import { useLatest } from '@/hooks/use-latest';
+import { useStableBox } from '@/hooks/use-stable-box';
 import { useTheme } from '@/hooks/use-theme';
 
 function clamp(value: number, min: number, max: number): number {
@@ -116,29 +111,20 @@ const ScrollbarTrack = memo(function ScrollbarTrack({
 }: ScrollbarTrackProps) {
   const theme = useTheme();
   const [dragging, setDragging] = useState(false);
+  const getConfig = useLatest({ maxScroll, maxTravel, thumbHeight, onScrollToOffset });
+  const dragStart = useStableBox(0);
 
-  const dragMetricsRef = useRef({ maxScroll: 0, maxTravel: 0, thumbHeight: 0 });
-  const dragStartRef = useRef(0);
-  const onScrollToOffsetRef = useRef(onScrollToOffset);
-  const [panResponder, setPanResponder] = useState<PanResponderInstance | null>(null);
-
-  useEffect(() => {
-    dragMetricsRef.current = { maxScroll, maxTravel, thumbHeight };
-    onScrollToOffsetRef.current = onScrollToOffset;
-  }, [maxScroll, maxTravel, thumbHeight, onScrollToOffset]);
-
-  useEffect(() => {
-    const responder = PanResponder.create({
-      onStartShouldSetPanResponder: () => dragMetricsRef.current.maxTravel > 0,
-      onMoveShouldSetPanResponder: () => dragMetricsRef.current.maxTravel > 0,
+  const panHandlers = useMemo(() => {
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => getConfig().maxTravel > 0,
+      onMoveShouldSetPanResponder: () => getConfig().maxTravel > 0,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: (event) => {
         setDragging(true);
-        const {
-          maxScroll: currentMaxScroll,
-          maxTravel: currentMaxTravel,
-          thumbHeight: currentThumb,
-        } = dragMetricsRef.current;
+        const config = getConfig();
+        const currentMaxScroll = config.maxScroll;
+        const currentMaxTravel = config.maxTravel;
+        const currentThumb = config.thumbHeight;
         if (currentMaxTravel <= 0) {
           return;
         }
@@ -147,22 +133,23 @@ const ScrollbarTrack = memo(function ScrollbarTrack({
           0,
           currentMaxTravel
         );
-        dragStartRef.current = initialThumbTop;
-        onScrollToOffsetRef.current((initialThumbTop / currentMaxTravel) * currentMaxScroll);
+        dragStart.set(initialThumbTop);
+        config.onScrollToOffset((initialThumbTop / currentMaxTravel) * currentMaxScroll);
       },
       onPanResponderMove: (_event, gestureState) => {
-        const { maxScroll: currentMaxScroll, maxTravel: currentMaxTravel } = dragMetricsRef.current;
+        const config = getConfig();
+        const currentMaxScroll = config.maxScroll;
+        const currentMaxTravel = config.maxTravel;
         if (currentMaxTravel <= 0) {
           return;
         }
-        const nextThumbTop = clamp(dragStartRef.current + gestureState.dy, 0, currentMaxTravel);
-        onScrollToOffsetRef.current((nextThumbTop / currentMaxTravel) * currentMaxScroll);
+        const nextThumbTop = clamp(dragStart.get() + gestureState.dy, 0, currentMaxTravel);
+        config.onScrollToOffset((nextThumbTop / currentMaxTravel) * currentMaxScroll);
       },
       onPanResponderRelease: () => setDragging(false),
       onPanResponderTerminate: () => setDragging(false),
-    });
-    setPanResponder(responder);
-  }, []);
+    }).panHandlers;
+  }, [dragStart, getConfig]);
 
   const thumbTranslateY = useMemo(
     () =>
@@ -177,8 +164,7 @@ const ScrollbarTrack = memo(function ScrollbarTrack({
   return (
     <View
       pointerEvents="box-only"
-      {...(panResponder?.panHandlers ?? {})}
-      accessibilityRole="adjustable"
+      {...panHandlers}
       accessibilityLabel="Scroll bar"
       style={[
         styles.touchArea,

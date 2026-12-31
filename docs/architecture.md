@@ -8,6 +8,8 @@ The layout is fixed. Do not invent top-level directories. Do not move files betw
 
 ```
 app.config.ts                 Expo config (dynamic). NOT app.json — it was deleted deliberately.
+                              Production by default; APP_VARIANT=dev builds the side-by-side
+                              Numa Space Dev app (com.numaspace.launcher.dev, slug numa-space-dev).
 plugins/withLauncher.js       Config plugin: <queries>, HOME intent, launcher attributes, permission stripping.
 modules/numa-space/           Local Expo Module (Kotlin). The only place native code lives.
 src/
@@ -74,8 +76,8 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 - UI state is local React state plus context with `useReducer`. **Do not add a state management library** (Redux, Zustand, Jotai, MobX). The state is a small JSON blob; context is sufficient. `WorkspaceProvider` exposes focused contexts/hooks — stable actions, settings, home data, workspace folders, shortcut metadata, and bootstrap (`onboarded`/`hasContent`) — so screens and providers subscribe only to the slices they need instead of re-rendering on every workspace change.
 - Keep derived state derived. Do not store what can be computed (e.g. folder counts or filtered lists).
 - `Settings` carries a `version` migration. When a default changes, bump `SETTINGS_VERSION` in `repository.ts` so existing installs adopt it once; otherwise a persisted old default is indistinguishable from a deliberate user choice. `readSettings()` returns both the settings and `needsInitialWrite` from the single version read; the provider's initial migration write touches only the settings slice, while later writes persist only changed slices.
-- Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`, grid sort `mw.homeWorkspaceSort.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`).
-- The last successful installed-app scan is cached under `mw.installedApps.v1` in `repository.ts`. `AppsProvider` reads it synchronously for the first frame and writes only non-empty results; an empty or failed scan must never clear the snapshot or hide the user's apps.
+- Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`, grid sort `mw.homeWorkspaceSort.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`). Reordering merges the visible order into the persisted array so keys hidden by temporary unavailability keep their slots, and shortcut pruning stays scoped to intentional removals; workspace reorders reject duplicate IDs.
+- The last successful installed-app scan is cached under `mw.installedApps.v1` in `repository.ts`. `AppsProvider` reads it synchronously for the first frame and writes only non-empty results; an empty or failed scan must never clear the snapshot or hide the user's apps. Overlapping scans use a monotonic request generation so older results cannot overwrite newer ones, and backgrounded full refreshes remain distinct from partial package invalidations.
 
 ## Routing
 

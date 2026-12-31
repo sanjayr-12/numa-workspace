@@ -50,6 +50,7 @@ export async function refreshLauncherStatus(): Promise<LauncherStatus> {
 }
 
 let cache: InstalledApp[] | null = null;
+let latestRequest = 0;
 
 export async function loadInstalledApps(): Promise<InstalledApp[]> {
   if (!module) {
@@ -60,12 +61,16 @@ export async function loadInstalledApps(): Promise<InstalledApp[]> {
     return cache;
   }
 
+  const request = latestRequest + 1;
+  latestRequest = request;
   try {
     const apps = await module.getInstalledApps();
     if (apps.length === 0) {
       return [];
     }
-    cache = apps;
+    if (request === latestRequest) {
+      cache = apps;
+    }
     return apps;
   } catch (error) {
     console.warn('Unable to read the installed app list', error);
@@ -75,6 +80,7 @@ export async function loadInstalledApps(): Promise<InstalledApp[]> {
 
 export function invalidateInstalledApps(): void {
   cache = null;
+  latestRequest += 1;
 }
 
 export async function getIcons(

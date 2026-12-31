@@ -27,6 +27,7 @@ This is a launcher. It runs as the user's home screen, so a dropped frame is fel
 - Pass stable callbacks. An inline arrow to a memoized child makes the memo useless.
 - A hook's subscribe function passed to `useSyncExternalStore` must have a stable identity, or React tears down and re-subscribes on every render.
 - Do not mount a component that renders `null` when hidden. Gate it at the call site.
+- Create gesture responders (`PanResponder`) synchronously during render (memoized) and read changing callbacks and metrics through refs. Creating one in `useEffect` and storing it in state commits a render with empty handlers followed immediately by a second render, on Home and every overflowing list.
 
 ## Battery
 

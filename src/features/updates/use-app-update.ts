@@ -6,6 +6,7 @@ import { AppState } from 'react-native';
 
 import { isDemoMode } from '@/features/demo/demo';
 
+import { isDevBuild } from './app-version';
 import { fetchLatestRelease, isNewerVersion, type LatestRelease } from './github-release';
 import type { AppUpdate } from './types';
 
@@ -153,7 +154,8 @@ export function useAppUpdate() {
   const restartInFlight = useRef(false);
 
   useEffect(() => {
-    if (isDemoMode) {
+    // Dev builds use their own OTA app slug; never offer a production APK download there.
+    if (isDemoMode || isDevBuild()) {
       return;
     }
 

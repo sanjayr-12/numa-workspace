@@ -3,6 +3,7 @@ import * as Updates from 'expo-updates';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import { fetchLatestRelease, type LatestRelease } from '@/features/updates/github-release';
+import { isDevBuild } from '@/features/updates/app-version';
 import { resetReleaseCheckStateForTests, useAppUpdate } from '@/features/updates/use-app-update';
 
 jest.mock('expo-application', () => ({
@@ -15,6 +16,10 @@ jest.mock('expo-linking', () => ({
 
 jest.mock('@/features/demo/demo', () => ({
   isDemoMode: false,
+}));
+
+jest.mock('@/features/updates/app-version', () => ({
+  isDevBuild: jest.fn(() => false),
 }));
 
 jest.mock('expo-updates', () => ({
@@ -41,6 +46,7 @@ jest.mock('@/features/updates/github-release', () => ({
 
 const fetchMock = jest.mocked(fetchLatestRelease);
 const checkForUpdateMock = jest.mocked(Updates.checkForUpdateAsync);
+const isDevBuildMock = jest.mocked(isDevBuild);
 
 const release: LatestRelease = {
   version: '1.1.0',
@@ -69,6 +75,7 @@ describe('useAppUpdate', () => {
     setAppStateValue('active');
     appStateListener = null;
     fetchMock.mockReset();
+    isDevBuildMock.mockReturnValue(false);
     jest.spyOn(AppState, 'addEventListener').mockImplementation((type, handler) => {
       if (type === 'change') {
         appStateListener = handler as (state: AppStateStatus) => void;
@@ -81,6 +88,17 @@ describe('useAppUpdate', () => {
     resetReleaseCheckStateForTests();
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  it('skips production APK release checks on dev builds', async () => {
+    isDevBuildMock.mockReturnValue(true);
+    fetchMock.mockResolvedValue(release);
+
+    const { result, unmount } = await renderHook(() => useAppUpdate());
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.current.update).toBeNull();
+    await unmount();
   });
 
   it('keeps the hourly foreground cadence after a successful check', async () => {

@@ -43,4 +43,5 @@ pnpm release:notes     # regenerate src/constants/release-notes.generated.ts fro
 pnpm release:prepare   # bump version, write CHANGELOG.md and release-notes/vX.Y.Z.md
 ```
 
-`release:prepare` never commits, tags, pushes, or publishes. It prints the exact git commands.
+`release:prepare` never commits, tags, pushes, or publishes. It prints the exact commit and
+main-merge commands; pushing a `chore(release): X.Y.Z` commit to `main` triggers Release Build.

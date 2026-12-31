@@ -11,9 +11,11 @@ import { Colors, Fonts } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { addListener, isNativeAvailable, refreshWindow } from '@/features/apps/launcher';
 import { WorkspaceProvider, useWorkspaceBootstrap } from '@/features/workspaces/workspace-provider';
+import { ensureGestureHandlerModule } from '@/hooks/ensure-gesture-handler';
 import { useRouteRefresh } from '@/hooks/use-route-refresh';
 
 SplashScreen.preventAutoHideAsync();
+ensureGestureHandlerModule();
 
 const SPLASH_WATCHDOG_MS = 1500;
 
@@ -67,7 +69,7 @@ export default function RootLayout() {
   const isDark = colorScheme === 'dark';
   const fontsReady = fontsLoaded || fontError != null;
 
-  useRouteRefresh(pathname, refreshWindow);
+  const refreshAfterReturn = useRouteRefresh(pathname, refreshWindow);
 
   useEffect(() => {
     const subscription = addListener('onHomePressed', () => {
@@ -100,7 +102,7 @@ export default function RootLayout() {
   );
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={styles.root} onTouchStartCapture={refreshAfterReturn}>
       {/* Keep the bar requested visible: SystemUI suppresses conversation bubbles while the status
           bar is hidden. Opposite-tinted icons blend into the theme background, keeping it
           visually absent. */}

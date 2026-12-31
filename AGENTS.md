@@ -53,8 +53,9 @@ pnpm verify
 
 The pre-commit hook runs `lint-staged` and `tsc --noEmit`. Never add Gradle, `expo run:android`, or a
 bundle export to it. **Never run native builds** (`expo run:android`, `gradlew`, any Gradle task) —
-the developer does that. **Never run `git commit`, `git push`, `git tag`, `git reset`, `git rebase`,
-`git checkout --`, or anything that writes repository/remote state.** Read-only git is fine.
+the developer does that. Do not run `git commit`, `git push`, `git tag`, `git reset`, `git rebase`,
+`git checkout --`, or anything that writes repository/remote state unless the user explicitly asks;
+never merge to `main` or create release tags on your own. Read-only git is fine.
 
 Before writing code that touches Expo, EAS, or React Native APIs, read the installed `expo` major
 version in `package.json` and fetch `https://docs.expo.dev/versions/v<major>.0.0/` or
@@ -66,16 +67,22 @@ version in `package.json` and fetch `https://docs.expo.dev/versions/v<major>.0.0
 - Make the smallest change. Do not add a dependency for something the platform or an existing
   dependency already does; no state library, icon pack, or UI kit.
 - Finish with what changed, what you verified, and a **one-line all-lowercase Conventional Commit
-  message** for the developer. Never stage, commit, tag, or push.
+  message** for the developer. Do not stage, commit, tag, or push unless the user explicitly asks.
 - If the user asks to prepare a release, follow `docs/release.md`.
 
 ## Release
 
-Releases are tag-triggered; ordinary pushes to `main` deploy nothing. User-visible work adds one
-`.release/<slug>.md` declaration (`bump: patch|minor|major`, optional `type`); never hand-bump
-`package.json`. `pnpm release:status` is read-only; `pnpm release:prepare` writes the version,
-`CHANGELOG.md`, and `release-notes/vX.Y.Z.md`. The developer commits and pushes the tag. Never tag,
-commit, or publish on your own. See `docs/release.md` and `.release/README.md`.
+`dev` is the base branch and GitHub default branch. Ordinary `dev` pushes run CI only; a grouped dev
+release is explicit via `pnpm release:dev` (or `workflow_dispatch`), builds **Numa Space Dev**
+(`APP_VARIANT=dev`: `com.numaspace.launcher.dev`, slug `numa-space-dev`), and uploads only to R2 —
+no GitHub Release or tag. `main` is production (`Numa Space`, `com.numaspace.launcher`).
+User-visible work adds one `.release/<slug>.md` declaration (`bump: patch|minor|major`, optional
+`type`); never hand-bump `package.json`. `pnpm release:status` is read-only; `pnpm release:prepare`
+writes the version, `CHANGELOG.md`, and `release-notes/vX.Y.Z.md`. A normal merge of the `dev` → `main`
+release PR titled `chore(release): X.Y.Z` triggers Release Build (GitHub's `(#N)` merge subject
+suffix is accepted); ordinary main pushes deploy nothing. Release PRs use merge commits, not squash.
+Never merge to `main`, create release tags, commit, or publish on your own unless explicitly asked. See
+`docs/release.md` and `.release/README.md`.
 
 ## Repository map
 

@@ -161,7 +161,10 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       };
     }
     case 'reorderWorkspaces': {
-      if (action.orderedIds.length !== state.workspaces.length) {
+      if (
+        action.orderedIds.length !== state.workspaces.length ||
+        new Set(action.orderedIds).size !== action.orderedIds.length
+      ) {
         return state;
       }
       const byId = new Map(state.workspaces.map((workspace) => [workspace.id, workspace]));
@@ -196,12 +199,16 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       };
     }
     case 'reorderHomeApps': {
-      if (samePackages(state.homeApps, action.appPackages) && state.homeSortOrder === 'custom') {
+      const homeApps = mergeVisibleOrder(state.homeApps, action.appPackages);
+      if (!homeApps) {
         return state;
+      }
+      if (samePackages(state.homeApps, homeApps)) {
+        return state.homeSortOrder === 'custom' ? state : { ...state, homeSortOrder: 'custom' };
       }
       return {
         ...state,
-        homeApps: action.appPackages,
+        homeApps,
         homeSortOrder: 'custom',
       };
     }
@@ -250,17 +257,28 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
     }
     case 'reorderWorkspaceApps': {
       const target = state.workspaces.find((workspace) => workspace.id === action.id);
-      if (
-        !target ||
-        (samePackages(target.appPackages, action.appPackages) && target.sortOrder === 'custom')
-      ) {
+      if (!target) {
         return state;
+      }
+      const appPackages = mergeVisibleOrder(target.appPackages, action.appPackages);
+      if (!appPackages) {
+        return state;
+      }
+      if (samePackages(target.appPackages, appPackages)) {
+        return target.sortOrder === 'custom'
+          ? state
+          : {
+              ...state,
+              workspaces: state.workspaces.map((workspace) =>
+                workspace.id === action.id ? { ...workspace, sortOrder: 'custom' } : workspace
+              ),
+            };
       }
       return {
         ...state,
         workspaces: state.workspaces.map((workspace) =>
           workspace.id === action.id
-            ? { ...workspace, appPackages: action.appPackages, sortOrder: 'custom' }
+            ? { ...workspace, appPackages, sortOrder: 'custom' }
             : workspace
         ),
       };
@@ -373,6 +391,33 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
 
 function samePackages(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+function mergeVisibleOrder(
+  existing: readonly string[],
+  orderedKeys: readonly string[]
+): string[] | null {
+  if (orderedKeys.length === 0) {
+    return null;
+  }
+  const orderedSet = new Set(orderedKeys);
+  const existingSet = new Set(existing);
+  if (
+    orderedSet.size !== orderedKeys.length ||
+    existingSet.size !== existing.length ||
+    orderedKeys.some((key) => !existingSet.has(key))
+  ) {
+    return null;
+  }
+  let visibleIndex = 0;
+  return existing.map((key) => {
+    if (!orderedSet.has(key)) {
+      return key;
+    }
+    const next = orderedKeys[visibleIndex];
+    visibleIndex += 1;
+    return next;
+  });
 }
 
 type InitialWorkspaceState = {

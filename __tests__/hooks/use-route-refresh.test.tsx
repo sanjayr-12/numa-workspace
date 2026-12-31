@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import { useRouteRefresh } from '@/hooks/use-route-refresh';
 
@@ -122,5 +123,110 @@ describe('useRouteRefresh', () => {
     expect(requestFrame).not.toHaveBeenCalled();
     expect(frames.size).toBe(0);
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  describe('Android window recovery', () => {
+    let change: (state: AppStateStatus) => void;
+    let focus: () => void;
+    let blur: () => void;
+    const remove = jest.fn();
+
+    beforeEach(() => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+      remove.mockClear();
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((event, listener) => {
+        if (event === 'change') change = listener as typeof change;
+        if (event === 'focus') focus = listener as typeof focus;
+        if (event === 'blur') blur = listener as typeof blur;
+        return { remove };
+      });
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it.each(['focus first', 'resume first', 'resume only', 'focus only'])(
+      'refreshes the same route on return (%s) and once on the first later touch',
+      async (order) => {
+        const refresh = jest.fn();
+        const { result } = await renderHook(() => useRouteRefresh('/', refresh));
+        blur();
+        if (order !== 'focus only') change('background');
+        expect(frames.size).toBe(0);
+        if (order === 'focus first') {
+          focus();
+          expect(frames.size).toBe(0);
+        }
+        if (order !== 'focus only') change('active');
+        if (order === 'resume first' || order === 'focus only') focus();
+        expect(frames.size).toBe(1);
+        await flushNextFrame();
+        await flushNextFrame();
+        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(frames.size).toBe(0);
+        result.current();
+        result.current();
+        expect(refresh).toHaveBeenCalledTimes(3);
+        expect(frames.size).toBe(0);
+      }
+    );
+
+    it('queues an immediate one-shot touch refresh without cancelling the frame pair', async () => {
+      const refresh = jest.fn();
+      const { result } = await renderHook(() => useRouteRefresh('/', refresh));
+      blur();
+      focus();
+      expect(frames.size).toBe(1);
+
+      result.current();
+      result.current();
+
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(frames.size).toBe(1);
+      await flushNextFrame();
+      await flushNextFrame();
+      expect(refresh).toHaveBeenCalledTimes(3);
+      expect(frames.size).toBe(0);
+    });
+
+    it('coalesces overlapping events and cancels on blur, background and teardown', async () => {
+      const refresh = jest.fn();
+      const { result, unmount } = await renderHook(() => useRouteRefresh('/', refresh));
+      focus();
+      focus();
+      result.current();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(frames.size).toBe(1);
+      await flushNextFrame();
+      blur();
+      result.current();
+      expect(frames.size).toBe(0);
+      focus();
+      change('background');
+      result.current();
+      expect(frames.size).toBe(0);
+      change('active');
+      await flushNextFrame();
+      await unmount();
+      expect(remove).toHaveBeenCalledTimes(3);
+      expect(frames.size).toBe(0);
+      expect(refresh).toHaveBeenCalledTimes(3);
+    });
+
+    it('defers a background mount and extends the pair if focus returns between frames', async () => {
+      Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'background' });
+      const refresh = jest.fn();
+      await renderHook(() => useRouteRefresh('/', refresh));
+      expect(frames.size).toBe(0);
+      change('active');
+      await flushNextFrame();
+      focus();
+      await flushNextFrame();
+      await flushNextFrame();
+      expect(refresh).toHaveBeenCalledTimes(3);
+      expect(frames.size).toBe(0);
+    });
   });
 });

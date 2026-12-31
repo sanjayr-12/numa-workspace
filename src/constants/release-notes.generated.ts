@@ -3,6 +3,26 @@ import type { ReleaseNote } from './release-notes';
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.15.6',
+    date: '2026-12-31',
+    sections: [
+      {
+        title: 'Fixed',
+        items: [
+          'Reordering apps no longer removes apps or shortcuts that are temporarily unavailable.',
+          'Workspace editing no longer removes apps before they finish loading, and stale shortcuts can be cleared safely.',
+          'App lists and icons stay in sync when several app changes happen quickly.',
+          'Text labels and primary buttons are easier to read, and the scrollbar is easier to grab.',
+          'Home now refreshes after unlocking your phone to help prevent swipes appearing stuck until you switch apps.',
+        ],
+      },
+      {
+        title: 'Performance',
+        items: ['Home and long app lists now open a little faster.'],
+      },
+    ],
+  },
+  {
     version: '1.15.5',
     date: '2026-12-27',
     sections: [

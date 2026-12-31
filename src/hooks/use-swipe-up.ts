@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { PanResponder, type PanResponderInstance } from 'react-native';
+import { useMemo } from 'react';
+import { PanResponder } from 'react-native';
+
+import { useLatest } from '@/hooks/use-latest';
 
 const CAPTURE_DISTANCE_PX = 14;
 const TRIGGER_DISTANCE_PX = 48;
@@ -17,38 +19,33 @@ type UseSwipeUpOptions = {
 };
 
 export function useSwipeUp({ onSwipeUp, enabled = true, capture = false }: UseSwipeUpOptions) {
-  const onSwipeUpRef = useRef(onSwipeUp);
-  const enabledRef = useRef(enabled);
-  const captureRef = useRef(capture);
-  const [responder, setResponder] = useState<PanResponderInstance | null>(null);
+  const getConfig = useLatest({ onSwipeUp, enabled, capture });
   const hasAction = Boolean(onSwipeUp);
 
-  useEffect(() => {
-    onSwipeUpRef.current = onSwipeUp;
-    enabledRef.current = enabled;
-    captureRef.current = capture;
-  }, [onSwipeUp, enabled, capture]);
-
-  useEffect(() => {
+  const panHandlers = useMemo(() => {
     if (!hasAction) {
-      return;
+      return {};
     }
     let triggered = false;
 
     const instance = PanResponder.create({
       onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_event, gestureState) =>
-        Boolean(
-          enabledRef.current &&
-          onSwipeUpRef.current &&
+      onMoveShouldSetPanResponder: (_event, gestureState) => {
+        const config = getConfig();
+        return Boolean(
+          config.enabled &&
+          config.onSwipeUp &&
           isUpwardGesture(gestureState.dx, gestureState.dy, CAPTURE_DISTANCE_PX)
-        ),
-      onMoveShouldSetPanResponderCapture: (_event, gestureState) =>
-        Boolean(
-          captureRef.current &&
-          onSwipeUpRef.current &&
+        );
+      },
+      onMoveShouldSetPanResponderCapture: (_event, gestureState) => {
+        const config = getConfig();
+        return Boolean(
+          config.capture &&
+          config.onSwipeUp &&
           isUpwardGesture(gestureState.dx, gestureState.dy, CAPTURE_DISTANCE_PX)
-        ),
+        );
+      },
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         triggered = false;
@@ -56,7 +53,7 @@ export function useSwipeUp({ onSwipeUp, enabled = true, capture = false }: UseSw
       onPanResponderMove: (_event, gestureState) => {
         if (!triggered && isUpwardGesture(gestureState.dx, gestureState.dy, TRIGGER_DISTANCE_PX)) {
           triggered = true;
-          onSwipeUpRef.current?.();
+          getConfig().onSwipeUp?.();
         }
       },
       onPanResponderRelease: (_event, gestureState) => {
@@ -73,13 +70,13 @@ export function useSwipeUp({ onSwipeUp, enabled = true, capture = false }: UseSw
           isUpwardGesture(gestureState.dx, gestureState.dy, FLICK_DISTANCE_PX);
         if (reachedDistance || reachedFlick) {
           triggered = true;
-          onSwipeUpRef.current?.();
+          getConfig().onSwipeUp?.();
         }
       },
     });
 
-    setResponder(instance);
-  }, [hasAction]);
+    return instance.panHandlers;
+  }, [getConfig, hasAction]);
 
-  return onSwipeUp && responder ? responder.panHandlers : {};
+  return panHandlers;
 }

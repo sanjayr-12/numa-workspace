@@ -1,0 +1,7 @@
+appId: com.numaspace.launcher.dev
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Skip for now|Continue'
+    timeout: 20000

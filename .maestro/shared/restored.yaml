@@ -1,0 +1,4 @@
+appId: com.numaspace.launcher.dev
+---
+- assertVisible: Clear search
+- assertVisible: Aster Fixture

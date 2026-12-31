@@ -1,0 +1,33 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../shared/manual.yaml
+- runFlow: ../shared/options.yaml
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Enable friction
+- tapOn: Enable friction switch
+- tapOn: Done
+- tapOn: Close
+- runFlow: ../shared/restart.yaml
+- swipe:
+    direction: LEFT
+- assertVisible: Open all apps
+- assertNotVisible: Search all apps
+- tapOn: Answer the question
+- inputText: '0'
+- tapOn: Open all apps
+- assertVisible: Not quite. Here is another.
+- assertVisible: Show a different question
+- assertNotVisible: Search all apps
+- hideKeyboard
+- tapOn: Open options
+- tapOn: Settings
+- scrollUntilVisible:
+    element: Enable friction
+- tapOn: Enable friction switch
+- assertVisible: Turn off friction
+- tapOn: Cancel
+- runFlow: ../shared/restart.yaml
+- swipe:
+    direction: LEFT
+- assertVisible: Open all apps

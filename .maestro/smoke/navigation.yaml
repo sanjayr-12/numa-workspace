@@ -1,0 +1,15 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../shared/manual.yaml
+- runFlow: ../shared/options.yaml
+- tapOn: Settings
+- assertVisible: Show app icons
+- scrollUntilVisible:
+    element: Change home screen in Android settings
+- tapOn: Done
+- tapOn: Close
+- assertVisible: New workspace
+- swipe:
+    start: 50%, 76%
+    end: 50%, 32%
+- assertNotVisible: Open the phone

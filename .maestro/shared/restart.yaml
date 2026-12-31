@@ -1,0 +1,9 @@
+appId: com.numaspace.launcher.dev
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: Open the phone
+    timeout: 20000
+- assertVisible: Open the camera
+- assertNotVisible: Continue

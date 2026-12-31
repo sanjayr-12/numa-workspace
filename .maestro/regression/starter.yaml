@@ -1,0 +1,21 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../shared/choices.yaml
+- tapOn: Use starter setup
+- assertVisible: Review setup
+- tapOn: 'Edit Social, .*'
+- tapOn: Workspace name
+- eraseText
+- inputText: Friends
+- hideKeyboard
+- tapOn: Save workspace
+- assertVisible: 'Edit Friends, .*'
+- tapOn: Back to choices
+- tapOn: Use starter setup
+- assertVisible: 'Edit Social, .*'
+- assertNotVisible: 'Edit Friends, .*'
+- tapOn: Use this setup
+- assertVisible: 'Social workspace, .*'
+- runFlow: ../shared/restart.yaml
+- tapOn: 'Social workspace, .*'
+- assertVisible: Aster Fixture

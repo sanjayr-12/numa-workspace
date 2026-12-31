@@ -1,0 +1,5 @@
+appId: com.numaspace.launcher.dev
+---
+- assertVisible: Open the phone
+- assertVisible: Open the camera
+- assertVisible: New workspace

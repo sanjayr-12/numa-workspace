@@ -1,0 +1,6 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../shared/manual.yaml
+- runFlow: ../shared/restart.yaml
+- assertVisible: Add apps
+- assertVisible: New workspace

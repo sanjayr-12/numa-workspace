@@ -154,7 +154,7 @@ export default function SettingsScreen() {
               <Switch
                 value={!settings.disableFriction}
                 onValueChange={handleEnableFrictionChange}
-                accessibilityLabel="Enable friction"
+                accessibilityLabel="Enable friction switch"
               />
             }
           />

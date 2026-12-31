@@ -120,3 +120,38 @@ Expo Go runs the same UI against demo fixtures and enables the Expo-only Options
 - The detached ADB tunnel is printed with its PID by `lim android connect --json`; terminate that PID when done and remove the port reverse if reconnecting.
 - Delete only Limrun instances you created when finished, or let them expire: `npx -y lim gradle delete <id>` and `npx -y lim android delete <id>`. Never delete an emulator the user is actively using.
 - `lim run` also installs agent skills under `.agents/skills/` and `.claude/skills/`. They are tool-generated; do not commit unrelated generated skills unless intentional.
+
+## Android E2E in GitHub Actions
+
+[Android E2E](../.github/workflows/android-e2e.yml) runs alongside Verify on pull requests to
+`dev` and `main`. It builds the dev variant in release mode for x86_64, checks the APK identity
+and permissions, and installs it on a disposable offline AOSP emulator. This exercises the
+embedded bundle without Metro, Expo Go, or a downloaded OTA. The test job uses no release
+credentials, Limrun account, or Maestro Cloud. Only the emulator receives the fixture APK
+and Home role changes. Never run the device script against a personal device.
+
+- **smoke** runs on API 35 for PRs. It checks fresh launch, setup, a cold restart, both Home
+  shortcuts, All apps, Options, Settings, and swipe-up search. ADB verifies that the fixture
+  actually receives the external search intent.
+- **full** runs nightly at 21:23 UTC on APIs 33 and 35. It adds Home app selection and removal,
+  workspace editing, starter draft discard and apply, friction rejection and cancellation,
+  package removal and reinstall while searching, and the Android Home button. The fixture
+  supplies a launcher activity with a known label and social category.
+- **historical-crash** is a manual negative control on API 35. It rebuilds `d146507` using the
+  old lockfile and expects the Welcome flow to fail with the missing registry exception and
+  Gesture Handler attachment frame. A timeout, unrelated crash, or successful launch fails
+  the probe. The failed Maestro case in that probe's JUnit report is intentional.
+
+After the workflow reaches the default branch, select **Actions → Android E2E → Run workflow**
+to choose any suite. Run the historical probe and the current smoke suite before promoting
+`Android E2E (API 35)` to a required check. Review 10–20 consecutive PR runs for reliability
+and duration first. Do not retry app failures into a passing result.
+
+Validate flow edits without a device using Maestro CLI 2.14.0 and
+`maestro check-syntax .maestro/*/*.yaml`. Keep shared steps under `.maestro/shared`.
+The runner checks app crash and ANR records after each flow and retains JUnit reports and
+filtered crash diagnostics for five days. Inspect the workflow log for build or boot failures.
+APKs, raw device logs, and Maestro debug directories are excluded from the upload.
+
+This suite does not certify the shipped ARM64 binary, an upgrade from an older installation,
+signed OTA delivery, or frame-level rendering. Keep those checks separate from the PR job.

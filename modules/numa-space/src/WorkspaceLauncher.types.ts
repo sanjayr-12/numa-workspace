@@ -5,11 +5,23 @@ export type WorkspaceClockViewProps = ViewProps & {
   fontSize?: number;
 };
 
+export type AppCategory =
+  | 'game'
+  | 'audio'
+  | 'video'
+  | 'image'
+  | 'social'
+  | 'news'
+  | 'maps'
+  | 'productivity'
+  | 'accessibility';
+
 export type InstalledApp = {
   packageName: string;
   activityName: string;
   label: string;
   isSystem: boolean;
+  applicationCategory?: AppCategory;
 };
 
 export type AppShortcut = {

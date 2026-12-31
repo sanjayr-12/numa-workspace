@@ -52,7 +52,8 @@ function sameInstalledApps(a: readonly InstalledApp[], b: readonly InstalledApp[
       left.packageName !== right.packageName ||
       left.activityName !== right.activityName ||
       left.label !== right.label ||
-      left.isSystem !== right.isSystem
+      left.isSystem !== right.isSystem ||
+      left.applicationCategory !== right.applicationCategory
     ) {
       return false;
     }

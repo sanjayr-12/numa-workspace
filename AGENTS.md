@@ -105,6 +105,7 @@ __tests__/          Jest tests mirroring src/
 | UI, motion, theme, accessibility      | `docs/design.md`       |
 | Kotlin, module, views, rebuild        | `docs/native.md`       |
 | Rendering, lists, battery             | `docs/performance.md`  |
+| Device and cloud-emulator testing     | `docs/testing.md`      |
 | Release, tag, CI, OTA                 | `docs/release.md`      |
 
 ## Invariants

@@ -515,7 +515,7 @@ class WorkspaceLauncherModule : Module() {
     fun addApp(
       packageName: String?,
       activityName: String?,
-      applicationFlags: Int,
+      appInfo: ApplicationInfo,
       label: () -> CharSequence?
     ) {
       val pkg = packageName?.takeIf { it.isNotEmpty() } ?: return
@@ -526,8 +526,9 @@ class WorkspaceLauncherModule : Module() {
         this.packageName = pkg
         this.activityName = activity
         this.label = label()?.toString()?.trim().orEmpty().ifEmpty { pkg }
-        this.isSystem = (applicationFlags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
-          (applicationFlags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+        this.isSystem = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
+          (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+        this.applicationCategory = appCategory(appInfo)
       }
     }
 
@@ -539,7 +540,7 @@ class WorkspaceLauncherModule : Module() {
           val component = info.componentName
           val activityInfo = info.activityInfo
           val appInfo = info.applicationInfo
-          addApp(component.packageName, component.className, appInfo.flags) {
+          addApp(component.packageName, component.className, appInfo) {
             activityInfo.loadLabel(pm)
           }
         }
@@ -556,7 +557,7 @@ class WorkspaceLauncherModule : Module() {
         coroutineContext.ensureActive()
         val activityInfo = info.activityInfo ?: continue
         val appInfo = activityInfo.applicationInfo
-        addApp(activityInfo.packageName, activityInfo.name, appInfo.flags) {
+        addApp(activityInfo.packageName, activityInfo.name, appInfo) {
           info.loadLabel(pm)
         }
       }
@@ -567,6 +568,22 @@ class WorkspaceLauncherModule : Module() {
 
     coroutineContext.ensureActive()
     return appsByPackage.values.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+  }
+
+  private fun appCategory(appInfo: ApplicationInfo): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+    return when (appInfo.category) {
+      ApplicationInfo.CATEGORY_GAME -> "game"
+      ApplicationInfo.CATEGORY_AUDIO -> "audio"
+      ApplicationInfo.CATEGORY_VIDEO -> "video"
+      ApplicationInfo.CATEGORY_IMAGE -> "image"
+      ApplicationInfo.CATEGORY_SOCIAL -> "social"
+      ApplicationInfo.CATEGORY_NEWS -> "news"
+      ApplicationInfo.CATEGORY_MAPS -> "maps"
+      ApplicationInfo.CATEGORY_PRODUCTIVITY -> "productivity"
+      ApplicationInfo.CATEGORY_ACCESSIBILITY -> "accessibility"
+      else -> null
+    }
   }
 
   private suspend fun installedApps(): List<InstalledAppRecord> {

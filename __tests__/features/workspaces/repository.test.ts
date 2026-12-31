@@ -4,9 +4,11 @@ import {
   readCachedInstalledApps,
   readInitialWorkspacesAndHomeApps,
   readSettings,
+  readSetupComplete,
   readShortcutItems,
   writeCachedInstalledApps,
   writeHomeWorkspaceSortOrder,
+  writeSetupComplete,
   writeShortcutItems,
 } from '@/features/workspaces/repository';
 
@@ -163,6 +165,32 @@ describe('readInitialWorkspacesAndHomeApps', () => {
   });
 });
 
+describe('setup completion state', () => {
+  it('distinguishes a virgin install from an install that already has saved layout keys', () => {
+    mockStorage({});
+    expect(readSetupComplete()).toBe(false);
+
+    mockStorage({ 'mw.homeApps.v1': '[]' });
+    expect(readSetupComplete()).toBe(true);
+
+    mockStorage({ 'mw.workspaces.v1': '[]' });
+    expect(readSetupComplete()).toBe(true);
+  });
+
+  it('honours an explicit setup value over legacy inference', () => {
+    mockStorage({ 'mw.setup.v1': 'false', 'mw.homeApps.v1': '[]' });
+    expect(readSetupComplete()).toBe(false);
+
+    mockStorage({ 'mw.setup.v1': 'true' });
+    expect(readSetupComplete()).toBe(true);
+  });
+
+  it('persists completion under the versioned setup key', () => {
+    writeSetupComplete(true);
+    expect(storage.setItemSync).toHaveBeenCalledWith('mw.setup.v1', 'true');
+  });
+});
+
 describe('readSettings', () => {
   it('returns defaults and needsInitialWrite for an unmigrated version with one version read', () => {
     mockStorage({
@@ -242,6 +270,22 @@ describe('installed apps snapshot', () => {
     });
 
     expect(readCachedInstalledApps()).toEqual([gmail, clock]);
+  });
+
+  it('keeps valid app categories and omits unknown or missing values', () => {
+    mockStorage({
+      'mw.installedApps.v1': JSON.stringify([
+        { ...gmail, applicationCategory: 'social' },
+        { ...clock, applicationCategory: 'not-a-category' },
+        { ...gmail, packageName: 'com.example.legacy', applicationCategory: undefined },
+      ]),
+    });
+
+    expect(readCachedInstalledApps()).toEqual([
+      { ...gmail, applicationCategory: 'social' },
+      clock,
+      { ...gmail, packageName: 'com.example.legacy' },
+    ]);
   });
 
   it('falls back to an empty list when the snapshot is corrupt', () => {

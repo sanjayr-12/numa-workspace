@@ -18,6 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // APP_VARIANT=dev builds the side-by-side Numa Space Dev app; default is production.
   const isDev = process.env.APP_VARIANT === 'dev';
   const appSlug = isDev ? 'numa-space-dev' : 'numa-space';
+  const isLocalDev = process.env.EXPO_LOCAL_DEV === '1';
 
   return {
     ...config,
@@ -32,11 +33,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       url: `${OTA_ORIGIN}/${appSlug}/manifest`,
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
-      codeSigningCertificate: './certs/certificate.pem',
-      codeSigningMetadata: {
-        keyid: 'main',
-        alg: 'rsa-v1_5-sha256',
-      },
+      ...(isLocalDev
+        ? {}
+        : {
+            codeSigningCertificate: './certs/certificate.pem',
+            codeSigningMetadata: {
+              keyid: 'main',
+              alg: 'rsa-v1_5-sha256',
+            },
+          }),
     },
     orientation: 'portrait',
     icon: './assets/images/icon.png',

@@ -160,7 +160,7 @@ export default function SettingsScreen() {
           />
         </SettingsSection>
 
-        <SettingsSection title="LEAVE WORKSPACE">
+        <SettingsSection title="CHANGE HOME SCREEN">
           <SettingsRow
             label="Change home screen"
             description="Choose a different home screen in Android settings. Your workspaces stay saved and come back if you return to this app."

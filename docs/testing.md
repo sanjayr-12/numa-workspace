@@ -1,0 +1,122 @@
+# Device and cloud-emulator testing
+
+Read this before testing a UI or native flow on an emulator. `AGENTS.md` is the contract; this doc is the workflow.
+
+Local Android builds stay off this machine unless the user explicitly asks for them. Limrun runs the Gradle build in its cloud sandbox and installs onto a cloud Android emulator. Production OTA signing keys are never needed for local development.
+
+## Credentials
+
+- Limrun uses a **development-only** API key. Store it only through the Limrun CLI (`npx -y lim set-api-key <dev-key>` or `npx -y lim login`); do not add it to `.env.local`, app config, GitHub Actions, release workflows, or any committed file.
+- `.env.local` contains only the local-development flag below. It stays gitignored.
+- Never copy production OTA private keys or release credentials into the emulator workflow.
+
+## Native development build on Limrun
+
+### 1. Prepare local-dev signing mode
+
+Copy `.env.example` to `.env.local`:
+
+```bash
+cp .env.example .env.local
+```
+
+The file contains `EXPO_LOCAL_DEV=1`. When set, `app.config.ts` omits `updates.codeSigningCertificate` and `updates.codeSigningMetadata` so a local debug build and Metro can exchange an unsigned development manifest. Limrun's folder sync includes `.env.local` even though Git ignores it.
+
+**Never set `EXPO_LOCAL_DEV` in GitHub Actions, release builds, or production/dev-channel CI.** Without it, `app.config.ts` keeps the committed production certificate and `main` key ID for OTA verification.
+
+Without this flag the debug client embeds the production key ID, and `expo start --dev-client` answers HTTP 500 with `Must specify --private-key-path argument to sign development manifest`. Adding the flag to `.env.local` only is not enough after the native build already exists: rebuild the dev client so the embedded signing metadata is removed.
+
+### 2. Build, install, and stream
+
+```bash
+npx -y lim run android
+```
+
+Pass `android` explicitly: for an Expo folder the Limrun CLI defaults the generic `lim run` form to iOS. The command prepares a Gradle sandbox, restores the repo disk snapshot when available, runs Expo prebuild/dependency install when native inputs changed, builds the debug development client, creates an emulator, installs the APK, and prints a signed console stream URL.
+
+To use an emulator already open in the console:
+
+```bash
+npx -y lim android list
+npx -y lim run android --id <android-instance-id>
+```
+
+If attachment returns `HTTP 400 emulator returned HTTP 404`, the instance expired. Rerun without `--id` so Limrun creates a fresh emulator after a successful build.
+
+### 3. Connect Metro through the Limrun ADB tunnel
+
+`expo-dev-client` is installed so the debug app requests the Expo Router manifest instead of React Native's missing `/index.bundle`. Keep Metro running while testing:
+
+```bash
+npx -y lim android connect --id <android-instance-id> --detach --json
+# Read address.port and pid from the JSON; connect and reverse the port:
+adb connect 127.0.0.1:<port>
+adb -s 127.0.0.1:<port> reverse tcp:8081 tcp:8081
+
+pnpm exec expo start --dev-client --port 8081 --localhost
+```
+
+Open the app through the development-client URL in a second terminal:
+
+```bash
+npx -y lim android open-url \
+  'numaspace://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081' \
+  --id <android-instance-id>
+```
+
+If using the dev variant, use `numaspace-dev://`. `pnpm exec expo start` should log `env: load .env.local` and `env: export EXPO_LOCAL_DEV`.
+
+On first open, tap **Continue** on the development-client sheet and close the next menu. The floating **Tools** gear can overlap top-right header actions; screenshot first and use `lim android tap <x> <y>` near the action's left edge when `tap-element` hits the gear. This overlay exists only in debug development clients, not release APKs.
+
+### 4. Run flows and inspect
+
+```bash
+npx -y lim android screenshot path/to/shot.png --id <android-instance-id>
+npx -y lim android element-tree --id <android-instance-id>
+npx -y lim android tap-element --text "Add apps" --id <android-instance-id>
+npx -y lim android type "Chrome Tools" --id <android-instance-id>
+adb -s 127.0.0.1:<port> shell input swipe 650 900 80 900 300
+```
+
+Use the emulator tunnel for raw input/gesture checks and force-stop/relaunch persistence checks (`adb shell am force-stop com.numaspace.launcher`).
+
+## Expo Go demo flow on Limrun
+
+Expo Go runs the same UI against demo fixtures and enables the Expo-only Options controls. This is where to verify starter-template generation when the cloud emulator's installed apps lack category metadata.
+
+1. Install the SDK 58 Expo Go APK on the emulator. On an existing emulator whose role lacks catalog read access, fetch the signed URL without printing it and install by URL:
+
+   ```bash
+   npx -y lim asset list --name appstore/Expo-Go-58.0.5.apk --include-app-store --download-url --json > /tmp/expo-go-asset.json
+   URL=$(node -e 'const j=require("/tmp/expo-go-asset.json"); process.stdout.write((Array.isArray(j) ? j[0] : j).signedDownloadUrl)')
+   npx -y lim android install "$URL" --id <android-instance-id>
+   ```
+
+2. Stop the dev-client server, then start the Expo Go server:
+
+   ```bash
+   pnpm exec expo start --go --port 8081 --localhost
+   npx -y lim android open-url 'exp://127.0.0.1:8081' --id <android-instance-id>
+   ```
+
+3. Close the initial Expo Go developer sheet. Options shows the `EXPO GO PREVIEW` card only in Expo Go:
+   - **Clear Home and workspaces** returns Home empty with the manual helpers and must stay empty after force-stop and reopen.
+   - **Reset demo data** restores the five demo workspaces and demo Home apps.
+   - **Preview first-run setup** opens Welcome → Set up Home with starter matches generated from demo categories; edit workspace name/icon/apps and Home apps, apply, and verify the resulting Home and persistence after restart.
+
+## End-to-end checklist
+
+- Welcome explains workspace, Home apps, swipe-left All apps, swipe-up search, and bottom Phone/Camera.
+- Fresh setup: starter unavailable message when no categories match, manual path shows Add apps/New workspace helpers.
+- Saving one Home app or one workspace hides both helpers immediately.
+- Workspace creation asks for a name/icon, opens the folder, allows adding an app, and lists it in Options with the app count.
+- Force-stop/reopen preserves Home apps, workspaces, and setup completion.
+- Expo Go only: clear survives reload; reset restores fixtures; starter review edits remain local until apply; applied layout replaces demo data and survives restart.
+- Options copy describes a workspace as a folder shown on Home; Settings heading is `CHANGE HOME SCREEN`.
+
+## Cleanup
+
+- Stop Metro with `Ctrl+C` (or terminate its managed background task) so port 8081 is free.
+- The detached ADB tunnel is printed with its PID by `lim android connect --json`; terminate that PID when done and remove the port reverse if reconnecting.
+- Delete only Limrun instances you created when finished, or let them expire: `npx -y lim gradle delete <id>` and `npx -y lim android delete <id>`. Never delete an emulator the user is actively using.
+- `lim run` also installs agent skills under `.agents/skills/` and `.claude/skills/`. They are tool-generated; do not commit unrelated generated skills unless intentional.

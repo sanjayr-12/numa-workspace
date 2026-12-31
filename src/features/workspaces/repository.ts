@@ -8,10 +8,11 @@ import {
   type WorkspaceIconId,
 } from '@/constants/workspace-icons';
 
-import type { InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
+import type { AppCategory, InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
 import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
 
 import { Settings, Workspace } from './types';
+import { createWorkspaceId } from './workspace-id';
 
 const KEY_WORKSPACES = 'mw.workspaces.v1';
 const KEY_HOME_APPS = 'mw.homeApps.v1';
@@ -23,6 +24,8 @@ const KEY_ONBOARDED = 'mw.onboarded.v1';
 const KEY_SETTINGS_VERSION = 'mw.settingsVersion.v1';
 const KEY_INSTALLED_APPS = 'mw.installedApps.v1';
 const KEY_SHORTCUT_ITEMS = 'mw.shortcutItems.v1';
+const KEY_SETUP_COMPLETE = 'mw.setup.v1';
+const KEY_DEMO_INITIALIZED = 'mw.demoInitialized.v1';
 
 // v2 made greyscale the default. v3 hides icons by default — the workspace is a list of names,
 // and icons only load when the user asks for them. v4 disables friction by default so All Apps
@@ -37,16 +40,12 @@ const DEFAULT_SETTINGS: Settings = {
   disableFriction: true,
 };
 
-function createId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 export function createWorkspace(
   name: string,
   icon: WorkspaceIconId = DEFAULT_WORKSPACE_ICON
 ): Workspace {
   return {
-    id: createId(),
+    id: createWorkspaceId(),
     name: name.trim(),
     icon,
     sortOrder: DEFAULT_SORT_ORDER,
@@ -105,18 +104,19 @@ export function readInitialWorkspacesAndHomeApps(): {
     : DEFAULT_SORT_ORDER;
   const { homeApps, workspaces } = resolveInitialWorkspacesAndHomeApps(rawHomeApps, rawWorkspaces);
 
-  // Expo Go only. Seeded whenever storage ends up empty (virgin keys, pre-demo empty arrays, or a
-  // cleared preview), so anything created or reordered in the preview persists while deleting
-  // everything reseeds on next launch.
-  if (isDemoMode && homeApps.length === 0 && workspaces.length === 0) {
+  // Expo Go only. Seed once, before the marker exists; an intentionally cleared preview must stay
+  // empty across reloads instead of reseeding on every launch.
+  if (
+    isDemoMode &&
+    Storage.getItemSync(KEY_DEMO_INITIALIZED) !== 'true' &&
+    homeApps.length === 0 &&
+    workspaces.length === 0
+  ) {
     return {
       homeApps: [...DEMO_HOME_APPS],
       homeSortOrder,
       homeWorkspaceSortOrder,
-      workspaces: DEMO_WORKSPACES.map((workspace) => ({
-        ...workspace,
-        appPackages: [...workspace.appPackages],
-      })),
+      workspaces: cloneDemoWorkspaces(),
     };
   }
 
@@ -126,6 +126,66 @@ export function readInitialWorkspacesAndHomeApps(): {
     homeWorkspaceSortOrder,
     workspaces,
   };
+}
+
+const APP_CATEGORIES = new Set<AppCategory>([
+  'game',
+  'audio',
+  'video',
+  'image',
+  'social',
+  'news',
+  'maps',
+  'productivity',
+  'accessibility',
+]);
+
+export type LayoutSnapshot = {
+  homeApps: string[];
+  workspaces: Workspace[];
+};
+
+function cloneDemoWorkspaces(): Workspace[] {
+  return DEMO_WORKSPACES.map((workspace) => ({
+    ...workspace,
+    appPackages: [...workspace.appPackages],
+  }));
+}
+
+export function readDemoLayout(): LayoutSnapshot {
+  return {
+    homeApps: [...DEMO_HOME_APPS],
+    workspaces: cloneDemoWorkspaces(),
+  };
+}
+
+export function readSetupComplete(): boolean {
+  if (isDemoMode) {
+    return true;
+  }
+  const saved = Storage.getItemSync(KEY_SETUP_COMPLETE);
+  if (saved === 'true') {
+    return true;
+  }
+  if (saved === 'false') {
+    return false;
+  }
+  // Installs from before setup tracking already chose a layout, even if it is empty.
+  return (
+    Storage.getItemSync(KEY_HOME_APPS) !== null || Storage.getItemSync(KEY_WORKSPACES) !== null
+  );
+}
+
+export function writeSetupComplete(value: boolean): void {
+  Storage.setItemSync(KEY_SETUP_COMPLETE, String(value));
+}
+
+export function readDemoInitialized(): boolean {
+  return Storage.getItemSync(KEY_DEMO_INITIALIZED) === 'true';
+}
+
+export function writeDemoInitialized(): void {
+  Storage.setItemSync(KEY_DEMO_INITIALIZED, 'true');
 }
 
 export function writeWorkspaces(workspaces: Workspace[]): void {
@@ -254,12 +314,19 @@ function normalizeInstalledApp(value: unknown): InstalledApp | null {
   ) {
     return null;
   }
-  return {
+  const app: InstalledApp = {
     packageName: candidate.packageName,
     activityName: candidate.activityName,
     label: candidate.label,
     isSystem: candidate.isSystem,
   };
+  if (
+    typeof candidate.applicationCategory === 'string' &&
+    APP_CATEGORIES.has(candidate.applicationCategory as AppCategory)
+  ) {
+    app.applicationCategory = candidate.applicationCategory as AppCategory;
+  }
+  return app;
 }
 
 export function readShortcutItems(): ShortcutItem[] {

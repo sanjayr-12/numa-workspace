@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler } from 'react-native';
+
+import { useApps } from '@/features/apps/apps-provider';
+
+import type { LayoutSnapshot } from '../repository';
+import {
+  createDraftWorkspace,
+  hasSetupContent,
+  removeDraftWorkspace,
+  saveDraftWorkspace,
+  setDraftHomeApps,
+} from '../setup-draft';
+import { useWorkspaceActions } from '../workspace-provider';
+import { buildStarterSetup, hasStarterMatches } from '../starter-template';
+import type { Workspace } from '../types';
+import { StarterAppPicker } from './starter-app-picker';
+import { StarterChoice } from './starter-choice';
+import { StarterPreview } from './starter-preview';
+import { StarterWorkspaceEditor } from './starter-workspace-editor';
+
+type Stage = 'choice' | 'preview' | 'home-apps' | 'workspace-editor' | 'workspace-apps';
+
+type StarterSetupProps = {
+  onDone: () => void;
+};
+
+export function StarterSetup({ onDone }: StarterSetupProps) {
+  const { apps, ready } = useApps();
+  const { applySetup, completeManualSetup } = useWorkspaceActions();
+  const [stage, setStage] = useState<Stage>('choice');
+  const [draft, setDraft] = useState<LayoutSnapshot | null>(null);
+  const [workspaceEdit, setWorkspaceEdit] = useState<Workspace | null>(null);
+  const [isNewWorkspace, setIsNewWorkspace] = useState(false);
+  const applyingRef = useRef(false);
+
+  const appLabelsByPackage = useMemo(
+    () => new Map(apps.map((app) => [app.packageName, app.label])),
+    [apps]
+  );
+
+  const chooseStarter = useCallback(() => {
+    setDraft(buildStarterSetup(apps));
+    setStage('preview');
+  }, [apps]);
+
+  const chooseManual = useCallback(() => {
+    completeManualSetup();
+    onDone();
+  }, [completeManualSetup, onDone]);
+
+  const editWorkspace = useCallback(
+    (id: string) => {
+      const workspace = draft?.workspaces.find((candidate) => candidate.id === id);
+      if (!workspace) {
+        return;
+      }
+      setWorkspaceEdit({ ...workspace, appPackages: [...workspace.appPackages] });
+      setIsNewWorkspace(false);
+      setStage('workspace-editor');
+    },
+    [draft]
+  );
+
+  const addWorkspace = useCallback(() => {
+    setWorkspaceEdit(createDraftWorkspace(''));
+    setIsNewWorkspace(true);
+    setStage('workspace-editor');
+  }, []);
+
+  const cancelEditor = useCallback(() => {
+    setWorkspaceEdit(null);
+    setStage('preview');
+  }, []);
+
+  const saveEditor = useCallback(() => {
+    if (!draft || !workspaceEdit) {
+      return;
+    }
+    setDraft(saveDraftWorkspace(draft, workspaceEdit));
+    setWorkspaceEdit(null);
+    setStage('preview');
+  }, [draft, workspaceEdit]);
+
+  const saveWorkspaceApps = useCallback((selected: string[]) => {
+    setWorkspaceEdit((current) => (current ? { ...current, appPackages: selected } : current));
+    setStage('workspace-editor');
+  }, []);
+
+  const saveHomeApps = useCallback((selected: string[]) => {
+    setDraft((current) => (current ? setDraftHomeApps(current, selected) : current));
+    setStage('preview');
+  }, []);
+
+  const useSetup = useCallback(() => {
+    if (applyingRef.current || !draft || !hasSetupContent(draft)) {
+      return;
+    }
+    applyingRef.current = true;
+    applySetup(draft);
+    onDone();
+  }, [applySetup, draft, onDone]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stage === 'preview') {
+        setDraft(null);
+        setStage('choice');
+        return true;
+      }
+      if (stage === 'home-apps') {
+        setStage('preview');
+        return true;
+      }
+      if (stage === 'workspace-editor') {
+        cancelEditor();
+        return true;
+      }
+      if (stage === 'workspace-apps') {
+        setStage('workspace-editor');
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [cancelEditor, stage]);
+
+  if (stage === 'choice') {
+    return (
+      <StarterChoice
+        ready={ready}
+        hasMatches={hasStarterMatches(apps)}
+        onStarter={chooseStarter}
+        onManual={chooseManual}
+      />
+    );
+  }
+
+  if (stage === 'home-apps' && draft) {
+    return (
+      <StarterAppPicker
+        title="Home apps"
+        apps={apps}
+        initialSelected={draft.homeApps}
+        onCancel={() => setStage('preview')}
+        onConfirm={saveHomeApps}
+      />
+    );
+  }
+
+  if (stage === 'workspace-apps' && workspaceEdit) {
+    return (
+      <StarterAppPicker
+        title={workspaceEdit.name.trim() || 'Workspace apps'}
+        apps={apps}
+        initialSelected={workspaceEdit.appPackages}
+        onCancel={() => setStage('workspace-editor')}
+        onConfirm={saveWorkspaceApps}
+      />
+    );
+  }
+
+  if (stage === 'workspace-editor' && workspaceEdit) {
+    return (
+      <StarterWorkspaceEditor
+        isNew={isNewWorkspace}
+        name={workspaceEdit.name}
+        icon={workspaceEdit.icon}
+        appCount={workspaceEdit.appPackages.length}
+        onChangeName={(name) =>
+          setWorkspaceEdit((current) => (current ? { ...current, name } : current))
+        }
+        onChangeIcon={(icon) =>
+          setWorkspaceEdit((current) => (current ? { ...current, icon } : current))
+        }
+        onChooseApps={() => setStage('workspace-apps')}
+        onCancel={cancelEditor}
+        onSave={saveEditor}
+      />
+    );
+  }
+
+  if (draft) {
+    return (
+      <StarterPreview
+        draft={draft}
+        appLabelsByPackage={appLabelsByPackage}
+        onBack={() => {
+          setDraft(null);
+          setStage('choice');
+        }}
+        onEditHome={() => setStage('home-apps')}
+        onEditWorkspace={editWorkspace}
+        onRemoveWorkspace={(id) => setDraft(removeDraftWorkspace(draft, id))}
+        onAddWorkspace={addWorkspace}
+        onUse={useSetup}
+      />
+    );
+  }
+
+  return null;
+}

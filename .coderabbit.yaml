@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: 'Be concise and focus on real bugs, regressions, privacy, accessibility, and documented project invariants. Avoid style nitpicks that Prettier and ESLint already enforce.'
+enable_free_tier: true
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  high_level_summary_instructions: >-
+    Summarize the user-visible and architectural impact in plain language. Call out native Android
+    behavior and any change that requires a rebuilt development client.
+  review_status: true
+  review_info: true
+  review_details: false
+  collapse_walkthrough: true
+  changed_files_summary: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  in_progress_fortune: false
+  poem: false
+  enable_prompt_for_ai_agents: true
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    auto_pause_after_reviewed_commits: 3
+    drafts: false
+    base_branches:
+      - '^main$'
+
+  path_filters:
+    - '!pnpm-lock.yaml'
+    - '!**/*.lock'
+    - '!**/*.apk'
+    - '!**/*.aab'
+    - '!ota-dist/**'
+
+  path_instructions:
+    - path: '**/*'
+      instructions: |
+        Follow AGENTS.md and the relevant docs linked from it. Do not recommend weakening the
+        non-negotiable permissions/capabilities, adding polling, timers, foreground services, wake
+        locks, UsageStats, state-management libraries, UI kits, or icon packs, or hardcoding colors
+        and spacing outside src/constants/theme.ts. Check correctness, Android edge cases,
+        accessibility, performance, privacy, and failure paths.
+    - path: 'src/**/*.{ts,tsx}'
+      instructions: |
+        Preserve strict TypeScript (no any, no unjustified non-null assertions) and one-way layering:
+        src/app -> src/features -> modules; src/components imports only constants and hooks;
+        constants/hooks import neither. Routes stay thin. Use named exports except routes and the
+        native module. Keep derived state derived and persistence in the workspace provider effect.
+        Comments should only explain a non-obvious why.
+    - path: 'modules/numa-space/android/**/*.kt'
+      instructions: |
+        Check lifecycle cleanup, cancellation, main-thread work versus Coroutine/background work,
+        and runCatching failure paths. Never add or suggest a forbidden permission, capability,
+        native module, polling loop, or unnecessary bridge call.
+    - path: '.github/workflows/**'
+      instructions: |
+        Verify actions stay pinned by full SHA, permissions stay least-privilege, secrets are scoped
+        only to publish steps, and dev/private builds never use public GitHub Actions artifacts.
+        Respect the release invariants in docs/release.md.
+    - path: '__tests__/**'
+      instructions: |
+        Check deterministic offline tests, mirrored layout, meaningful behavior, and edge cases.
+        Do not request coverage thresholds.
+    - path: '.release/*.md'
+      instructions: |
+        Ensure the bump type follows semver and the note is plain-language user-facing copy without
+        code spans, file paths, or Markdown formatting.
+
+  pre_merge_checks:
+    title:
+      mode: warning
+      requirements: 'Use a concise lowercase Conventional Commit style title, for example "feat: add guided setup" or "fix: correct unlock refresh".'
+    description:
+      mode: warning
+
+  slop_detection:
+    enabled: true
+
+chat:
+  auto_reply: true
+  allow_non_org_members: false
+
+knowledge_base:
+  automatic_linking_mode: disabled
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - AGENTS.md
+      - CONTRIBUTING.md
+      - 'docs/**/*.md'
+  learnings:
+    scope: local

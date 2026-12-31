@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type AccessibilityState } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Grid, Spacing } from '@/constants/theme';
@@ -15,6 +15,7 @@ type SettingsRowProps = {
   onPress?: () => void;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  accessibilityState?: AccessibilityState;
   divider?: boolean;
 };
 
@@ -26,6 +27,7 @@ export function SettingsRow({
   onPress,
   accessibilityLabel,
   accessibilityHint,
+  accessibilityState,
   divider = false,
 }: SettingsRowProps) {
   const theme = useTheme();
@@ -71,6 +73,7 @@ export function SettingsRow({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={accessibilityHint}
+        accessibilityState={accessibilityState}
         style={({ pressed }) => [pressed && styles.pressed]}>
         <View style={rowStyle}>{content}</View>
       </Pressable>
@@ -81,6 +84,7 @@ export function SettingsRow({
     <View
       accessible={accessibilityLabel !== undefined}
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
       style={rowStyle}>
       {content}
     </View>

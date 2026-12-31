@@ -1,0 +1,273 @@
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+
+import { Scrollbar, useScrollbar } from '@/components/scrollbar';
+import { ThemedText } from '@/components/themed-text';
+import { Fonts, Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+const PICKER_ROW_HEIGHT = 56;
+
+export type PickableApp = {
+  packageName: string;
+  label: string;
+  isSystem: boolean;
+};
+
+type PickerRowProps = {
+  packageName: string;
+  label: string;
+  selected: boolean;
+  onToggle: (packageName: string) => void;
+};
+
+const PickerRow = memo(function PickerRow({
+  packageName,
+  label,
+  selected,
+  onToggle,
+}: PickerRowProps) {
+  const theme = useTheme();
+
+  const handlePress = useCallback(() => {
+    onToggle(packageName);
+  }, [onToggle, packageName]);
+
+  return (
+    <Pressable
+      onPress={handlePress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={label}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <View style={styles.rowLabel}>
+        <ThemedText type="small" numberOfLines={1}>
+          {label}
+        </ThemedText>
+      </View>
+
+      <View
+        style={[
+          styles.check,
+          {
+            borderColor: selected ? theme.accent : theme.border,
+            backgroundColor: selected ? theme.accent : 'transparent',
+          },
+        ]}>
+        {selected ? <View style={[styles.checkDot, { backgroundColor: theme.onAccent }]} /> : null}
+      </View>
+    </Pressable>
+  );
+});
+
+function keyExtractor(app: PickableApp): string {
+  return app.packageName;
+}
+
+function getItemLayout(_: ArrayLike<PickableApp> | null | undefined, index: number) {
+  return { length: PICKER_ROW_HEIGHT, offset: PICKER_ROW_HEIGHT * index, index };
+}
+
+type InstalledAppListProps = {
+  apps: readonly PickableApp[];
+  selected: ReadonlySet<string>;
+  onToggle: (packageName: string) => void;
+  safeBottomInset: number;
+};
+
+export function InstalledAppList({
+  apps,
+  selected,
+  onToggle,
+  safeBottomInset,
+}: InstalledAppListProps) {
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const [showSystem, setShowSystem] = useState(false);
+  const listRef = useRef<FlatList<PickableApp>>(null);
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return apps.filter((app) => {
+      if (!showSystem && app.isSystem) {
+        return false;
+      }
+      if (!term) {
+        return true;
+      }
+      return app.label.toLowerCase().includes(term) || app.packageName.toLowerCase().includes(term);
+    });
+  }, [apps, query, showSystem]);
+
+  const filterKey = `${query}-${showSystem}`;
+  const prevFilterKeyRef = useRef(filterKey);
+
+  const scrollToOffset = useCallback((offset: number) => {
+    listRef.current?.scrollToOffset({ offset, animated: false });
+  }, []);
+
+  const {
+    handleLayout,
+    handleContentSizeChange,
+    handleScroll,
+    resetScrollPosition,
+    scrollbarProps,
+  } = useScrollbar(scrollToOffset, {
+    insetBottom: safeBottomInset + Spacing.two,
+  });
+
+  useEffect(() => {
+    if (prevFilterKeyRef.current === filterKey) {
+      return;
+    }
+    prevFilterKeyRef.current = filterKey;
+    resetScrollPosition();
+  }, [filterKey, resetScrollPosition]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: PickableApp }) => (
+      <PickerRow
+        packageName={item.packageName}
+        label={item.label}
+        selected={selected.has(item.packageName)}
+        onToggle={onToggle}
+      />
+    ),
+    [selected, onToggle]
+  );
+
+  return (
+    <>
+      <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search"
+          placeholderTextColor={theme.textTertiary}
+          style={[styles.searchInput, { color: theme.text }]}
+          accessibilityLabel="Search installed apps"
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+        />
+        {query.length > 0 ? (
+          <Pressable
+            onPress={() => setQuery('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textSecondary">
+              Clear
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Pressable
+        onPress={() => setShowSystem((value) => !value)}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: showSystem }}
+        accessibilityLabel="Show preinstalled system apps"
+        style={({ pressed }) => [styles.systemToggle, pressed && styles.pressed]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {showSystem ? 'Hide preinstalled apps' : 'Show preinstalled apps'}
+        </ThemedText>
+      </Pressable>
+
+      <View style={styles.listWrapper} onLayout={handleLayout}>
+        <Animated.FlatList
+          ref={listRef}
+          data={filtered}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+          getItemLayout={getItemLayout}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: safeBottomInset + Spacing.five },
+          ]}
+          showsVerticalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onContentSizeChange={handleContentSizeChange}
+          onScroll={handleScroll}
+          keyboardShouldPersistTaps="always"
+          keyboardDismissMode="on-drag"
+          removeClippedSubviews
+          initialNumToRender={14}
+          maxToRenderPerBatch={14}
+          updateCellsBatchingPeriod={50}
+          windowSize={7}
+          ListEmptyComponent={
+            <ThemedText type="small" themeColor="textTertiary" style={styles.empty}>
+              No matching apps.
+            </ThemedText>
+          }
+        />
+        <Scrollbar {...scrollbarProps} />
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  searchBox: {
+    marginHorizontal: Spacing.four,
+    borderRadius: Radii.medium,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.two,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchInput: {
+    flex: 1,
+    height: 44,
+    fontFamily: Fonts.regular,
+  },
+  clearButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.one,
+  },
+  systemToggle: {
+    paddingHorizontal: Spacing.four,
+    height: 44,
+    justifyContent: 'center',
+  },
+  listWrapper: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: Spacing.four,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    height: PICKER_ROW_HEIGHT,
+  },
+  rowLabel: {
+    flex: 1,
+  },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: Radii.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkDot: {
+    width: 8,
+    height: 8,
+    borderRadius: Radii.pill,
+  },
+  empty: {
+    paddingTop: Spacing.five,
+    textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.55,
+  },
+});

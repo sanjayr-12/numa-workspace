@@ -1,15 +1,20 @@
 import { act, render, renderHook } from '@testing-library/react-native';
 
 import {
+  readDemoInitialized,
+  readDemoLayout,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
+  readSetupComplete,
   readShortcutItems,
+  writeDemoInitialized,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
   writeOnboarded,
   writeSettings,
+  writeSetupComplete,
   writeShortcutItems,
   writeWorkspaces,
 } from '@/features/workspaces/repository';
@@ -24,17 +29,24 @@ import {
   useWorkspaceShortcutItems,
 } from '@/features/workspaces/workspace-provider';
 
+jest.mock('@/features/demo/demo', () => ({ isDemoMode: false }));
+
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),
+  readDemoInitialized: jest.fn(),
+  readDemoLayout: jest.fn(),
   readInitialWorkspacesAndHomeApps: jest.fn(),
   readOnboarded: jest.fn(),
   readSettings: jest.fn(),
+  readSetupComplete: jest.fn(),
   readShortcutItems: jest.fn(),
+  writeDemoInitialized: jest.fn(),
   writeHomeApps: jest.fn(),
   writeHomeSortOrder: jest.fn(),
   writeHomeWorkspaceSortOrder: jest.fn(),
   writeOnboarded: jest.fn(),
   writeSettings: jest.fn(),
+  writeSetupComplete: jest.fn(),
   writeShortcutItems: jest.fn(),
   writeWorkspaces: jest.fn(),
 }));
@@ -42,8 +54,13 @@ jest.mock('@/features/workspaces/repository', () => ({
 const readInitial = jest.mocked(readInitialWorkspacesAndHomeApps);
 const readSettingsMock = jest.mocked(readSettings);
 const readOnboardedMock = jest.mocked(readOnboarded);
+const readSetupCompleteMock = jest.mocked(readSetupComplete);
+const readDemoInitializedMock = jest.mocked(readDemoInitialized);
+const readDemoLayoutMock = jest.mocked(readDemoLayout);
 const readShortcutsMock = jest.mocked(readShortcutItems);
 const writeSettingsMock = jest.mocked(writeSettings);
+const writeSetupCompleteMock = jest.mocked(writeSetupComplete);
+const writeDemoInitializedMock = jest.mocked(writeDemoInitialized);
 const writeHomeAppsMock = jest.mocked(writeHomeApps);
 const writeHomeSortOrderMock = jest.mocked(writeHomeSortOrder);
 const writeHomeWorkspaceSortOrderMock = jest.mocked(writeHomeWorkspaceSortOrder);
@@ -77,6 +94,9 @@ describe('WorkspaceProvider', () => {
     });
     readSettingsMock.mockReturnValue({ settings, needsInitialWrite: false });
     readOnboardedMock.mockReturnValue(false);
+    readSetupCompleteMock.mockReturnValue(true);
+    readDemoInitializedMock.mockReturnValue(true);
+    readDemoLayoutMock.mockReturnValue({ homeApps: [], workspaces: [] });
     readShortcutsMock.mockReturnValue([]);
   });
 
@@ -335,6 +355,163 @@ describe('WorkspaceProvider', () => {
     expect(bootstrapRenders).toBe(1);
     expect(writeHomeAppsMock).toHaveBeenCalledTimes(1);
     expect(writeSettingsMock).not.toHaveBeenCalled();
+    await unmount();
+  });
+
+  it('completes manual setup without changing either layout slice', async () => {
+    readInitial.mockReturnValue({
+      homeApps: [],
+      homeSortOrder: 'custom',
+      homeWorkspaceSortOrder: 'custom',
+      workspaces: [],
+    });
+    readSetupCompleteMock.mockReturnValue(false);
+
+    const { result, unmount } = await renderHook(
+      () => ({
+        bootstrap: useWorkspaceBootstrap(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    expect(result.current.bootstrap.setupComplete).toBe(false);
+    await act(() => {
+      result.current.actions.completeManualSetup();
+    });
+
+    expect(result.current.bootstrap).toMatchObject({
+      setupComplete: true,
+      hasContent: false,
+    });
+    expect(writeSetupCompleteMock).toHaveBeenCalledWith(true);
+    expect(writeHomeAppsMock).not.toHaveBeenCalled();
+    expect(writeWorkspacesMock).not.toHaveBeenCalled();
+    expect(writeSettingsMock).not.toHaveBeenCalled();
+    await unmount();
+  });
+
+  it('applies a setup draft atomically and clears layout metadata', async () => {
+    readInitial.mockReturnValue({
+      homeApps: [],
+      homeSortOrder: 'az',
+      homeWorkspaceSortOrder: 'za',
+      workspaces: [],
+    });
+    readSetupCompleteMock.mockReturnValue(false);
+    readShortcutsMock.mockReturnValue([
+      { packageName: 'com.example.old', shortcutId: 'pinned', label: 'Pinned' },
+    ]);
+
+    const social: Workspace = {
+      id: 'starter-social',
+      name: 'Social',
+      icon: 'message',
+      sortOrder: 'az',
+      appPackages: ['com.example.chat', 'com.example.mail'],
+      createdAt: 10,
+    };
+    const { result, unmount } = await renderHook(
+      () => ({
+        bootstrap: useWorkspaceBootstrap(),
+        home: useWorkspaceHome(),
+        workspaces: useWorkspaceFolders(),
+        shortcuts: useWorkspaceShortcutItems(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => {
+      result.current.actions.applySetup({
+        homeApps: ['com.example.home'],
+        workspaces: [social],
+      });
+    });
+
+    expect(result.current.bootstrap.setupComplete).toBe(true);
+    expect(result.current.home).toEqual({
+      homeApps: ['com.example.home'],
+      homeSortOrder: 'custom',
+      homeWorkspaceSortOrder: 'custom',
+    });
+    expect(result.current.workspaces).toEqual([social]);
+    expect(result.current.shortcuts).toEqual([]);
+    expect(writeHomeAppsMock).toHaveBeenCalledWith(['com.example.home']);
+    expect(writeWorkspacesMock).toHaveBeenCalledWith([social]);
+    expect(writeShortcutsMock).toHaveBeenCalledWith([]);
+    expect(writeHomeSortOrderMock).toHaveBeenCalledWith('custom');
+    expect(writeHomeWorkspaceSortOrderMock).toHaveBeenCalledWith('custom');
+    expect(writeSetupCompleteMock).toHaveBeenCalledWith(true);
+    await unmount();
+  });
+
+  it('rejects invalid setup drafts without writing or replacing state', async () => {
+    readInitial.mockReturnValue({
+      homeApps: [],
+      homeSortOrder: 'custom',
+      homeWorkspaceSortOrder: 'custom',
+      workspaces: [],
+    });
+    readSetupCompleteMock.mockReturnValue(false);
+
+    const { result, unmount } = await renderHook(
+      () => ({
+        bootstrap: useWorkspaceBootstrap(),
+        home: useWorkspaceHome(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => {
+      result.current.actions.applySetup({
+        homeApps: ['com.example.duplicate', 'com.example.duplicate'],
+        workspaces: [
+          {
+            ...workspace,
+            id: 'duplicate',
+          },
+          {
+            ...workspace,
+            id: 'duplicate',
+          },
+        ],
+      });
+      result.current.actions.applySetup({
+        homeApps: ['com.example.fine'],
+        workspaces: [{ ...workspace, name: ' Untrimmed' }],
+      });
+    });
+
+    expect(result.current.bootstrap.setupComplete).toBe(false);
+    expect(result.current.home.homeApps).toEqual([]);
+    expect(writeHomeAppsMock).not.toHaveBeenCalled();
+    expect(writeWorkspacesMock).not.toHaveBeenCalled();
+    expect(writeSetupCompleteMock).not.toHaveBeenCalled();
+    await unmount();
+  });
+
+  it('keeps Expo-only layout controls inert outside demo mode', async () => {
+    const { result, unmount } = await renderHook(
+      () => ({
+        home: useWorkspaceHome(),
+        workspaces: useWorkspaceFolders(),
+        actions: useWorkspaceActions(),
+      }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => {
+      result.current.actions.clearDemoLayout();
+      result.current.actions.resetDemoLayout();
+    });
+
+    expect(result.current.home.homeApps).toEqual(['com.example.app']);
+    expect(result.current.workspaces).toEqual([workspace]);
+    expect(writeHomeAppsMock).not.toHaveBeenCalled();
+    expect(writeWorkspacesMock).not.toHaveBeenCalled();
+    expect(writeDemoInitializedMock).not.toHaveBeenCalled();
     await unmount();
   });
 });

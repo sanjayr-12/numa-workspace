@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +14,11 @@ import {
   refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
-import { useWorkspaceActions } from '@/features/workspaces/workspace-provider';
+import { isDemoMode } from '@/features/demo/demo';
+import {
+  useWorkspaceActions,
+  useWorkspaceBootstrap,
+} from '@/features/workspaces/workspace-provider';
 import { useTheme } from '@/hooks/use-theme';
 
 type LauncherStatus = 'default' | 'not-default' | 'stale';
@@ -34,8 +38,11 @@ function readCachedStatus(): LauncherStatus {
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ replay?: string }>();
   const theme = useTheme();
   const { completeOnboarding } = useWorkspaceActions();
+  const { setupComplete } = useWorkspaceBootstrap();
+  const replaying = isDemoMode && params.replay === '1';
 
   const [status, setStatus] = useState<LauncherStatus>(readCachedStatus);
 
@@ -58,8 +65,12 @@ export default function OnboardingScreen() {
 
   const finish = useCallback(() => {
     completeOnboarding();
-    router.replace('/');
-  }, [completeOnboarding, router]);
+    if (setupComplete && !replaying) {
+      router.replace('/');
+      return;
+    }
+    router.replace({ pathname: '/starter', params: replaying ? { replay: '1' } : {} });
+  }, [completeOnboarding, replaying, router, setupComplete]);
 
   const requestRole = useCallback(async () => {
     await requestDefaultLauncher();
@@ -82,6 +93,15 @@ export default function OnboardingScreen() {
         </ThemedText>
 
         <View style={styles.section}>
+          <ThemedText type="smallBold">How Home works</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
+            Apps on Home are one tap away. A workspace is a folder of apps on Home; tap it to open
+            its apps. Swipe left for All apps, or swipe up to search. Phone and Camera stay at the
+            bottom.
+          </ThemedText>
+        </View>
+
+        <View style={styles.section}>
           <ThemedText type="smallBold">What this app will not do</ThemedText>
           <ThemedText type="small" themeColor="textSecondary" style={styles.paragraph}>
             It does not request any permissions. It cannot block, monitor, or see inside other apps.
@@ -97,7 +117,7 @@ export default function OnboardingScreen() {
               ? 'This app is your default home screen. Pressing Home returns here.'
               : status === 'stale'
                 ? 'Android still lists this app as your home screen, but Home does not open it. Re-select it in Home settings to fix that.'
-                : 'Set this app as your default home screen so pressing Home returns to your workspace.'}
+                : 'Set this app as your default home screen so pressing Home returns to Numa Space and this Home screen.'}
           </ThemedText>
 
           {status === 'default' ? null : (

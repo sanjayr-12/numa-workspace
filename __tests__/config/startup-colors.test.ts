@@ -10,6 +10,7 @@ type SplashPluginConfig = {
 
 const context = { config: {} } as ConfigContext;
 const originalVariant = process.env.APP_VARIANT;
+const originalLocalDev = process.env.EXPO_LOCAL_DEV;
 
 function renderConfig() {
   return appConfig(context);
@@ -21,6 +22,11 @@ describe('app config', () => {
       delete process.env.APP_VARIANT;
     } else {
       process.env.APP_VARIANT = originalVariant;
+    }
+    if (originalLocalDev === undefined) {
+      delete process.env.EXPO_LOCAL_DEV;
+    } else {
+      process.env.EXPO_LOCAL_DEV = originalLocalDev;
     }
   });
 
@@ -36,6 +42,11 @@ describe('app config', () => {
       'https://app-ota.sanjayr-bit22.workers.dev/numa-space/manifest'
     );
     expect(config.backgroundColor).toBe(Colors.light.background);
+    expect(config.updates?.codeSigningCertificate).toBe('./certs/certificate.pem');
+    expect(config.updates?.codeSigningMetadata).toEqual({
+      keyid: 'main',
+      alg: 'rsa-v1_5-sha256',
+    });
 
     const splash = config.plugins?.find(
       (plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen'
@@ -61,5 +72,19 @@ describe('app config', () => {
       'https://app-ota.sanjayr-bit22.workers.dev/numa-space-dev/manifest'
     );
     expect(config.backgroundColor).toBe(Colors.light.background);
+  });
+
+  it('omits production OTA signing only for local development servers and builds', () => {
+    delete process.env.APP_VARIANT;
+    process.env.EXPO_LOCAL_DEV = '1';
+    const config = renderConfig();
+
+    expect(config.name).toBe('Numa Space');
+    expect(config.android?.package).toBe('com.numaspace.launcher');
+    expect(config.updates?.url).toBe(
+      'https://app-ota.sanjayr-bit22.workers.dev/numa-space/manifest'
+    );
+    expect(config.updates?.codeSigningCertificate).toBeUndefined();
+    expect(config.updates?.codeSigningMetadata).toBeUndefined();
   });
 });

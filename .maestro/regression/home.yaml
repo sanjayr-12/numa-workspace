@@ -1,0 +1,19 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../shared/manual.yaml
+- tapOn: Add apps
+- tapOn: Aster Fixture
+- tapOn: Save selection, 1 apps
+- assertVisible: Aster Fixture
+- assertNotVisible: New workspace
+- runFlow: ../shared/restart.yaml
+- longPressOn: Aster Fixture
+- tapOn: Options for Aster Fixture
+- tapOn: Remove from Home
+- assertVisible: New workspace
+- swipe:
+    direction: LEFT
+- tapOn: Search all apps
+- inputText: Aster
+- assertVisible: Aster Fixture
+- tapOn: Clear search

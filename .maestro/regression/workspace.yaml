@@ -1,0 +1,30 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../shared/manual.yaml
+- tapOn: New workspace
+- tapOn: Use the name Learning
+- hideKeyboard
+- tapOn: Create workspace
+- tapOn: Add apps to Learning
+- tapOn: Aster Fixture
+- tapOn: Save selection, 1 apps
+- assertVisible: Aster Fixture
+- tapOn: Go back to home
+- runFlow: ../shared/restart.yaml
+- assertVisible: 'Learning workspace, 1 app'
+- runFlow: ../shared/options.yaml
+- tapOn: 'Edit Learning, 1 app'
+- tapOn: Workspace name
+- eraseText
+- inputText: Studio
+- hideKeyboard
+- tapOn: Code icon
+- tapOn: Save changes
+- tapOn: 'Edit Studio, 1 app'
+- scrollUntilVisible:
+    element: Delete this workspace
+- tapOn: Delete this workspace
+- tapOn: Confirm deleting this workspace
+- assertNotVisible: 'Edit Studio, 1 app'
+- runFlow: ../shared/restart.yaml
+- assertVisible: New workspace

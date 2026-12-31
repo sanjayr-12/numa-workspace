@@ -1,0 +1,8 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: manual.yaml
+- swipe:
+    direction: LEFT
+- tapOn: Search all apps
+- inputText: Aster
+- assertVisible: Aster Fixture

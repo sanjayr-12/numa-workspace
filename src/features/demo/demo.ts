@@ -9,7 +9,11 @@ import {
   type WorkspaceIconId,
 } from '@/constants/workspace-icons';
 import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
-import type { AppShortcut, InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
+import type {
+  AppCategory,
+  AppShortcut,
+  InstalledApp,
+} from '@modules/numa-space/src/WorkspaceLauncher.types';
 
 /**
  * Expo Go contains no Kotlin module, so the launcher has no apps to show. These fixtures stand in for
@@ -29,47 +33,55 @@ export function demoPackage(slug: string): string {
   return `${PACKAGE_PREFIX}${slug}`;
 }
 
-function demoApp(slug: string, label: string, isSystem = false): InstalledApp {
+function demoApp(
+  slug: string,
+  label: string,
+  applicationCategory: AppCategory,
+  isSystem = false
+): InstalledApp {
   const packageName = demoPackage(slug);
   return {
     packageName,
     activityName: `${packageName}.MainActivity`,
     label,
     isSystem,
+    applicationCategory,
   };
 }
 
 export const DEMO_INSTALLED_APPS: readonly InstalledApp[] = [
-  demoApp('gmail', 'Gmail'),
-  demoApp('outlook', 'Outlook'),
-  demoApp('slack', 'Slack'),
-  demoApp('notion', 'Notion'),
-  demoApp('calendar', 'Calendar'),
-  demoApp('drive', 'Drive'),
-  demoApp('figma', 'Figma'),
-  demoApp('terminal', 'Terminal'),
-  demoApp('keep', 'Keep'),
-  demoApp('meet', 'Meet'),
-  demoApp('linear', 'Linear'),
-  demoApp('docs', 'Docs'),
-  demoApp('sheets', 'Sheets'),
-  demoApp('slides', 'Slides'),
-  demoApp('photos', 'Photos'),
-  demoApp('maps', 'Maps'),
-  demoApp('music', 'Music'),
-  demoApp('podcasts', 'Podcasts'),
-  demoApp('camera', 'Camera', true),
-  demoApp('phone', 'Phone', true),
-  demoApp('messages', 'Messages'),
-  demoApp('clock', 'Clock', true),
-  demoApp('calculator', 'Calculator', true),
-  demoApp('files', 'Files'),
-  demoApp('bank', 'Bank'),
-  demoApp('wallet', 'Wallet'),
-  demoApp('notes', 'Notes'),
-  demoApp('reader', 'Reader'),
-  demoApp('translate', 'Translate'),
-  demoApp('weather', 'Weather'),
+  demoApp('gmail', 'Gmail', 'social'),
+  demoApp('outlook', 'Outlook', 'social'),
+  demoApp('slack', 'Slack', 'social'),
+  demoApp('notion', 'Notion', 'productivity'),
+  demoApp('calendar', 'Calendar', 'productivity'),
+  demoApp('drive', 'Drive', 'productivity'),
+  demoApp('figma', 'Figma', 'productivity'),
+  demoApp('terminal', 'Terminal', 'productivity'),
+  demoApp('keep', 'Keep', 'productivity'),
+  demoApp('meet', 'Meet', 'social'),
+  demoApp('linear', 'Linear', 'productivity'),
+  demoApp('docs', 'Docs', 'productivity'),
+  demoApp('sheets', 'Sheets', 'productivity'),
+  demoApp('slides', 'Slides', 'productivity'),
+  demoApp('photos', 'Photos', 'image'),
+  demoApp('maps', 'Maps', 'maps'),
+  demoApp('music', 'Music', 'audio'),
+  demoApp('podcasts', 'Podcasts', 'audio'),
+  demoApp('camera', 'Camera', 'image', true),
+  demoApp('phone', 'Phone', 'social', true),
+  demoApp('messages', 'Messages', 'social'),
+  demoApp('clock', 'Clock', 'productivity', true),
+  demoApp('calculator', 'Calculator', 'productivity', true),
+  demoApp('files', 'Files', 'productivity'),
+  demoApp('bank', 'Bank', 'productivity'),
+  demoApp('wallet', 'Wallet', 'productivity'),
+  demoApp('notes', 'Notes', 'productivity'),
+  demoApp('reader', 'Reader', 'news'),
+  demoApp('translate', 'Translate', 'productivity'),
+  demoApp('weather', 'Weather', 'news'),
+  demoApp('backgammon', 'Backgammon', 'game'),
+  demoApp('stream', 'Stream', 'video'),
 ];
 
 export const DEMO_HOME_APPS: readonly string[] = [

@@ -14,20 +14,28 @@ import {
 import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
 import type { SortOrder } from '@/constants/sort';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
+import { isDemoMode } from '@/features/demo/demo';
 
+import { isValidSetupLayout } from './setup-draft';
 import {
   createWorkspace as buildWorkspace,
+  readDemoInitialized,
+  readDemoLayout,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
+  readSetupComplete,
   readShortcutItems,
+  writeDemoInitialized,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
   writeOnboarded,
   writeSettings,
+  writeSetupComplete,
   writeShortcutItems,
   writeWorkspaces,
+  type LayoutSnapshot,
 } from './repository';
 import { Settings, Workspace } from './types';
 
@@ -39,6 +47,7 @@ type WorkspaceState = {
   shortcutItems: ShortcutItem[];
   settings: Settings;
   onboarded: boolean;
+  setupComplete: boolean;
 };
 
 type Action =
@@ -62,7 +71,9 @@ type Action =
   | { type: 'toggleIcons' }
   | { type: 'toggleGreyscale' }
   | { type: 'toggleDisableFriction' }
-  | { type: 'setOnboarded'; value: boolean };
+  | { type: 'setOnboarded'; value: boolean }
+  | { type: 'setSetupComplete'; value: boolean }
+  | { type: 'replaceLayout'; layout: LayoutSnapshot };
 
 /**
  * Persists only the slices that actually changed. React may invoke a reducer more than once per
@@ -91,6 +102,24 @@ function persist(next: WorkspaceState, previous: WorkspaceState): void {
   if (next.onboarded !== previous.onboarded) {
     writeOnboarded(next.onboarded);
   }
+  if (next.setupComplete !== previous.setupComplete) {
+    writeSetupComplete(next.setupComplete);
+  }
+}
+
+function sameWorkspaces(a: readonly Workspace[], b: readonly Workspace[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (workspace, index) =>
+        workspace.id === b[index].id &&
+        workspace.name === b[index].name &&
+        workspace.icon === b[index].icon &&
+        workspace.sortOrder === b[index].sortOrder &&
+        workspace.createdAt === b[index].createdAt &&
+        samePackages(workspace.appPackages, b[index].appPackages)
+    )
+  );
 }
 
 function upsertShortcutItem(items: ShortcutItem[], shortcut: ShortcutItem): ShortcutItem[] {
@@ -386,6 +415,42 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
       }
       return { ...state, onboarded: action.value };
     }
+    case 'setSetupComplete': {
+      if (state.setupComplete === action.value) {
+        return state;
+      }
+      return { ...state, setupComplete: action.value };
+    }
+    case 'replaceLayout': {
+      if (!isValidSetupLayout(action.layout)) {
+        return state;
+      }
+      const homeApps = [...action.layout.homeApps];
+      const workspaces = action.layout.workspaces.map((workspace) => ({
+        ...workspace,
+        appPackages: [...workspace.appPackages],
+      }));
+      if (
+        state.setupComplete &&
+        state.homeApps.length === homeApps.length &&
+        samePackages(state.homeApps, homeApps) &&
+        sameWorkspaces(state.workspaces, workspaces) &&
+        state.shortcutItems.length === 0 &&
+        state.homeSortOrder === 'custom' &&
+        state.homeWorkspaceSortOrder === 'custom'
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        homeApps,
+        homeSortOrder: 'custom',
+        homeWorkspaceSortOrder: 'custom',
+        workspaces,
+        shortcutItems: state.shortcutItems.length === 0 ? state.shortcutItems : [],
+        setupComplete: true,
+      };
+    }
   }
 };
 
@@ -423,6 +488,7 @@ function mergeVisibleOrder(
 type InitialWorkspaceState = {
   state: WorkspaceState;
   settingsWriteNeeded: boolean;
+  demoMarkerWriteNeeded: boolean;
 };
 
 function createInitialState(): InitialWorkspaceState {
@@ -431,6 +497,8 @@ function createInitialState(): InitialWorkspaceState {
   const { settings, needsInitialWrite: settingsWriteNeeded } = readSettings();
   const onboarded = readOnboarded();
   const shortcutItems = readShortcutItems();
+  const setupComplete = readSetupComplete();
+  const demoMarkerWriteNeeded = isDemoMode && !readDemoInitialized();
 
   return {
     state: {
@@ -441,8 +509,10 @@ function createInitialState(): InitialWorkspaceState {
       shortcutItems,
       settings,
       onboarded,
+      setupComplete,
     },
     settingsWriteNeeded,
+    demoMarkerWriteNeeded,
   };
 }
 
@@ -468,6 +538,10 @@ type WorkspaceActions = {
   toggleGreyscale: () => void;
   toggleDisableFriction: () => void;
   completeOnboarding: () => void;
+  completeManualSetup: () => void;
+  applySetup: (layout: LayoutSnapshot) => void;
+  clearDemoLayout: () => void;
+  resetDemoLayout: () => void;
 };
 
 type WorkspaceHomeState = {
@@ -479,6 +553,7 @@ type WorkspaceHomeState = {
 type WorkspaceBootstrapState = {
   onboarded: boolean;
   hasContent: boolean;
+  setupComplete: boolean;
 };
 
 const WorkspaceActionsContext = createContext<WorkspaceActions | null>(null);
@@ -509,6 +584,13 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     if (previous === null) {
       if (initial.settingsWriteNeeded) {
         writeSettings(state.settings);
+      }
+      if (initial.demoMarkerWriteNeeded) {
+        writeHomeApps(state.homeApps);
+        writeHomeSortOrder(state.homeSortOrder);
+        writeHomeWorkspaceSortOrder(state.homeWorkspaceSortOrder);
+        writeWorkspaces(state.workspaces);
+        writeDemoInitialized();
       }
       if (state !== initial.state) {
         persist(state, initial.state);
@@ -613,6 +695,28 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'setOnboarded', value: true });
   }, []);
 
+  const completeManualSetup = useCallback(() => {
+    dispatch({ type: 'setSetupComplete', value: true });
+  }, []);
+
+  const applySetup = useCallback((layout: LayoutSnapshot) => {
+    dispatch({ type: 'replaceLayout', layout });
+  }, []);
+
+  const clearDemoLayout = useCallback(() => {
+    if (!isDemoMode) {
+      return;
+    }
+    dispatch({ type: 'replaceLayout', layout: { homeApps: [], workspaces: [] } });
+  }, []);
+
+  const resetDemoLayout = useCallback(() => {
+    if (!isDemoMode) {
+      return;
+    }
+    dispatch({ type: 'replaceLayout', layout: readDemoLayout() });
+  }, []);
+
   const actions = useMemo<WorkspaceActions>(
     () => ({
       createWorkspace,
@@ -636,6 +740,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       toggleGreyscale,
       toggleDisableFriction,
       completeOnboarding,
+      completeManualSetup,
+      applySetup,
+      clearDemoLayout,
+      resetDemoLayout,
     }),
     [
       createWorkspace,
@@ -659,6 +767,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       toggleGreyscale,
       toggleDisableFriction,
       completeOnboarding,
+      completeManualSetup,
+      applySetup,
+      clearDemoLayout,
+      resetDemoLayout,
     ]
   );
 
@@ -676,8 +788,9 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     () => ({
       onboarded: state.onboarded,
       hasContent,
+      setupComplete: state.setupComplete,
     }),
-    [state.onboarded, hasContent]
+    [state.onboarded, hasContent, state.setupComplete]
   );
 
   return (

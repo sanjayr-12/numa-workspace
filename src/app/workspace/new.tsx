@@ -50,6 +50,10 @@ export default function NewWorkspaceScreen() {
         keyboardDismissMode="on-drag"
         scrollbarInsetBottom={keyboardHeight}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.five + keyboardHeight }]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          A workspace is a folder of apps shown on Home.
+        </ThemedText>
+
         <ThemedText type="section" style={styles.sectionHeading}>
           NAME
         </ThemedText>

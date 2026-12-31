@@ -52,6 +52,7 @@ type AppGridProps = {
   onPressMenu?: (item: AppGridItem) => void;
   emptyMessage: string;
   onPressEmpty: () => void;
+  emptyContent?: ReactElement;
   onSwipeUp?: () => void;
   header?: ReactElement;
   headerHeight?: number;
@@ -189,6 +190,7 @@ export const AppGrid = memo(function AppGrid({
   onPressMenu,
   emptyMessage,
   onPressEmpty,
+  emptyContent,
   onSwipeUp,
   header,
   headerHeight = 0,
@@ -340,15 +342,19 @@ export const AppGrid = memo(function AppGrid({
   if (items.length === 0 && !header) {
     return (
       <View style={styles.container} {...swipeUpHandlers}>
-        <Pressable
-          onPress={onPressEmpty}
-          accessibilityRole="button"
-          accessibilityLabel={emptyMessage}
-          style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
-          <ThemedText type="small" themeColor="textTertiary">
-            {emptyMessage}
-          </ThemedText>
-        </Pressable>
+        {emptyContent ? (
+          <View style={styles.emptySetup}>{emptyContent}</View>
+        ) : (
+          <Pressable
+            onPress={onPressEmpty}
+            accessibilityRole="button"
+            accessibilityLabel={emptyMessage}
+            style={({ pressed }) => [styles.empty, pressed && styles.pressed]}>
+            <ThemedText type="small" themeColor="textTertiary">
+              {emptyMessage}
+            </ThemedText>
+          </Pressable>
+        )}
       </View>
     );
   }
@@ -459,6 +465,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.five,
+  },
+  emptySetup: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.three,
   },
   inlineEmpty: {
     minHeight: APP_ROW_HEIGHT,

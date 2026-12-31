@@ -1,85 +1,22 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InstalledAppList } from '@/components/installed-app-list';
 import { Screen, ScreenHeader } from '@/components/screen';
-import { Scrollbar, useScrollbar } from '@/components/scrollbar';
-import { ThemedText } from '@/components/themed-text';
 import { parseShortcutItemKey } from '@/constants/launcher-items';
-import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { useApps } from '@/features/apps/apps-provider';
-import { InstalledApp } from '@/features/apps/launcher';
 import {
   useWorkspaceActions,
   useWorkspaceFolders,
   useWorkspaceHome,
 } from '@/features/workspaces/workspace-provider';
 import { useKeyboardHeight } from '@/hooks/use-keyboard-height';
-import { useTheme } from '@/hooks/use-theme';
-
-const PICKER_ROW_HEIGHT = 56;
-
-type PickerRowProps = {
-  packageName: string;
-  label: string;
-  selected: boolean;
-  onToggle: (packageName: string) => void;
-};
-
-const PickerRow = memo(function PickerRow({
-  packageName,
-  label,
-  selected,
-  onToggle,
-}: PickerRowProps) {
-  const theme = useTheme();
-
-  const handlePress = useCallback(() => {
-    onToggle(packageName);
-  }, [onToggle, packageName]);
-
-  return (
-    <Pressable
-      onPress={handlePress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <View style={styles.rowLabel}>
-        <ThemedText type="small" numberOfLines={1}>
-          {label}
-        </ThemedText>
-      </View>
-
-      <View
-        style={[
-          styles.check,
-          {
-            borderColor: selected ? theme.accent : theme.border,
-            backgroundColor: selected ? theme.accent : 'transparent',
-          },
-        ]}>
-        {selected ? <View style={[styles.checkDot, { backgroundColor: theme.onAccent }]} /> : null}
-      </View>
-    </Pressable>
-  );
-});
-
-function keyExtractor(app: InstalledApp): string {
-  return app.packageName;
-}
-
-function getItemLayout(_: ArrayLike<InstalledApp> | null | undefined, index: number) {
-  return { length: PICKER_ROW_HEIGHT, offset: PICKER_ROW_HEIGHT * index, index };
-}
 
 export default function PickerScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const theme = useTheme();
   const keyboardHeight = useKeyboardHeight();
-
   const params = useLocalSearchParams<{ workspaceId?: string }>();
   const { homeApps } = useWorkspaceHome();
   const workspaces = useWorkspaceFolders();
@@ -95,52 +32,10 @@ export default function PickerScreen() {
   );
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialPackages));
-  const [query, setQuery] = useState('');
-  const [showSystem, setShowSystem] = useState(false);
   const selectedAppCount = useMemo(
     () => [...selected].filter((itemKey) => parseShortcutItemKey(itemKey) === null).length,
     [selected]
   );
-
-  const listRef = useRef<FlatList<InstalledApp>>(null);
-
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return apps.filter((app) => {
-      if (!showSystem && app.isSystem) {
-        return false;
-      }
-      if (!term) {
-        return true;
-      }
-      return app.label.toLowerCase().includes(term) || app.packageName.toLowerCase().includes(term);
-    });
-  }, [apps, query, showSystem]);
-
-  const filterKey = `${query}-${showSystem}`;
-  const prevFilterKeyRef = useRef(filterKey);
-
-  const scrollToOffset = useCallback((offset: number) => {
-    listRef.current?.scrollToOffset({ offset, animated: false });
-  }, []);
-
-  const {
-    handleLayout,
-    handleContentSizeChange,
-    handleScroll,
-    resetScrollPosition,
-    scrollbarProps,
-  } = useScrollbar(scrollToOffset, {
-    insetBottom: insets.bottom + keyboardHeight + Spacing.two,
-  });
-
-  useEffect(() => {
-    if (prevFilterKeyRef.current === filterKey) {
-      return;
-    }
-    prevFilterKeyRef.current = filterKey;
-    resetScrollPosition();
-  }, [filterKey, resetScrollPosition]);
 
   const toggle = useCallback((packageName: string) => {
     setSelected((current) => {
@@ -171,18 +66,6 @@ export default function PickerScreen() {
     router.back();
   }, [params.workspaceId, router, selected, setHomeApps, setWorkspaceApps, workspace]);
 
-  const renderItem = useCallback(
-    ({ item }: { item: InstalledApp }) => (
-      <PickerRow
-        packageName={item.packageName}
-        label={item.label}
-        selected={selected.has(item.packageName)}
-        onToggle={toggle}
-      />
-    ),
-    [selected, toggle]
-  );
-
   return (
     <Screen>
       <ScreenHeader
@@ -194,136 +77,12 @@ export default function PickerScreen() {
         actionAccessibilityLabel={`Save selection, ${selectedAppCount} apps`}
       />
 
-      <View style={[styles.searchBox, { backgroundColor: theme.backgroundElement }]}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search"
-          placeholderTextColor={theme.textTertiary}
-          style={[styles.searchInput, { color: theme.text }]}
-          accessibilityLabel="Search installed apps"
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-        />
-        {query.length > 0 ? (
-          <Pressable
-            onPress={() => setQuery('')}
-            accessibilityRole="button"
-            accessibilityLabel="Clear search"
-            style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}>
-            <ThemedText type="small" themeColor="textSecondary">
-              Clear
-            </ThemedText>
-          </Pressable>
-        ) : null}
-      </View>
-
-      <Pressable
-        onPress={() => setShowSystem((value) => !value)}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: showSystem }}
-        accessibilityLabel="Show preinstalled system apps"
-        style={({ pressed }) => [styles.systemToggle, pressed && styles.pressed]}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {showSystem ? 'Hide preinstalled apps' : 'Show preinstalled apps'}
-        </ThemedText>
-      </Pressable>
-
-      <View style={styles.listWrapper} onLayout={handleLayout}>
-        <Animated.FlatList
-          ref={listRef}
-          data={filtered}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          getItemLayout={getItemLayout}
-          contentContainerStyle={[
-            styles.listContent,
-            { paddingBottom: insets.bottom + Spacing.five + keyboardHeight },
-          ]}
-          showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onContentSizeChange={handleContentSizeChange}
-          onScroll={handleScroll}
-          keyboardShouldPersistTaps="always"
-          keyboardDismissMode="on-drag"
-          removeClippedSubviews
-          initialNumToRender={14}
-          maxToRenderPerBatch={14}
-          updateCellsBatchingPeriod={50}
-          windowSize={7}
-          ListEmptyComponent={
-            <ThemedText type="small" themeColor="textTertiary" style={styles.empty}>
-              No matching apps.
-            </ThemedText>
-          }
-        />
-        <Scrollbar {...scrollbarProps} />
-      </View>
+      <InstalledAppList
+        apps={apps}
+        selected={selected}
+        onToggle={toggle}
+        safeBottomInset={insets.bottom + keyboardHeight}
+      />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  searchBox: {
-    marginHorizontal: Spacing.four,
-    borderRadius: Radii.medium,
-    paddingLeft: Spacing.three,
-    paddingRight: Spacing.two,
-    height: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  searchInput: {
-    flex: 1,
-    height: 44,
-    fontFamily: Fonts.regular,
-  },
-  clearButton: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.one,
-  },
-  systemToggle: {
-    paddingHorizontal: Spacing.four,
-    height: 44,
-    justifyContent: 'center',
-  },
-  listWrapper: {
-    flex: 1,
-  },
-  listContent: {
-    paddingHorizontal: Spacing.four,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    height: PICKER_ROW_HEIGHT,
-  },
-  rowLabel: {
-    flex: 1,
-  },
-  check: {
-    width: 22,
-    height: 22,
-    borderRadius: Radii.pill,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkDot: {
-    width: 8,
-    height: 8,
-    borderRadius: Radii.pill,
-  },
-  empty: {
-    paddingTop: Spacing.five,
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.55,
-  },
-});

@@ -15,4 +15,7 @@ class InstalledAppRecord : Record {
 
   @Field
   var isSystem: Boolean = false
+
+  @Field
+  var applicationCategory: String? = null
 }

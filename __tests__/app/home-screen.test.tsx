@@ -4,17 +4,18 @@ import { AppState, BackHandler, Dimensions } from 'react-native';
 import WorkspaceHomeScreen from '@/app/index';
 import { refreshWindow } from '@/features/apps/launcher';
 
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  canDismiss: () => false,
+  dismissTo: jest.fn(),
+};
+
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
-  const router = {
-    push: jest.fn(),
-    replace: jest.fn(),
-    back: jest.fn(),
-    canDismiss: () => false,
-    dismissTo: jest.fn(),
-  };
   return {
-    useRouter: () => router,
+    useRouter: () => mockRouter,
     useFocusEffect: (effect: () => void | (() => void)) => {
       React.useEffect(() => effect(), [effect]);
     },
@@ -123,23 +124,22 @@ jest.mock('@/features/updates/use-app-update', () => {
   return { useAppUpdate: () => update };
 });
 
+const mockHomeState = {
+  homeApps: ['com.example.home'],
+  homeSortOrder: 'custom',
+  homeWorkspaceSortOrder: 'custom',
+};
+let mockFolders: {
+  id: string;
+  name: string;
+  icon: 'briefcase';
+  appPackages: string[];
+  sortOrder: 'custom';
+}[] = [];
+const mockBootstrapState = { onboarded: true, hasContent: true, setupComplete: true };
+
 jest.mock('@/features/workspaces/workspace-provider', () => {
-  const home = {
-    homeApps: ['com.example.home'],
-    homeSortOrder: 'custom',
-    homeWorkspaceSortOrder: 'custom',
-  };
-  const folders = [
-    {
-      id: 'ws-1',
-      name: 'Work',
-      icon: 'briefcase',
-      appPackages: ['com.example.work'],
-      sortOrder: 'custom',
-    },
-  ];
   const settings = { showIcons: false, greyscaleIcons: true, disableFriction: true };
-  const bootstrap = { onboarded: true, hasContent: true };
   const actions = {
     reorderHomeApps: jest.fn(),
     reorderWorkspaces: jest.fn(),
@@ -151,11 +151,11 @@ jest.mock('@/features/workspaces/workspace-provider', () => {
     addWorkspaceApp: jest.fn(),
   };
   return {
-    useWorkspaceHome: () => home,
-    useWorkspaceFolders: () => folders,
+    useWorkspaceHome: () => mockHomeState,
+    useWorkspaceFolders: () => mockFolders,
     useWorkspaceShortcutItems: () => [],
     useWorkspaceSettings: () => settings,
-    useWorkspaceBootstrap: () => bootstrap,
+    useWorkspaceBootstrap: () => mockBootstrapState,
     useWorkspaceActions: () => actions,
   };
 });
@@ -178,6 +178,24 @@ jest.mock('@/features/apps/launcher', () => ({
 
 describe('WorkspaceHomeScreen', () => {
   beforeEach(() => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+    mockRouter.push.mockClear();
+    mockRouter.replace.mockClear();
+    mockHomeState.homeApps = ['com.example.home'];
+    mockHomeState.homeSortOrder = 'custom';
+    mockHomeState.homeWorkspaceSortOrder = 'custom';
+    mockFolders = [
+      {
+        id: 'ws-1',
+        name: 'Work',
+        icon: 'briefcase',
+        appPackages: ['com.example.work'],
+        sortOrder: 'custom',
+      },
+    ];
+    mockBootstrapState.onboarded = true;
+    mockBootstrapState.hasContent = true;
+    mockBootstrapState.setupComplete = true;
     jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
       callback(0);
       return 1;
@@ -228,5 +246,53 @@ describe('WorkspaceHomeScreen', () => {
     });
 
     expect(refreshWindow).not.toHaveBeenCalled();
+  });
+
+  it('offers Add apps and New workspace only when setup is complete and Home is empty', async () => {
+    mockHomeState.homeApps = [];
+    mockFolders = [];
+    mockBootstrapState.hasContent = false;
+    const screen = await render(<WorkspaceHomeScreen />);
+
+    expect(screen.getByText(/Add apps to Home, or group them in a workspace/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Add apps'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/picker');
+    await fireEvent.press(screen.getByLabelText('New workspace'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/workspace/new');
+  });
+
+  it.each([
+    ['a Home app', ['com.example.home'], []],
+    [
+      'a workspace',
+      [],
+      [
+        {
+          id: 'ws-1',
+          name: 'Work',
+          icon: 'briefcase' as const,
+          appPackages: ['com.example.work'],
+          sortOrder: 'custom' as const,
+        },
+      ],
+    ],
+  ])('hides the empty setup helpers once %s exists', async (_label, homeApps, folders) => {
+    mockHomeState.homeApps = homeApps;
+    mockFolders = folders;
+    const screen = await render(<WorkspaceHomeScreen />);
+
+    expect(screen.queryByLabelText('Add apps')).toBeNull();
+    expect(screen.queryByLabelText('New workspace')).toBeNull();
+  });
+
+  it('resumes incomplete first-run setup without showing manual setup helpers', async () => {
+    mockHomeState.homeApps = [];
+    mockFolders = [];
+    mockBootstrapState.setupComplete = false;
+    const screen = await render(<WorkspaceHomeScreen />);
+
+    expect(mockRouter.replace).toHaveBeenCalledWith('/starter');
+    expect(screen.queryByLabelText('Add apps')).toBeNull();
+    expect(screen.getByLabelText('No apps yet. Tap to add.')).toBeTruthy();
   });
 });

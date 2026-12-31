@@ -64,6 +64,7 @@ import {
 import { useAppActions } from '@/features/apps/use-app-actions';
 import { useBatteryStatus } from '@/features/apps/use-battery';
 import { useDateLabel } from '@/features/apps/use-date-label';
+import { HomeEmptySetup } from '@/features/workspaces/components/home-empty-setup';
 import { useAppUpdate } from '@/features/updates/use-app-update';
 import {
   useWorkspaceActions,
@@ -89,7 +90,7 @@ export default function WorkspaceHomeScreen() {
   const workspaces = useWorkspaceFolders();
   const shortcutItems = useWorkspaceShortcutItems();
   const settings = useWorkspaceSettings();
-  const { onboarded } = useWorkspaceBootstrap();
+  const { onboarded, setupComplete } = useWorkspaceBootstrap();
   const {
     reorderHomeApps,
     reorderWorkspaces,
@@ -233,8 +234,12 @@ export default function WorkspaceHomeScreen() {
   useEffect(() => {
     if (!onboarded) {
       router.replace('/onboarding');
+      return;
     }
-  }, [onboarded, router]);
+    if (!setupComplete && !workspaces.length && homeApps.length === 0) {
+      router.replace('/starter');
+    }
+  }, [homeApps.length, onboarded, router, setupComplete, workspaces.length]);
 
   const syncStatus = useCallback(() => {
     void refreshLauncherStatus().then((status) => setIsDefaultLauncher(status.isDefault));
@@ -549,6 +554,11 @@ export default function WorkspaceHomeScreen() {
     router.push('/picker');
   }, [clearHomeMenu, router]);
 
+  const openNewWorkspace = useCallback(() => {
+    clearHomeMenu();
+    router.push('/workspace/new');
+  }, [clearHomeMenu, router]);
+
   const openHomeSort = useCallback(() => {
     clearHomeMenu();
     setHomeSortVisible(true);
@@ -821,6 +831,14 @@ export default function WorkspaceHomeScreen() {
                       : 'No apps yet. Tap to add.'
                   }
                   onPressEmpty={openHomePicker}
+                  emptyContent={
+                    setupComplete && homeApps.length === 0 && workspaces.length === 0 ? (
+                      <HomeEmptySetup
+                        onAddApps={openHomePicker}
+                        onNewWorkspace={openNewWorkspace}
+                      />
+                    ) : undefined
+                  }
                   onSwipeUp={handleSwipeUpSearch}
                   header={folderHeader}
                   headerHeight={folderHeaderHeight}

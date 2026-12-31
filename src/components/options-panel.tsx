@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,7 @@ export type WorkspaceOptionItem = {
 };
 
 type OptionsPanelProps = {
+  topSection?: ReactNode;
   workspaces: readonly WorkspaceOptionItem[];
   onAddApps: () => void;
   onOpenSettings: () => void;
@@ -61,6 +62,7 @@ const WorkspaceOptionRow = memo(function WorkspaceOptionRow({
 });
 
 export function OptionsPanel({
+  topSection,
   workspaces,
   onAddApps,
   onOpenSettings,
@@ -77,6 +79,8 @@ export function OptionsPanel({
       <ThemedScrollView
         scrollbarInsetBottom={insets.bottom}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.five }]}>
+        {topSection}
+
         <SettingsSection>
           <SettingsRow
             label="Add apps"
@@ -86,7 +90,7 @@ export function OptionsPanel({
           />
           <SettingsRow
             label="New workspace"
-            description="Create a folder for a group of apps"
+            description="Create a folder of apps shown on Home"
             onPress={onCreateWorkspace}
             divider
           />

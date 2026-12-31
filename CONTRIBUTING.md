@@ -23,6 +23,11 @@ Expo Go runs against the demo fixtures because the local Kotlin module is not pr
 development build for real app discovery, icons, and launching. For a local dev-variant native
 build/prebuild, set `APP_VARIANT=dev` (separate app name/package; production is the default).
 
+For cloud-emulator testing, follow [`docs/testing.md`](docs/testing.md). It covers the
+development-only Limrun API key (never commit it or use it in release workflows), the gitignored
+`.env.local` flag from `.env.example` needed to build a local development client without production
+OTA signing, Metro over the Limrun ADB tunnel, and the Expo Go demo-fixture path.
+
 ### Quality checks
 
 ```bash
@@ -67,8 +72,19 @@ followed by a build) and a device check; Fast Refresh does not pick up Kotlin ch
   Pushing `dev` runs CI only; maintainers explicitly trigger the separate **Numa Space Dev** build
   with `pnpm release:dev` when a group is ready for device testing. `main` is production and
   receives tested merges only.
+- `dev` and `main` are protected by Repository Rules: changes go through a pull request, `Verify`
+  must pass, one code-owner approval and conversation resolution are required, history is linear,
+  and only the repository owner can bypass the rules or merge. Contributors open pull requests from
+  a fork or feature branch; they cannot push directly to protected branches or merge. Merges are
+  squash-only. Only maintainers create release commits, tags, and `main` merges.
 - Make sure CI passes (`Verify` workflow). The pre-commit hook runs formatting, typecheck, and
-  docs checks; it deliberately does not run tests or native builds.
+  docs checks; it deliberately does not run tests or native builds. CodeRabbit is configured by
+  [`.coderabbit.yaml`](.coderabbit.yaml) and reviews pull requests using [`AGENTS.md`](AGENTS.md)
+  and the docs. This public repository currently has fewer than 10 stars, so trigger reviews
+  manually with a `@coderabbitai review` comment (or the **Trigger review** checkbox). Free
+  open-source review capacity is limited (currently one PR review per hour): batch fixes into one
+  push before requesting an incremental review, save `@coderabbitai full review` for cases where
+  the whole PR needs rechecking, and resolve substantive threads before merge.
 - User-visible features and fixes add one `.release/<slug>.md` declaration. Never hand-bump
   `package.json`, `CHANGELOG.md`, or release notes; maintainers run `pnpm release:prepare`.
   See [`docs/release.md`](docs/release.md) and [`.release/README.md`](.release/README.md).
@@ -77,6 +93,8 @@ followed by a build) and a device check; Fast Refresh does not pick up Kotlin ch
   configuration need maintainer review.
 - Native changes need rebuild/device evidence. Jest cannot verify Android touch, Home-role, or
   redraw behavior.
+- Report vulnerabilities privately through [SECURITY.md](SECURITY.md), never in a public issue or
+  pull request. Do not attach private keys, tokens, or workspace data.
 
 ## Reporting issues
 

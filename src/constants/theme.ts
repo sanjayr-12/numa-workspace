@@ -48,6 +48,10 @@ export const Spacing = {
 } as const;
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+
+export const Control = {
+  minHeight: 52,
+} as const;
 export const MaxContentWidth = 800;
 
 export const Grid = {

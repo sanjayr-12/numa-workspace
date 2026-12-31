@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
+import { DarkTheme, DefaultTheme, ThemeProvider, usePathname, useRouter } from 'expo-router';
+import { Stack } from 'expo-router/js-stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
@@ -115,12 +116,13 @@ export default function RootLayout() {
             <AppsProvider>
               <SplashGate fontsReady={fontsReady}>
                 <Stack
+                  detachInactiveScreens={false}
                   screenOptions={{
                     headerShown: false,
-                    // No animation. These screens are reached by tapping and should simply appear;
-                    // any transition here reads as lag on a launcher.
+                    // Native-screen fragment swaps blank the outgoing route for a frame on Android
+                    // replace/pop; the JS stack with screen detachment off swaps plain views atomically.
                     animation: 'none',
-                    contentStyle,
+                    cardStyle: contentStyle,
                   }}
                 />
               </SplashGate>

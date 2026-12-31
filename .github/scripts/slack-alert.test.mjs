@@ -77,8 +77,12 @@ test('only sends GitHub authorization to the jobs API and links to the triggerin
   assert.equal(calls[1].url, env.SLACK_WEBHOOK_URL);
   assert.equal(calls[1].options.headers.Authorization, undefined);
   assert.equal(calls[1].options.redirect, 'error');
-  assert.ok(calls[1].options.body.includes('https://github.com/example/repo/actions/runs/42'));
-  assert.ok(!calls[1].options.body.includes('test-only'));
+  const payload = JSON.parse(calls[1].options.body);
+  assert.equal(
+    payload.blocks[1].text.text,
+    '<https://github.com/example/repo/actions/runs/42|View GitHub Actions run>'
+  );
+  assert.ok(!payload.text.includes('test-only'));
   await assert.rejects(
     notify({}, env, async () => new Response('invalid_payload', { status: 400 }))
   );
@@ -199,10 +203,14 @@ test('watchPr notifies once when all checks pass on a workflow_run with empty pu
   assert.ok(slackCall);
   assert.equal(slackCall.options.headers.Authorization, undefined);
   assert.equal(slackCall.options.redirect, 'error');
-  assert.ok(slackCall.options.body.includes('PR #14 checks passed'));
-  assert.ok(slackCall.options.body.includes('101 checks'));
-  assert.ok(slackCall.options.body.includes('https://github.com/example/repo/pull/14'));
-  assert.ok(!slackCall.options.body.includes('test-only'));
+  const payload = JSON.parse(slackCall.options.body);
+  assert.equal(
+    payload.blocks[1].text.text,
+    '<https://github.com/example/repo/pull/14|View pull request #14>'
+  );
+  assert.ok(payload.text.includes('PR #14 checks passed'));
+  assert.ok(payload.text.includes('101 checks'));
+  assert.ok(!payload.text.includes('test-only'));
   assert.ok(
     calls.some(
       (call) =>

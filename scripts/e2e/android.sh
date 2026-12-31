@@ -8,9 +8,13 @@ export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_SERIAL=emulator-5554
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/35.0.0:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+unset XDG_CONFIG_HOME
+mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/reports"
 apk="$RUNNER_TEMP/numa.apk"
 reports="$RUNNER_TEMP/reports"
-mkdir -p "$reports"
 
 (yes | sdkmanager --licenses >/dev/null 2>&1) || true
 sdkmanager "platform-tools" "emulator" "platforms;android-35" "build-tools;35.0.0" "$image"
@@ -30,14 +34,43 @@ apksigner sign --ks "$RUNNER_TEMP/fixture.jks" --ks-pass "pass:$fixture_password
 [[ -e /dev/kvm ]] || { echo '::error::/dev/kvm is unavailable; the Android emulator needs KVM.'; exit 1; }
 sudo chgrp "$(id -gn)" /dev/kvm
 sudo chmod g+rw /dev/kvm
-echo no | avdmanager create avd -n numa -k "$image" -d pixel_6
+echo no | avdmanager create avd -n numa -k "$image" -d pixel_6 --force
+if [[ ! -f "$ANDROID_AVD_HOME/numa.ini" ]]; then
+  for candidate in "$HOME/.android/avd" "$HOME/.config/.android/avd" "$ANDROID_SDK_ROOT/.android/avd"; do
+    if [[ -f "$candidate/numa.ini" ]]; then
+      export ANDROID_AVD_HOME="$candidate"
+      break
+    fi
+  done
+fi
+if [[ ! -f "$ANDROID_AVD_HOME/numa.ini" ]]; then
+  echo "::error::avdmanager did not create numa.ini under $ANDROID_AVD_HOME."
+  find "$HOME" "$RUNNER_TEMP" -maxdepth 5 -name 'numa.ini' -print 2>/dev/null || true
+  exit 1
+fi
 emulator -avd numa -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim \
   -gpu swiftshader -accel on -camera-back none -camera-front none > "$RUNNER_TEMP/emulator.log" 2>&1 &
 emulator_pid=$!
 trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
-if ! timeout 240 bash -c 'adb wait-for-device; until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 2; done'; then
+booted=0
+deadline=$((SECONDS + 240))
+while (( SECONDS < deadline )); do
+  if ! kill -0 "$emulator_pid" 2>/dev/null; then
+    cp "$RUNNER_TEMP/emulator.log" "$reports/emulator.log"
+    tail -60 "$RUNNER_TEMP/emulator.log"
+    echo '::error::Android emulator exited before boot.'
+    exit 1
+  fi
+  if [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+    booted=1
+    break
+  fi
+  sleep 2
+done
+if [[ "$booted" != 1 ]]; then
   cp "$RUNNER_TEMP/emulator.log" "$reports/emulator.log"
   tail -60 "$RUNNER_TEMP/emulator.log"
+  echo '::error::Timed out waiting for the Android emulator to boot.'
   exit 1
 fi
 adb shell input keyevent 82

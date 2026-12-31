@@ -26,7 +26,10 @@ appId: com.numaspace.launcher.dev
     element: Enable friction
 - tapOn: Enable friction switch
 - assertVisible: Turn off friction
-- tapOn: Cancel
+- tapOn:
+    text: Cancel
+    below: Tap the question to switch it.
+- assertNotVisible: Turn off friction
 - runFlow: ../shared/restart.yaml
 - swipe:
     direction: LEFT

@@ -78,8 +78,13 @@ followed by a build) and a device check; Fast Refresh does not pick up Kotlin ch
   a fork or feature branch; they cannot push directly to protected branches or merge. Merges are
   squash-only. Only maintainers create release commits, tags, and `main` merges.
 - Make sure CI passes (`Verify` workflow). The pre-commit hook runs formatting, typecheck, and
-  docs checks; it deliberately does not run tests or native builds. CodeRabbit reviews pull requests
-  using [`AGENTS.md`](AGENTS.md) and the docs; address substantive findings before merge.
+  docs checks; it deliberately does not run tests or native builds. CodeRabbit is configured by
+  [`.coderabbit.yaml`](.coderabbit.yaml) and reviews pull requests using [`AGENTS.md`](AGENTS.md)
+  and the docs. This public repository currently has fewer than 10 stars, so trigger reviews
+  manually with a `@coderabbitai review` comment (or the **Trigger review** checkbox). Free
+  open-source review capacity is limited (currently one PR review per hour): batch fixes into one
+  push before requesting an incremental review, save `@coderabbitai full review` for cases where
+  the whole PR needs rechecking, and resolve substantive threads before merge.
 - User-visible features and fixes add one `.release/<slug>.md` declaration. Never hand-bump
   `package.json`, `CHANGELOG.md`, or release notes; maintainers run `pnpm release:prepare`.
   See [`docs/release.md`](docs/release.md) and [`.release/README.md`](.release/README.md).

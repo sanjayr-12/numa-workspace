@@ -53,7 +53,7 @@ function sameInstalledApps(a: readonly InstalledApp[], b: readonly InstalledApp[
       left.activityName !== right.activityName ||
       left.label !== right.label ||
       left.isSystem !== right.isSystem ||
-      left.applicationCategory !== right.applicationCategory
+      (left.applicationCategory ?? null) !== (right.applicationCategory ?? null)
     ) {
       return false;
     }

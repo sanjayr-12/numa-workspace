@@ -17,6 +17,11 @@ function renderConfig() {
 }
 
 describe('app config', () => {
+  beforeEach(() => {
+    delete process.env.APP_VARIANT;
+    delete process.env.EXPO_LOCAL_DEV;
+  });
+
   afterEach(() => {
     if (originalVariant === undefined) {
       delete process.env.APP_VARIANT;

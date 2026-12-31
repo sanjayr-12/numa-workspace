@@ -183,6 +183,20 @@ describe('AppsProvider', () => {
     expect(writeCached).toHaveBeenCalledWith([categorizedApp]);
   });
 
+  it('treats a missing cached category and a null native category as unchanged', async () => {
+    const nullCategoryApp = {
+      ...cachedApp,
+      applicationCategory: null,
+    } as unknown as InstalledApp;
+    readCached.mockReturnValue([cachedApp]);
+    loadApps.mockResolvedValue([nullCategoryApp]);
+
+    const { result } = await renderHook(() => useApps(), { wrapper });
+
+    expect(result.current.apps).toEqual([cachedApp]);
+    expect(writeCached).not.toHaveBeenCalled();
+  });
+
   it('ignores an older reload that resolves after a newer scan', async () => {
     readCached.mockReturnValue([cachedApp]);
     const startup = deferred<InstalledApp[]>();

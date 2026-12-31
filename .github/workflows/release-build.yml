@@ -65,7 +65,7 @@ jobs:
           const isDispatch = eventName === 'workflow_dispatch';
           const headline = commitMessage.split(/\r?\n/, 1)[0].trim();
           const releaseCommit = isMainPush
-            ? /^chore\(release\): (\d+\.\d+\.\d+)$/.exec(headline)
+            ? /^chore\(release\): (\d+\.\d+\.\d+)(?:\s*\(#\d+\))?$/.exec(headline)
             : null;
           const tagVersion = isTag ? refName.replace(/^v/, '') : '';
 

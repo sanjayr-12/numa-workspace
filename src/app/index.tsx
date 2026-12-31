@@ -59,6 +59,7 @@ import {
   openDialer,
   openSearch,
   refreshLauncherStatus,
+  refreshWindow,
 } from '@/features/apps/launcher';
 import { useAppActions } from '@/features/apps/use-app-actions';
 import { useBatteryStatus } from '@/features/apps/use-battery';
@@ -604,6 +605,7 @@ export default function WorkspaceHomeScreen() {
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const nextPage = width > 0 ? Math.round(event.nativeEvent.contentOffset.x / width) : 0;
       const previousPage = pageRef.current;
+      if (nextPage !== previousPage && appStateRef.current === 'active') refreshWindow();
       pageRef.current = nextPage;
       setPage(nextPage);
       if (nextPage === 0 && previousPage !== 0) {
@@ -693,6 +695,7 @@ export default function WorkspaceHomeScreen() {
     <ThemedView style={styles.container}>
       <ScrollView
         ref={pagerRef}
+        testID="home-pager"
         horizontal
         pagingEnabled
         scrollEnabled={!isEditing && !isDraggingHomeApps && !isDraggingWorkspaces}

@@ -403,7 +403,11 @@ class WorkspaceLauncherModule : Module() {
     if (activity.isFinishing || activity.isDestroyed) {
       return
     }
-    activity.window?.decorView?.postInvalidateOnAnimation()
+    val decorView = activity.window?.decorView ?: return
+    // Resume can restore an old frame while a traversal is still pending. Queue both layout and
+    // invalidation without changing the surface lifecycle or delaying any touch event.
+    decorView.requestLayout()
+    decorView.postInvalidateOnAnimation()
   }
 
   // JS StatusBar only applies on mount; dialogs and app switches can change the bar natively.

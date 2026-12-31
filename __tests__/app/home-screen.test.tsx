@@ -1,7 +1,8 @@
-import { render } from '@testing-library/react-native';
-import { AppState, BackHandler } from 'react-native';
+import { fireEvent, render } from '@testing-library/react-native';
+import { AppState, BackHandler, Dimensions } from 'react-native';
 
 import WorkspaceHomeScreen from '@/app/index';
+import { refreshWindow } from '@/features/apps/launcher';
 
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react');
@@ -171,6 +172,7 @@ jest.mock('@/features/apps/launcher', () => ({
   openClock: jest.fn(async () => true),
   openDialer: jest.fn(async () => true),
   openSearch: jest.fn(async () => true),
+  refreshWindow: jest.fn(),
   refreshLauncherStatus: jest.fn(async () => ({ isDefault: true, isStale: false })),
 }));
 
@@ -195,4 +197,36 @@ describe('WorkspaceHomeScreen', () => {
     expect(screen.getByText('Work')).toBeTruthy();
     expect(screen.getAllByText('Home App').length).toBeGreaterThan(0);
   }, 15_000);
+
+  it('requests a redraw only when a swipe settles on a different page', async () => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+    jest.mocked(refreshWindow).mockClear();
+    const screen = await render(<WorkspaceHomeScreen />);
+    const settle = (x: number) =>
+      fireEvent(screen.getByTestId('home-pager'), 'momentumScrollEnd', {
+        nativeEvent: { contentOffset: { x, y: 0 } },
+      });
+    const width = Dimensions.get('window').width;
+    await settle(0);
+    expect(refreshWindow).not.toHaveBeenCalled();
+    await settle(width);
+    await settle(width);
+    expect(refreshWindow).toHaveBeenCalledTimes(1);
+    await settle(0);
+    expect(refreshWindow).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not request a redraw when a page settles while backgrounded', async () => {
+    Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'background' });
+    jest.mocked(refreshWindow).mockClear();
+    const screen = await render(<WorkspaceHomeScreen />);
+
+    await fireEvent(screen.getByTestId('home-pager'), 'momentumScrollEnd', {
+      nativeEvent: {
+        contentOffset: { x: Dimensions.get('window').width, y: 0 },
+      },
+    });
+
+    expect(refreshWindow).not.toHaveBeenCalled();
+  });
 });

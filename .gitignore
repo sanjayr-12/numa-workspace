@@ -61,6 +61,7 @@ ota-dist/
 
 example
 
-# generated native folders
+# generated native folders and build caches
 /ios
 /android
+**/.gradle/

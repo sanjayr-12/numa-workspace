@@ -37,18 +37,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Check test integrity
-        env:
-          TEST_CHANGE_APPROVED: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'test-change-approved') && '1' || '0' }}
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE_REF="${{ github.base_ref }}"
-            git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-            node scripts/test-integrity.mjs verify --base "origin/${BASE_REF}"
-          else
-            node scripts/test-integrity.mjs check
-          fi
-
       - name: Typecheck
         run: pnpm typecheck
 
@@ -69,9 +57,6 @@ jobs:
 
       - name: Test dev versioning
         run: node --test scripts/dev-version.test.mjs
-
-      - name: Test test integrity guard
-        run: node --test scripts/test-integrity.test.mjs
 
       - name: Run tests
         run: pnpm exec jest --ci

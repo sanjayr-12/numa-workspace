@@ -68,6 +68,7 @@ test('indexes protected files deterministically and ignores production edits', (
   write(root, '.github/scripts/slack.test.mjs', 'test slack\n');
   write(root, 'jest.config.js', 'module.exports = {};\n');
   write(root, '.github/workflows/ci.yml', 'name: CI\n');
+  write(root, '.github/workflows/test-integrity.yml', 'name: Test Integrity\n');
   write(root, 'src/app.ts', 'export const a = 1;\n');
   write(root, 'scripts/other.mjs', 'console.log("not a test");\n');
 
@@ -84,6 +85,7 @@ test('indexes protected files deterministically and ignores production edits', (
   assert.deepEqual(Object.keys(baseline.files), [
     '.github/scripts/slack.test.mjs',
     '.github/workflows/ci.yml',
+    '.github/workflows/test-integrity.yml',
     '.maestro/smoke/a.yaml',
     '__tests__/app/a.test.ts',
     'jest.config.js',

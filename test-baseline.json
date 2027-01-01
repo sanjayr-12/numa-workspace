@@ -3,7 +3,8 @@
   "files": {
     ".github/scripts/slack-alert.test.mjs": "884155dcb1664791242f3a11963cd281bae927f2fc6e9887bf9548c2232b261c",
     ".github/workflows/android-e2e.yml": "1584c5ec83d232f4d853cc036c83241575ba0f85490de9499d616e62c0ca2b18",
-    ".github/workflows/ci.yml": "314a61f14d60d01a1187e3f3cb2bde78551014ad23269540473353465b98dbc7",
+    ".github/workflows/ci.yml": "b14cc7656c61342fad8e3df929b1165856e1f07f50beab3a93997cea7b0baa94",
+    ".github/workflows/test-integrity.yml": "75079b6aa1224959c0ca705d5d9277bbbe11e0872e6e061abca1a40e1a639cb2",
     ".maestro/regression/friction.yaml": "d4960f71e10124228d1c18713012f89c066a4bb11373ac0b4fce2d0e7b750675",
     ".maestro/regression/home.yaml": "85f601aa8ac42256b93b5debeee1011ad4addbfb2c5fe81fa903791d96b6d7d1",
     ".maestro/regression/starter.yaml": "dee8839af470b9c1f09f50511ef355539359faf48d2ccc2f25a9d6a94192c26d",
@@ -78,7 +79,7 @@
     "scripts/e2e/latest-frame.awk": "2230f603d92e897a59b5810656be8e01279d1ed2664789d8085a3b35d2c25677",
     "scripts/e2e/latest-frame.test.mjs": "efbe69674b677d3e52df62f8d1ccecac4a9bdee7b22306981d7ef3ecf46aafe7",
     "scripts/e2e/profile-home.sh": "c8410a855f80ecdb1897d54324e45f3deda39c8245930821ff30064bda2e2209",
-    "scripts/test-integrity.mjs": "ba7a483a93f768ad782601eb5e960c9a8502668532df92717e89ca3aec35993a",
-    "scripts/test-integrity.test.mjs": "2559a809bb6cdbedb30fc13db9ee3eaf25d8ba78bd3641d4e3fdede7c978fa2e"
+    "scripts/test-integrity.mjs": "1465f725b6ed4a06033566f95d9740c472cc4f38dc75058acd0e3b1f79a0c480",
+    "scripts/test-integrity.test.mjs": "ed7f0c9f449ee7be10c6dbe073f4b9199a1ea9e92b1da374eb34bba650131717"
   }
 }

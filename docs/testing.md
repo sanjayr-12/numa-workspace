@@ -201,10 +201,11 @@ locked because it has already passed.
   environment variable.
 - `.husky/pre-commit` runs `node scripts/test-integrity.mjs guard` against staged content and
   blocks unauthorized locked edits or unindexed new tests.
-- CI `Verify` compares pull requests against the base branch's `test-baseline.json`, so a PR
-  cannot authorize its own test changes. It requires the `test-change-approved` label for
-  changed/deleted locked files and always checks the working baseline is indexed. Push events run
-  the freshness check only.
+- The separate **Test Integrity** workflow ([`test-integrity.yml`](../.github/workflows/test-integrity.yml))
+  compares pull requests against the base branch's `test-baseline.json`, so a PR cannot authorize
+  its own test changes. It requires the `test-change-approved` label for changed/deleted locked
+  files and always checks the working baseline is indexed. Push events run the freshness check
+  only.
 - The guard is a workflow control, not a security sandbox: `--no-verify` bypasses local hooks, and
   someone who can rewrite CI can bypass in-repo checks. Keep branch protection and review as the
   trust boundary.

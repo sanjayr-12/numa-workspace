@@ -12,6 +12,7 @@ const MAX_BUFFER = 64 * 1024 * 1024;
 const GATE_PATHS = new Set([
   '.github/workflows/ci.yml',
   '.github/workflows/android-e2e.yml',
+  '.github/workflows/test-integrity.yml',
   'jest.config.js',
   'scripts/test-integrity.mjs',
 ]);

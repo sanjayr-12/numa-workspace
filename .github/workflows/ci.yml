@@ -55,6 +55,9 @@ jobs:
       - name: Test Android frame parser
         run: node --test scripts/e2e/latest-frame.test.mjs
 
+      - name: Test dev versioning
+        run: node --test scripts/dev-version.test.mjs
+
       - name: Run tests
         run: pnpm exec jest --ci
 

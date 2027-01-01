@@ -51,13 +51,13 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Read version
+      - name: Prepare dev version
         id: meta
         run: |
-          PKG_VERSION="$(node -p "require('./package.json').version")"
-          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          DEV_VERSION="$(node scripts/dev-version.cjs --write)"
+          echo "version=$DEV_VERSION" >> "$GITHUB_OUTPUT"
           echo "commit_subject=$(git log -1 --pretty=%s)" >> "$GITHUB_OUTPUT"
-          echo "Building Numa Space Dev $PKG_VERSION"
+          echo "Building Numa Space Dev $DEV_VERSION"
 
       - name: Detect native vs JS-only change
         id: detect
@@ -101,6 +101,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Write dev profile version
+        env:
+          DEV_VERSION: ${{ needs.detect.outputs.version }}
+        run: node scripts/dev-version.cjs --set "$DEV_VERSION"
+
       - name: Verify OTA certificate
         if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
         run: |
@@ -121,6 +126,8 @@ jobs:
 
       - name: Verify dev app identity
         if: needs.detect.outputs.mode == 'native' || github.event.inputs.build_mode == 'native'
+        env:
+          DEV_VERSION: ${{ needs.detect.outputs.version }}
         run: |
           grep -q "applicationId 'com.numaspace.launcher.dev'" android/app/build.gradle || {
             echo "::error::Dev APK applicationId is not com.numaspace.launcher.dev."
@@ -128,6 +135,15 @@ jobs:
           }
           grep -q '>Numa Space Dev<' android/app/src/main/res/values/strings.xml || {
             echo "::error::Dev APK app name is not Numa Space Dev."
+            exit 1
+          }
+          EXPECTED_CODE="$(node scripts/dev-version.cjs --version-code "$DEV_VERSION")"
+          grep -q "versionCode $EXPECTED_CODE" android/app/build.gradle || {
+            echo "::error::Dev APK versionCode is not $EXPECTED_CODE."
+            exit 1
+          }
+          grep -q "versionName \"$DEV_VERSION\"" android/app/build.gradle || {
+            echo "::error::Dev APK versionName is not $DEV_VERSION."
             exit 1
           }
 

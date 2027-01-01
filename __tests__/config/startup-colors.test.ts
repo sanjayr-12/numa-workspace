@@ -1,6 +1,7 @@
 import type { ConfigContext } from 'expo/config';
 
 import appConfig from '../../app.config';
+import packageJson from '../../package.json';
 import { Colors } from '@/constants/theme';
 
 type SplashPluginConfig = {
@@ -42,6 +43,9 @@ describe('app config', () => {
     expect(config.name).toBe('Numa Space');
     expect(config.slug).toBe('numa-space');
     expect(config.scheme).toBe('numaspace');
+    expect(config.version).toBe(packageJson.version);
+    const [major = 0, minor = 0, patch = 0] = packageJson.version.split('.').map(Number);
+    expect(config.android?.versionCode).toBe(major * 10000 + minor * 100 + patch);
     expect(config.android?.package).toBe('com.numaspace.launcher');
     expect(config.updates?.url).toBe(
       'https://app-ota.sanjayr-bit22.workers.dev/numa-space/manifest'
@@ -72,6 +76,8 @@ describe('app config', () => {
     expect(config.name).toBe('Numa Space Dev');
     expect(config.slug).toBe('numa-space-dev');
     expect(config.scheme).toBe('numaspace-dev');
+    expect(config.version).toMatch(/^\d{1,2}\.\d{1,2}\.\d{2}\.\d{4}$/);
+    expect(config.android?.versionCode).toBeGreaterThan(0);
     expect(config.android?.package).toBe('com.numaspace.launcher.dev');
     expect(config.updates?.url).toBe(
       'https://app-ota.sanjayr-bit22.workers.dev/numa-space-dev/manifest'

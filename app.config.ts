@@ -1,11 +1,37 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
-const { version } = require('./package.json') as { version: string };
+const { readFileSync } = require('node:fs') as {
+  readFileSync: (path: string, encoding: string) => string;
+};
+const { version: packageVersion } = require('./package.json') as { version: string };
+const devTools = require('./scripts/dev-version.cjs') as {
+  deriveDevVersionCode: (version: string) => number;
+  formatDevVersion: (now?: Date) => string;
+};
+const profilePath = (require as unknown as { resolve: (request: string) => string }).resolve(
+  './app.profiles.json'
+);
+const profiles = JSON.parse(readFileSync(profilePath, 'utf8')) as {
+  production: {
+    name: string;
+    slug: string;
+    scheme: string;
+    androidPackage: string;
+  };
+  dev: {
+    name: string;
+    slug: string;
+    scheme: string;
+    androidPackage: string;
+    version?: string;
+  };
+};
+const generatedDevVersion = devTools.formatDevVersion();
 
 const OTA_ORIGIN = 'https://app-ota.sanjayr-bit22.workers.dev';
 
-// Android needs a monotonically increasing integer. Deriving it from the semver keeps the
-// versionCode in step with the release tag instead of drifting as a hand-edited constant.
+// Production Android needs a monotonically increasing integer. Deriving it from the semver keeps
+// the versionCode in step with the release tag instead of drifting as a hand-edited constant.
 function deriveVersionCode(semver: string): number {
   const [major = 0, minor = 0, patch = 0] = semver
     .split('-')[0]
@@ -17,20 +43,22 @@ function deriveVersionCode(semver: string): number {
 export default ({ config }: ConfigContext): ExpoConfig => {
   // APP_VARIANT=dev builds the side-by-side Numa Space Dev app; default is production.
   const isDev = process.env.APP_VARIANT === 'dev';
-  const appSlug = isDev ? 'numa-space-dev' : 'numa-space';
   const isLocalDev = process.env.EXPO_LOCAL_DEV === '1';
+  const profile = isDev ? profiles.dev : profiles.production;
+  const version = isDev ? profiles.dev.version?.trim() || generatedDevVersion : packageVersion;
+  const versionCode = isDev ? devTools.deriveDevVersionCode(version) : deriveVersionCode(version);
 
   return {
     ...config,
-    name: isDev ? 'Numa Space Dev' : 'Numa Space',
-    slug: appSlug,
+    name: profile.name,
+    slug: profile.slug,
     version,
     runtimeVersion: {
       policy: 'fingerprint',
     },
     updates: {
       enabled: true,
-      url: `${OTA_ORIGIN}/${appSlug}/manifest`,
+      url: `${OTA_ORIGIN}/${profile.slug}/manifest`,
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,
       ...(isLocalDev
@@ -45,15 +73,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     orientation: 'portrait',
     icon: './assets/images/icon.png',
-    scheme: isDev ? 'numaspace-dev' : 'numaspace',
+    scheme: profile.scheme,
     userInterfaceStyle: 'automatic',
     // Painted by the OS behind the React root. Match the light app surface here; the matching
     // night activityBackground is set in withLauncher so startup never flashes the wrong theme.
     backgroundColor: '#ffffff',
     platforms: ['android'],
     android: {
-      package: isDev ? 'com.numaspace.launcher.dev' : 'com.numaspace.launcher',
-      versionCode: deriveVersionCode(version),
+      package: profile.androidPackage,
+      versionCode,
       adaptiveIcon: {
         backgroundColor: '#101012',
         foregroundImage: './assets/images/android-icon-foreground.png',

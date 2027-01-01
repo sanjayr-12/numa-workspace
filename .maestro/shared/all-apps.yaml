@@ -1,0 +1,10 @@
+appId: com.numaspace.launcher.dev
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - swipe:
+          start: 85%, 50%
+          end: 15%, 50%
+          duration: 600
+      - assertVisible: 'Search all apps|Open all apps'

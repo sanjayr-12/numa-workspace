@@ -11,8 +11,7 @@ appId: com.numaspace.launcher.dev
 - tapOn: Options for Aster Fixture
 - tapOn: Remove from Home
 - assertVisible: New workspace
-- swipe:
-    direction: LEFT
+- runFlow: ../shared/all-apps.yaml
 - tapOn: Search all apps
 - inputText: Aster
 - assertVisible: Aster Fixture

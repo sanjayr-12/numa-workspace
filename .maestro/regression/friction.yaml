@@ -9,8 +9,7 @@ appId: com.numaspace.launcher.dev
 - tapOn: Done
 - tapOn: Close
 - runFlow: ../shared/restart.yaml
-- swipe:
-    direction: LEFT
+- runFlow: ../shared/all-apps.yaml
 - assertVisible: Open all apps
 - assertNotVisible: Search all apps
 - tapOn: Answer the question
@@ -31,6 +30,5 @@ appId: com.numaspace.launcher.dev
     below: Tap the question to switch it.
 - assertNotVisible: Turn off friction
 - runFlow: ../shared/restart.yaml
-- swipe:
-    direction: LEFT
+- runFlow: ../shared/all-apps.yaml
 - assertVisible: Open all apps

@@ -1,7 +1,6 @@
 appId: com.numaspace.launcher.dev
 ---
-- swipe:
-    direction: LEFT
+- runFlow: all-apps.yaml
 - assertVisible: Search all apps
 - tapOn: Open options
 - assertVisible: Settings

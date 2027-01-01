@@ -6,8 +6,7 @@ appId: com.numaspace.launcher.dev
 - assertVisible: Aster Fixture
 - tapOn: Go back to home
 - assertVisible: 'Learning workspace, 1 app'
-- swipe:
-    direction: LEFT
+- runFlow: all-apps.yaml
 - assertVisible: Search all apps
 - pressKey: Home
 - assertVisible: 'Learning workspace, 1 app'

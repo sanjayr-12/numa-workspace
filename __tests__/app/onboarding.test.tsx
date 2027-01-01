@@ -1,14 +1,20 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { Animated, AppState } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 
 import OnboardingScreen from '@/app/onboarding';
 
 const mockReplace = jest.fn();
+let mockReduced = false;
+let mockBack = false;
+let mockDone: (result: { finished: boolean }) => void;
+jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => mockReduced }));
 const mockCompleteOnboarding = jest.fn();
 let mockSetupComplete = false;
 
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
-  useLocalSearchParams: () => ({}),
+  useFocusEffect: jest.requireActual('react').useEffect,
+  useRouter: () => ({ replace: mockReplace, canDismiss: () => false }),
+  useLocalSearchParams: () => (mockBack ? { back: '1' } : {}),
 }));
 
 jest.mock('@/features/demo/demo', () => ({ isDemoMode: false }));
@@ -21,16 +27,11 @@ jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ accent: '#1b68d4', border: '#e8e8ec', textSecondary: '#60646c' }),
 }));
 
-jest.mock('@/features/apps/launcher', () => ({
-  addListener: () => ({ remove: jest.fn() }),
-  getCachedLauncherStatus: () => ({ isDefault: false, isStale: false }),
-  openHomeSettings: jest.fn(async () => true),
-  refreshLauncherStatus: jest.fn(async () => ({ isDefault: false, isStale: false })),
-  requestDefaultLauncher: jest.fn(async () => {}),
-}));
-
 jest.mock('@/features/workspaces/workspace-provider', () => ({
-  useWorkspaceActions: () => ({ completeOnboarding: mockCompleteOnboarding }),
+  useWorkspaceSettings: () => ({ theme: 'dark' }),
+  useWorkspaceActions: () => ({
+    completeOnboarding: mockCompleteOnboarding,
+  }),
   useWorkspaceBootstrap: () => ({ setupComplete: mockSetupComplete }),
 }));
 
@@ -38,39 +39,58 @@ describe('OnboardingScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSetupComplete = false;
-    jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
-      callback(0);
-      return 1;
-    });
-    jest.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => {});
+    mockReduced = false;
+    mockBack = false;
+    AppState.currentState = 'active';
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+    jest.spyOn(Animated, 'timing').mockImplementation(() => ({
+      start: (callback) => {
+        if (callback) mockDone = callback;
+      },
+      stop: jest.fn(),
+      reset: jest.fn(),
+    }));
   });
 
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('explains Home gestures and workspaces before continuing to starter setup', async () => {
+  it('shows Continue only after the introduction finishes', async () => {
     const screen = await render(<OnboardingScreen />);
-
-    expect(screen.getByText('How Home works')).toBeTruthy();
-    expect(screen.getByText(/A workspace is a folder of apps on Home/)).toBeTruthy();
-    expect(screen.getByText(/Swipe left for All apps, or swipe up to search/)).toBeTruthy();
-    expect(screen.getByText('Safe with UPI & banking')).toBeTruthy();
-    expect(screen.queryByText(/returns to your workspace/)).toBeNull();
-
+    expect(screen.getByText('Welcome')).toBeTruthy();
+    expect(screen.getByText(/folders called workspaces/)).toBeTruthy();
+    expect(screen.queryByText('No app tracking')).toBeNull();
+    expect(screen.queryByLabelText('Midnight theme')).toBeNull();
+    expect(screen.queryByLabelText('Continue')).toBeNull();
+    await act(() => mockDone({ finished: true }));
     await fireEvent.press(screen.getByLabelText('Continue'));
     expect(mockCompleteOnboarding).toHaveBeenCalledTimes(1);
-    expect(mockReplace).toHaveBeenCalledWith({
-      pathname: '/starter',
-      params: {},
-    });
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/starter', params: {} });
+  });
+
+  it('does not delay Continue with reduced motion', async () => {
+    mockReduced = true;
+    const screen = await render(<OnboardingScreen />);
+    expect(screen.getByLabelText('Continue')).toBeTruthy();
+  });
+
+  it('keeps Continue available if the animation is interrupted', async () => {
+    const screen = await render(<OnboardingScreen />);
+    await act(() => mockDone({ finished: false }));
+    expect(screen.getByLabelText('Continue')).toBeTruthy();
+  });
+
+  it('skips the fade on Back from setup', async () => {
+    mockBack = true;
+    const screen = await render(<OnboardingScreen />);
+    expect(screen.getByLabelText('Continue')).toBeTruthy();
   });
 
   it('returns to Home when setup is already complete', async () => {
     mockSetupComplete = true;
     const screen = await render(<OnboardingScreen />);
-
-    await fireEvent.press(screen.getByLabelText('Continue'));
+    await fireEvent.press(screen.getByLabelText('Back to Home'));
     expect(mockReplace).toHaveBeenCalledWith('/');
   });
 });

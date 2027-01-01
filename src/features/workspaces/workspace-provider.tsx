@@ -19,14 +19,12 @@ import { isDemoMode } from '@/features/demo/demo';
 import { isValidSetupLayout } from './setup-draft';
 import {
   createWorkspace as buildWorkspace,
-  readDemoInitialized,
   readDemoLayout,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
   readSetupComplete,
   readShortcutItems,
-  writeDemoInitialized,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
@@ -69,6 +67,7 @@ type Action =
   | { type: 'addHomeApp'; packageName: string }
   | { type: 'addWorkspaceApp'; workspaceId: string; packageName: string }
   | { type: 'toggleIcons' }
+  | { type: 'setTheme'; theme: Settings['theme'] }
   | { type: 'toggleGreyscale' }
   | { type: 'toggleDisableFriction' }
   | { type: 'setOnboarded'; value: boolean }
@@ -397,6 +396,10 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         settings: { ...state.settings, showIcons: !state.settings.showIcons },
       };
     }
+    case 'setTheme':
+      return state.settings.theme === action.theme
+        ? state
+        : { ...state, settings: { ...state.settings, theme: action.theme } };
     case 'toggleGreyscale': {
       return {
         ...state,
@@ -488,7 +491,6 @@ function mergeVisibleOrder(
 type InitialWorkspaceState = {
   state: WorkspaceState;
   settingsWriteNeeded: boolean;
-  demoMarkerWriteNeeded: boolean;
 };
 
 function createInitialState(): InitialWorkspaceState {
@@ -498,7 +500,6 @@ function createInitialState(): InitialWorkspaceState {
   const onboarded = readOnboarded();
   const shortcutItems = readShortcutItems();
   const setupComplete = readSetupComplete();
-  const demoMarkerWriteNeeded = isDemoMode && !readDemoInitialized();
 
   return {
     state: {
@@ -512,7 +513,6 @@ function createInitialState(): InitialWorkspaceState {
       setupComplete,
     },
     settingsWriteNeeded,
-    demoMarkerWriteNeeded,
   };
 }
 
@@ -535,6 +535,7 @@ type WorkspaceActions = {
   addHomeApp: (packageName: string) => void;
   addWorkspaceApp: (workspaceId: string, packageName: string) => void;
   toggleIcons: () => void;
+  setTheme: (theme: Settings['theme']) => void;
   toggleGreyscale: () => void;
   toggleDisableFriction: () => void;
   completeOnboarding: () => void;
@@ -584,13 +585,6 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     if (previous === null) {
       if (initial.settingsWriteNeeded) {
         writeSettings(state.settings);
-      }
-      if (initial.demoMarkerWriteNeeded) {
-        writeHomeApps(state.homeApps);
-        writeHomeSortOrder(state.homeSortOrder);
-        writeHomeWorkspaceSortOrder(state.homeWorkspaceSortOrder);
-        writeWorkspaces(state.workspaces);
-        writeDemoInitialized();
       }
       if (state !== initial.state) {
         persist(state, initial.state);
@@ -683,6 +677,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'toggleIcons' });
   }, []);
 
+  const setTheme = useCallback((theme: Settings['theme']) => {
+    dispatch({ type: 'setTheme', theme });
+  }, []);
+
   const toggleGreyscale = useCallback(() => {
     dispatch({ type: 'toggleGreyscale' });
   }, []);
@@ -737,6 +735,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       addHomeApp,
       addWorkspaceApp,
       toggleIcons,
+      setTheme,
       toggleGreyscale,
       toggleDisableFriction,
       completeOnboarding,
@@ -764,6 +763,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       addHomeApp,
       addWorkspaceApp,
       toggleIcons,
+      setTheme,
       toggleGreyscale,
       toggleDisableFriction,
       completeOnboarding,

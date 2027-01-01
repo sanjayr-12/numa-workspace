@@ -1,14 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import {
-  readDemoInitialized,
   readDemoLayout,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
   readSetupComplete,
   readShortcutItems,
-  writeDemoInitialized,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
@@ -30,14 +28,12 @@ jest.mock('@/features/demo/demo', () => ({ isDemoMode: true }));
 
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),
-  readDemoInitialized: jest.fn(),
   readDemoLayout: jest.fn(),
   readInitialWorkspacesAndHomeApps: jest.fn(),
   readOnboarded: jest.fn(),
   readSettings: jest.fn(),
   readSetupComplete: jest.fn(),
   readShortcutItems: jest.fn(),
-  writeDemoInitialized: jest.fn(),
   writeHomeApps: jest.fn(),
   writeHomeSortOrder: jest.fn(),
   writeHomeWorkspaceSortOrder: jest.fn(),
@@ -53,15 +49,14 @@ const readSettingsMock = jest.mocked(readSettings);
 const readOnboardedMock = jest.mocked(readOnboarded);
 const readSetupCompleteMock = jest.mocked(readSetupComplete);
 const readShortcutItemsMock = jest.mocked(readShortcutItems);
-const readDemoInitializedMock = jest.mocked(readDemoInitialized);
 const readDemoLayoutMock = jest.mocked(readDemoLayout);
-const writeDemoInitializedMock = jest.mocked(writeDemoInitialized);
 const writeHomeAppsMock = jest.mocked(writeHomeApps);
 const writeWorkspacesMock = jest.mocked(writeWorkspaces);
 const writeShortcutItemsMock = jest.mocked(writeShortcutItems);
 
 const settings: Settings = {
   showIcons: false,
+  theme: 'dark' as const,
   greyscaleIcons: true,
   disableFriction: true,
 };
@@ -94,21 +89,17 @@ describe('WorkspaceProvider Expo demo controls', () => {
     });
   });
 
-  it('writes the initial demo layout and marker after the first frame', async () => {
-    readDemoInitializedMock.mockReturnValue(false);
-
+  it('does not write a layout before the user chooses one', async () => {
     const { unmount } = await renderHook(() => useWorkspaceHome(), {
       wrapper: WorkspaceProvider,
     });
 
-    expect(writeHomeAppsMock).toHaveBeenCalledWith(['demo.gmail']);
-    expect(writeWorkspacesMock).toHaveBeenCalledWith([demoWork]);
-    expect(writeDemoInitializedMock).toHaveBeenCalledTimes(1);
+    expect(writeHomeAppsMock).not.toHaveBeenCalled();
+    expect(writeWorkspacesMock).not.toHaveBeenCalled();
     await unmount();
   });
 
   it('clears the preview layout and restores the demo defaults on reset', async () => {
-    readDemoInitializedMock.mockReturnValue(true);
     const { result, unmount } = await renderHook(
       () => ({
         home: useWorkspaceHome(),

@@ -248,13 +248,21 @@ describe('WorkspaceHomeScreen', () => {
     expect(refreshWindow).not.toHaveBeenCalled();
   });
 
+  it('opens Welcome before showing Home on first launch', async () => {
+    mockBootstrapState.onboarded = false;
+    mockBootstrapState.setupComplete = false;
+    const screen = await render(<WorkspaceHomeScreen />);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding');
+    expect(screen.queryByTestId('home-pager')).toBeNull();
+  });
+
   it('offers Add apps and New workspace only when setup is complete and Home is empty', async () => {
     mockHomeState.homeApps = [];
     mockFolders = [];
     mockBootstrapState.hasContent = false;
     const screen = await render(<WorkspaceHomeScreen />);
 
-    expect(screen.getByText(/Add apps to Home, or group them in a workspace/)).toBeTruthy();
+    expect(screen.queryByText(/What would you like on Home/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Add apps'));
     expect(mockRouter.push).toHaveBeenCalledWith('/picker');
     await fireEvent.press(screen.getByLabelText('New workspace'));

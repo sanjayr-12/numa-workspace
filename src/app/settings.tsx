@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Switch } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeModal } from '@/features/challenge/components/challenge-modal';
@@ -18,6 +18,8 @@ import {
   refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
+import { isDemoMode } from '@/features/demo/demo';
+import { ThemePicker } from '@/features/workspaces/components/theme-picker';
 import { getAppVersion } from '@/features/updates/app-version';
 import { getReleaseNotes } from '@/features/updates/release-notes';
 import {
@@ -86,11 +88,15 @@ export default function SettingsScreen() {
     };
   }, [readStatus]);
 
-  const homeStatus = isDefault
-    ? 'This app is your default home screen.'
-    : isStale
-      ? 'Android lists this app as your home screen, but Home does not open it. Re-select it in Home settings.'
-      : 'This app is not your default home screen.';
+  const homeStatus = isDemoMode
+    ? isDefault
+      ? 'Default in this preview only.'
+      : 'Try the default Home experience in Expo Go.'
+    : isDefault
+      ? 'This app is your default home screen.'
+      : isStale
+        ? 'Android lists this app as your home screen, but Home does not open it. Re-select it in Home settings.'
+        : 'This app is not your default home screen.';
 
   const handleHomeAction = useCallback(() => {
     if (isStale) {
@@ -111,13 +117,25 @@ export default function SettingsScreen() {
           <SettingsRow label="Home screen" description={homeStatus} divider={!isDefault} />
           {isDefault ? null : (
             <SettingsRow
-              label={isStale ? 'Open Home settings' : 'Set as default'}
+              label={
+                isDemoMode ? 'Simulate default' : isStale ? 'Open Home settings' : 'Set as default'
+              }
               onPress={handleHomeAction}
-              accessibilityLabel={isStale ? 'Open Home settings' : 'Set as default home screen'}
+              accessibilityLabel={
+                isDemoMode
+                  ? 'Simulate default'
+                  : isStale
+                    ? 'Open Home settings'
+                    : 'Set as default home screen'
+              }
             />
           )}
         </SettingsSection>
 
+        <View style={styles.themes}>
+          <ThemedText type="section">Theme</ThemedText>
+          <ThemePicker />
+        </View>
         <SettingsSection title="APPEARANCE">
           <SettingsRow
             label="Show app icons"
@@ -211,6 +229,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  themes: { gap: Spacing.two },
   content: {
     paddingHorizontal: Spacing.four,
     gap: Spacing.four,

@@ -1,7 +1,7 @@
 appId: com.numaspace.launcher.dev
 ---
 - runFlow: ../shared/choices.yaml
-- tapOn: Use starter setup
+- tapOn: Review workspaces
 - assertVisible: Review setup
 - tapOn: 'Edit Social, .*'
 - tapOn: Workspace name
@@ -11,10 +11,10 @@ appId: com.numaspace.launcher.dev
 - tapOn: Save workspace
 - assertVisible: 'Edit Friends, .*'
 - tapOn: Back to choices
-- tapOn: Use starter setup
+- tapOn: Review workspaces
 - assertVisible: 'Edit Social, .*'
 - assertNotVisible: 'Edit Friends, .*'
-- tapOn: Use this setup
+- tapOn: Create my Home
 - assertVisible: 'Social workspace, .*'
 - runFlow: ../shared/restart.yaml
 - tapOn: 'Social workspace, .*'

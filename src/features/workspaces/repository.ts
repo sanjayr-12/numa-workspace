@@ -32,9 +32,10 @@ const KEY_DEMO_INITIALIZED = 'mw.demoInitialized.v1';
 // opens directly; enabling the gate is the opt-in. Builds before each change persisted the old
 // default for every install, so the stored value alone cannot distinguish "user chose this" from
 // "never asked".
-const SETTINGS_VERSION = 4;
+const SETTINGS_VERSION = 5;
 
 const DEFAULT_SETTINGS: Settings = {
+  theme: 'dark',
   showIcons: false,
   greyscaleIcons: true,
   disableFriction: true,
@@ -104,22 +105,6 @@ export function readInitialWorkspacesAndHomeApps(): {
     : DEFAULT_SORT_ORDER;
   const { homeApps, workspaces } = resolveInitialWorkspacesAndHomeApps(rawHomeApps, rawWorkspaces);
 
-  // Expo Go only. Seed once, before the marker exists; an intentionally cleared preview must stay
-  // empty across reloads instead of reseeding on every launch.
-  if (
-    isDemoMode &&
-    Storage.getItemSync(KEY_DEMO_INITIALIZED) !== 'true' &&
-    homeApps.length === 0 &&
-    workspaces.length === 0
-  ) {
-    return {
-      homeApps: [...DEMO_HOME_APPS],
-      homeSortOrder,
-      homeWorkspaceSortOrder,
-      workspaces: cloneDemoWorkspaces(),
-    };
-  }
-
   return {
     homeApps,
     homeSortOrder,
@@ -160,9 +145,6 @@ export function readDemoLayout(): LayoutSnapshot {
 }
 
 export function readSetupComplete(): boolean {
-  if (isDemoMode) {
-    return true;
-  }
   const saved = Storage.getItemSync(KEY_SETUP_COMPLETE);
   if (saved === 'true') {
     return true;
@@ -178,14 +160,6 @@ export function readSetupComplete(): boolean {
 
 export function writeSetupComplete(value: boolean): void {
   Storage.setItemSync(KEY_SETUP_COMPLETE, String(value));
-}
-
-export function readDemoInitialized(): boolean {
-  return Storage.getItemSync(KEY_DEMO_INITIALIZED) === 'true';
-}
-
-export function writeDemoInitialized(): void {
-  Storage.setItemSync(KEY_DEMO_INITIALIZED, 'true');
 }
 
 export function writeWorkspaces(workspaces: Workspace[]): void {
@@ -208,25 +182,31 @@ export function readSettings(): { settings: Settings; needsInitialWrite: boolean
   const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
   const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
 
-  if (!Number.isFinite(version) || version < SETTINGS_VERSION) {
+  if (!Number.isFinite(version) || version < 4) {
     // A getter must not write: this runs during the first render. The provider's persistence
     // effect writes the migrated defaults once the first frame is up.
     return { settings: DEFAULT_SETTINGS, needsInitialWrite: true };
   }
 
+  // v5 adds a palette without resetting v4 icon and friction preferences.
+  const needsInitialWrite = version < SETTINGS_VERSION;
   const raw = Storage.getItemSync(KEY_SETTINGS);
   if (!raw) {
-    return { settings: DEFAULT_SETTINGS, needsInitialWrite: false };
+    return { settings: DEFAULT_SETTINGS, needsInitialWrite };
   }
 
   try {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) {
-      return { settings: DEFAULT_SETTINGS, needsInitialWrite: false };
+      return { settings: DEFAULT_SETTINGS, needsInitialWrite };
     }
     const candidate = parsed as Partial<Settings>;
     return {
       settings: {
+        theme:
+          candidate.theme === 'light' || candidate.theme === 'midnight'
+            ? candidate.theme
+            : DEFAULT_SETTINGS.theme,
         showIcons:
           typeof candidate.showIcons === 'boolean'
             ? candidate.showIcons
@@ -240,10 +220,10 @@ export function readSettings(): { settings: Settings; needsInitialWrite: boolean
             ? candidate.disableFriction
             : DEFAULT_SETTINGS.disableFriction,
       },
-      needsInitialWrite: false,
+      needsInitialWrite,
     };
   } catch {
-    return { settings: DEFAULT_SETTINGS, needsInitialWrite: false };
+    return { settings: DEFAULT_SETTINGS, needsInitialWrite };
   }
 }
 
@@ -253,11 +233,10 @@ export function writeSettings(settings: Settings): void {
 }
 
 export function readOnboarded(): boolean {
-  // Demo mode has no launcher role to grant, so start on Home where the preview is visible.
-  if (isDemoMode) {
-    return true;
-  }
-  return Storage.getItemSync(KEY_ONBOARDED) === 'true';
+  return (
+    Storage.getItemSync(KEY_ONBOARDED) === 'true' ||
+    (isDemoMode && Storage.getItemSync(KEY_DEMO_INITIALIZED) === 'true')
+  );
 }
 
 export function writeOnboarded(value: boolean): void {

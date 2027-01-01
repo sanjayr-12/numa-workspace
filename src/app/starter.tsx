@@ -29,5 +29,16 @@ export default function StarterScreen() {
     return null;
   }
 
-  return <StarterSetup onDone={leaveStarter} />;
+  return (
+    <StarterSetup
+      onDone={leaveStarter}
+      replaying={replaying}
+      onBack={() =>
+        router.replace({
+          pathname: '/onboarding',
+          params: { back: '1', ...(replaying ? { replay: '1' } : {}) },
+        })
+      }
+    />
+  );
 }

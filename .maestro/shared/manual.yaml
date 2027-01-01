@@ -2,5 +2,6 @@ appId: com.numaspace.launcher.dev
 ---
 - runFlow: choices.yaml
 - tapOn: Start from scratch
+- tapOn: Create empty Home
 - assertVisible: Add apps
 - assertVisible: New workspace

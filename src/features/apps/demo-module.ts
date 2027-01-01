@@ -11,6 +11,7 @@ import { DEMO_INSTALLED_APPS, DEMO_SHORTCUTS, demoIconUri } from '@/features/dem
  * mirrors the native contract; the compiler fails the build if one goes missing.
  */
 export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
+  let isDefault = false;
   let apps: InstalledApp[] | null = null;
 
   return {
@@ -71,14 +72,16 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
     },
 
     async getLauncherStatus() {
-      return { isDefault: true, isStale: false };
+      return { isDefault, isStale: false };
     },
 
     async getBatteryStatus() {
       return { percentage: 82, charging: true };
     },
 
-    async requestDefaultLauncher() {},
+    async requestDefaultLauncher() {
+      isDefault = true;
+    },
 
     async openHomeSettings() {},
 

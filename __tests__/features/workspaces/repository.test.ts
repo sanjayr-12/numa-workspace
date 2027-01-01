@@ -192,6 +192,19 @@ describe('setup completion state', () => {
 });
 
 describe('readSettings', () => {
+  it.each(['light', 'midnight', 'dark'])('restores the %s theme', (theme) => {
+    mockStorage({ 'mw.settingsVersion.v1': '5', 'mw.settings.v1': JSON.stringify({ theme }) });
+    expect(readSettings().settings.theme).toBe(theme);
+  });
+  it('keeps v4 preferences when adding a fixed black theme', () => {
+    const old = { showIcons: true, greyscaleIcons: false, disableFriction: false };
+    mockStorage({ 'mw.settingsVersion.v1': '4', 'mw.settings.v1': JSON.stringify(old) });
+    expect(readSettings()).toEqual({
+      settings: { ...old, theme: 'dark' },
+      needsInitialWrite: true,
+    });
+  });
+
   it('returns defaults and needsInitialWrite for an unmigrated version with one version read', () => {
     mockStorage({
       'mw.settingsVersion.v1': '3',
@@ -204,6 +217,7 @@ describe('readSettings', () => {
 
     expect(readSettings()).toEqual({
       settings: {
+        theme: 'dark',
         showIcons: false,
         greyscaleIcons: true,
         disableFriction: true,
@@ -216,7 +230,7 @@ describe('readSettings', () => {
 
   it('parses valid booleans and falls back per field without requesting an initial write', () => {
     mockStorage({
-      'mw.settingsVersion.v1': '4',
+      'mw.settingsVersion.v1': '5',
       'mw.settings.v1': JSON.stringify({
         showIcons: true,
         greyscaleIcons: 'yes',
@@ -226,6 +240,7 @@ describe('readSettings', () => {
 
     expect(readSettings()).toEqual({
       settings: {
+        theme: 'dark',
         showIcons: true,
         greyscaleIcons: true,
         disableFriction: false,

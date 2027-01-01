@@ -4,15 +4,20 @@ import { Stack } from 'expo-router/js-stack';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { PropsWithChildren, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, useColorScheme } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { addListener, isNativeAvailable, refreshWindow } from '@/features/apps/launcher';
-import { WorkspaceProvider, useWorkspaceBootstrap } from '@/features/workspaces/workspace-provider';
+import {
+  WorkspaceProvider,
+  useWorkspaceBootstrap,
+  useWorkspaceSettings,
+} from '@/features/workspaces/workspace-provider';
 import { ensureGestureHandlerModule } from '@/hooks/ensure-gesture-handler';
+import { PaletteContext } from '@/hooks/use-theme';
 import { useRouteRefresh } from '@/hooks/use-route-refresh';
 
 SplashScreen.preventAutoHideAsync();
@@ -63,11 +68,20 @@ function SplashGate({ fontsReady, children }: SplashGateProps) {
 }
 
 export default function RootLayout() {
+  return (
+    <WorkspaceProvider>
+      <Navigation />
+    </WorkspaceProvider>
+  );
+}
+
+function Navigation() {
   const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
   const router = useRouter();
   const pathname = usePathname();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const { theme } = useWorkspaceSettings();
+  const palette = Colors[theme];
+  const isDark = theme !== 'light';
   const fontsReady = fontsLoaded || fontError != null;
 
   const refreshAfterReturn = useRouteRefresh(pathname, refreshWindow);
@@ -85,25 +99,24 @@ export default function RootLayout() {
   // what showed as a flash. Pin it to the app background so a screen swap is invisible.
   const navigationTheme = useMemo(() => {
     const base = isDark ? DarkTheme : DefaultTheme;
-    const background = isDark ? Colors.dark.background : Colors.light.background;
+    const background = palette.background;
     return {
       ...base,
       colors: {
         ...base.colors,
         background,
         card: background,
-        border: isDark ? Colors.dark.border : Colors.light.border,
+        border: palette.border,
       },
     };
-  }, [isDark]);
+  }, [isDark, palette]);
 
-  const contentStyle = useMemo(
-    () => ({ backgroundColor: isDark ? Colors.dark.background : Colors.light.background }),
-    [isDark]
-  );
+  const contentStyle = useMemo(() => ({ backgroundColor: palette.background }), [palette]);
 
   return (
-    <GestureHandlerRootView style={styles.root} onTouchStartCapture={refreshAfterReturn}>
+    <GestureHandlerRootView
+      style={[styles.root, contentStyle]}
+      onTouchStartCapture={refreshAfterReturn}>
       {/* Keep the bar requested visible: SystemUI suppresses conversation bubbles while the status
           bar is hidden. Opposite-tinted icons blend into the theme background, keeping it
           visually absent. */}
@@ -112,7 +125,7 @@ export default function RootLayout() {
           renders nothing until that event arrives, on every cold start and every Home press. */}
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <ThemeProvider value={navigationTheme}>
-          <WorkspaceProvider>
+          <PaletteContext.Provider value={theme}>
             <AppsProvider>
               <SplashGate fontsReady={fontsReady}>
                 <Stack
@@ -127,7 +140,7 @@ export default function RootLayout() {
                 />
               </SplashGate>
             </AppsProvider>
-          </WorkspaceProvider>
+          </PaletteContext.Provider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

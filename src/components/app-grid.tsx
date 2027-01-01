@@ -467,8 +467,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.five,
   },
   emptySetup: {
-    flex: 1,
-    justifyContent: 'center',
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.three,
   },

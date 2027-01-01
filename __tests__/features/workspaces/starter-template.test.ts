@@ -57,6 +57,33 @@ describe('starter template', () => {
     ]);
   });
 
+  it('keeps each starter workspace to five apps in alphabetical order', () => {
+    const result = buildStarterSetup([
+      ...Array.from({ length: 7 }, (_, index) =>
+        app(`com.example.social-${index + 1}`, `Social ${index + 1}`, 'social')
+      ),
+      ...Array.from({ length: 6 }, (_, index) =>
+        app(`com.example.work-${index + 1}`, `Work ${index + 1}`, 'productivity')
+      ),
+    ]);
+
+    expect(result.workspaces).toHaveLength(2);
+    expect(result.workspaces[0].appPackages).toEqual([
+      'com.example.social-1',
+      'com.example.social-2',
+      'com.example.social-3',
+      'com.example.social-4',
+      'com.example.social-5',
+    ]);
+    expect(result.workspaces[1].appPackages).toEqual([
+      'com.example.work-1',
+      'com.example.work-2',
+      'com.example.work-3',
+      'com.example.work-4',
+      'com.example.work-5',
+    ]);
+  });
+
   it('omits groups with no matching apps and excludes unmatched categories', () => {
     const result = buildStarterSetup([
       app('com.example.photos', 'Photos', 'image'),
@@ -79,9 +106,10 @@ describe('starter template', () => {
       'Entertainment',
     ]);
     expect(result.workspaces.every((workspace) => workspace.appPackages.length > 0)).toBe(true);
+    expect(result.workspaces.every((workspace) => workspace.appPackages.length <= 5)).toBe(true);
     expect(hasStarterMatches(DEMO_INSTALLED_APPS)).toBe(true);
     expect(result.workspaces[0].appPackages).toContain('com.numaspace.demo.gmail');
-    expect(result.workspaces[1].appPackages).toContain('com.numaspace.demo.notion');
+    expect(result.workspaces[1].appPackages).toContain('com.numaspace.demo.calendar');
     expect(result.workspaces[2].appPackages).toContain('com.numaspace.demo.music');
   });
 });

@@ -1,9 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { SettingsRow } from '@/components/settings-row';
-import { SettingsSection } from '@/components/settings-section';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { WorkspaceIcon } from '@/components/workspace-icon';
+import { Grid, Radii, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 type HomeEmptySetupProps = {
   onAddApps: () => void;
@@ -11,31 +11,46 @@ type HomeEmptySetupProps = {
 };
 
 export function HomeEmptySetup({ onAddApps, onNewWorkspace }: HomeEmptySetupProps) {
+  const theme = useTheme();
+  const actions = [
+    ['star', 'Add apps', 'Pin favorites', onAddApps],
+    ['folder', 'New workspace', 'Group apps', onNewWorkspace],
+  ] as const;
   return (
-    <View style={styles.container}>
-      <ThemedText type="small" themeColor="textSecondary">
-        Add apps to Home, or group them in a workspace.
-      </ThemedText>
-
-      <SettingsSection>
-        <SettingsRow
-          label="Add apps"
-          description="Pick apps for Home."
-          onPress={onAddApps}
-          divider
-        />
-        <SettingsRow
-          label="New workspace"
-          description="Group apps in a folder."
-          onPress={onNewWorkspace}
-        />
-      </SettingsSection>
+    <View style={styles.row}>
+      {actions.map(([icon, label, hint, onPress]) => (
+        <Pressable
+          key={icon}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={hint}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.tile,
+            { backgroundColor: theme.backgroundElement },
+            pressed && styles.pressed,
+          ]}>
+          <WorkspaceIcon accent icon={icon} size={Grid.folderIconSize} />
+          <View>
+            <ThemedText type="smallBold">{label}</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              {hint}
+            </ThemedText>
+          </View>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tile: {
+    flexGrow: 1,
+    flexBasis: Grid.folderTileMinWidth,
+    padding: Spacing.three,
     gap: Spacing.three,
+    borderRadius: Radii.panel,
   },
+  pressed: { opacity: 0.6 },
 });

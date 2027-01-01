@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Control, Radii, Spacing } from '@/constants/theme';
@@ -22,34 +22,31 @@ export function PrimaryButton({
   const theme = useTheme();
 
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={disabled ? undefined : onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
-      style={({ pressed }) => [
+      activeOpacity={0.55}
+      style={[
         styles.button,
         { backgroundColor: disabled ? theme.backgroundElement : theme.accent },
         style,
-        pressed && !disabled && styles.pressed,
       ]}>
       <ThemedText type="smallBold" themeColor={disabled ? 'textTertiary' : 'onAccent'}>
         {label}
       </ThemedText>
-    </Pressable>
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
     minHeight: Control.minHeight,
-    borderRadius: Radii.medium,
+    borderRadius: Radii.pill,
     paddingHorizontal: Spacing.four,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pressed: {
-    opacity: 0.55,
   },
 });

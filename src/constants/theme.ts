@@ -13,6 +13,18 @@ export const Colors = {
     onAccent: '#FFFFFF',
     scrim: 'rgba(0,0,0,0.45)',
   },
+  midnight: {
+    text: '#E1E2EB',
+    background: '#101319',
+    backgroundElement: '#1D2026',
+    backgroundSelected: '#32353B',
+    textSecondary: '#C6C5D5',
+    textTertiary: '#A6A5B5',
+    border: '#454653',
+    accent: '#BDC2FF',
+    onAccent: '#131E8C',
+    scrim: 'rgba(0,0,0,0.6)',
+  },
   dark: {
     text: '#ffffff',
     background: '#000000',
@@ -27,6 +39,7 @@ export const Colors = {
   },
 } as const;
 
+export type ThemeName = keyof typeof Colors;
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = {
@@ -65,6 +78,7 @@ export const Grid = {
   pickerIconSize: 20,
   pickerOptionSize: 48,
   batteryIconSize: 16,
+  folderTileMinWidth: 132,
   folderTileMinHeight: 88,
   rowChevronSize: 16,
 } as const;
@@ -82,5 +96,6 @@ export const Radii = {
   small: 8,
   medium: 12,
   large: 16,
+  panel: 24,
   pill: 999,
 } as const;

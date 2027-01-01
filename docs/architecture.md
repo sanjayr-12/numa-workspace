@@ -17,11 +17,11 @@ modules/numa-space/           Local Expo Module (Kotlin). The only place native 
 src/
   app/                        expo-router routes ONLY. Screens are thin — no native calls, no business logic.
   features/
-    apps/                     Installed-app index: native module wrapper, context provider, demo native-module stand-in.
+    apps/                     Installed-app index: launcher adapter, platform selection and context provider.
     workspaces/               Domain: types, persistence repository, hooks.
     challenge/                Generated arithmetic gate and its gate/modal UI.
     updates/                  Update checks, version resolution, bundled release notes.
-    demo/                     Expo Go-only fixtures and gating; unreachable in release builds.
+    preview/                  Shared simulator, fixtures, runtime detection and preview controls.
   components/                 Shared, reusable UI. Only constants and hooks. No screen-specific components.
   constants/                  Static tokens, icons, sort, launcher item keys, and release-note types/generated data.
   hooks/                      Cross-cutting hooks (theme, keyboard, gestures, app icon store).
@@ -70,7 +70,7 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 
 ## State and persistence
 
-- **Persistence** is `expo-sqlite/kv-store`, accessed only through `src/features/workspaces/repository.ts`. No other file may import the store directly.
+- **Persistence** goes through `src/features/workspaces/repository.ts`. Only its storage adapter imports `expo-sqlite/kv-store`. Metro selects `storage.web.ts` for namespaced local storage with an in-memory fallback when browser storage is blocked.
 - Storage keys are namespaced and versioned: `mw.<entity>.v1`. Bump the suffix on a breaking shape change.
 - Prefer the **synchronous** getters (`getItemSync`) for anything needed to paint the first frame. A launcher must never show an empty grid while awaiting storage.
 - **Workspace app identity is the package name**, never a `ComponentName`. A workspace must survive an app update that moves its launcher activity. Resolve the activity at launch time.
@@ -81,7 +81,8 @@ Never import a route file from anywhere. Routes are entry points, not modules.
 - Home apps (`mw.homeApps.v1`, sort `mw.homeSort.v1`) and workspace folders (`mw.workspaces.v1`, grid sort `mw.homeWorkspaceSort.v1`) are stored separately; each workspace carries a monochrome `WorkspaceIconId` defaulting to `folder` and a `SortOrder` defaulting to `custom` (dragging an item switches back to `custom`). Reordering merges the visible order into the persisted array so keys hidden by temporary unavailability keep their slots, and shortcut pruning stays scoped to intentional removals; workspace reorders reject duplicate IDs.
 - The last successful installed-app scan is cached under `mw.installedApps.v1` in `repository.ts`. Each entry may carry an optional `applicationCategory` mapped from Android's `ApplicationInfo.category` on API 26+; legacy snapshots without it remain valid, and refreshed scans replace them when only the category changed. `AppsProvider` reads the snapshot synchronously for the first frame and writes only non-empty results; an empty or failed scan must never clear the snapshot or hide the user's apps. Overlapping scans use a monotonic request generation so older results cannot overwrite newer ones, and backgrounded full refreshes remain distinct from partial package invalidations.
 - First-run completion lives under `mw.setup.v1`. An explicit boolean wins; if the key is absent, any saved Home or workspace layout key marks setup complete so upgrades do not replay onboarding, while a virgin install reads incomplete. The provider exposes `setupComplete` through bootstrap. `completeManualSetup` changes only that flag; `applySetup` validates a complete layout snapshot (unique keys and workspace IDs, trimmed non-empty names, valid icons and sorts) and replaces Home, workspaces, sort orders, shortcut metadata, and setup state in one reducer transition. Persistence stays in the provider effect and writes only changed slices.
-- Expo Go follows the regular first-run flow. The legacy `mw.demoInitialized.v1` marker preserves onboarding for existing previews. Only **Reset demo data** loads the sample layout. Demo clear/reset actions guard on `isDemoMode`, use the same atomic layout replacement, and no-op outside Expo Go.
+- `apps/launcher.ts` consumes one typed launcher contract. Metro selects `launcher-runtime.web.ts` for browsers. The native adapter selects Kotlin or the Expo Go simulator. Add simulated methods in `preview/simulator.ts`, sample data in `preview/fixtures.ts`, and contributor tools in `preview/components/`. The simulator uses `expo-asset` for bundled icon URLs. Keep platform checks out of the fixtures.
+- Web and Expo Go follow the regular first-run flow. The legacy `mw.demoInitialized.v1` marker preserves onboarding for existing previews. Only **Reset demo data** loads the sample layout. Demo clear/reset actions guard on `isDemoMode`, use the same atomic layout replacement, and no-op outside preview mode.
 - The first-run and preview screens live under `src/features/workspaces/`; `/starter` is a thin route with a setup-complete redirect. The searchable installed-app checklist is a controlled `src/components/installed-app-list.tsx` shared by `/picker` and starter editors, keeping selection and persistence with each owning screen and honoring the component layering rule.
 
 ## Routing

@@ -14,7 +14,7 @@ jest.mock('expo-linking', () => ({
   openURL: jest.fn(async () => true),
 }));
 
-jest.mock('@/features/demo/demo', () => ({
+jest.mock('@/features/preview/environment', () => ({
   isDemoMode: false,
 }));
 

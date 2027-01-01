@@ -24,7 +24,7 @@ import {
   useWorkspaceFolders,
 } from '@/features/workspaces/workspace-provider';
 
-jest.mock('@/features/demo/demo', () => ({ isDemoMode: true }));
+jest.mock('@/features/preview/environment', () => ({ isDemoMode: true }));
 
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),

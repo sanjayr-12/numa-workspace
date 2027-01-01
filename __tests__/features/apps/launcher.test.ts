@@ -4,7 +4,7 @@ import type { InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.typ
 
 const mockGetInstalledApps = jest.fn<Promise<InstalledApp[]>, []>();
 
-jest.mock('@/features/demo/demo', () => ({
+jest.mock('@/features/preview/environment', () => ({
   isDemoMode: false,
 }));
 

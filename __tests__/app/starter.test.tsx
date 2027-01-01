@@ -17,7 +17,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
 }));
 
-jest.mock('@/features/demo/demo', () => ({ isDemoMode: false }));
+jest.mock('@/features/preview/environment', () => ({ isDemoMode: false }));
 
 jest.mock('@/features/workspaces/workspace-provider', () => ({
   useWorkspaceBootstrap: () => ({ setupComplete: mockSetupComplete }),

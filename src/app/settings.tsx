@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { backOrHome } from '@/features/preview/navigation';
 import { ChallengeModal } from '@/features/challenge/components/challenge-modal';
 import { ReleaseNotesModal } from '@/components/release-notes-modal';
 import { Screen, ScreenHeader } from '@/components/screen';
@@ -18,7 +19,7 @@ import {
   refreshLauncherStatus,
   requestDefaultLauncher,
 } from '@/features/apps/launcher';
-import { isDemoMode } from '@/features/demo/demo';
+import { isDemoMode } from '@/features/preview/environment';
 import { ThemePicker } from '@/features/workspaces/components/theme-picker';
 import { getAppVersion } from '@/features/updates/app-version';
 import { getReleaseNotes } from '@/features/updates/release-notes';
@@ -91,7 +92,7 @@ export default function SettingsScreen() {
   const homeStatus = isDemoMode
     ? isDefault
       ? 'Default in this preview only.'
-      : 'Try the default Home experience in Expo Go.'
+      : 'Try the default Home experience in this preview.'
     : isDefault
       ? 'This app is your default home screen.'
       : isStale
@@ -108,7 +109,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Settings" actionLabel="Done" onAction={() => router.back()} />
+      <ScreenHeader title="Settings" actionLabel="Done" onAction={() => backOrHome(router)} />
 
       <ThemedScrollView
         scrollbarInsetBottom={insets.bottom}

@@ -1,31 +1,10 @@
-import { isRunningInExpoGo } from 'expo';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { Image } from 'react-native';
-
-import { DEFAULT_SORT_ORDER, type SortOrder } from '@/constants/sort';
-import {
-  getWorkspaceIconOption,
-  WORKSPACE_ICONS,
-  type WorkspaceIconId,
-} from '@/constants/workspace-icons';
-import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
+import { DEFAULT_SORT_ORDER } from '@/constants/sort';
+import type { Workspace } from '@/features/workspaces/types';
 import type {
   AppCategory,
   AppShortcut,
   InstalledApp,
 } from '@modules/numa-space/src/WorkspaceLauncher.types';
-
-/**
- * Expo Go contains no Kotlin module, so the launcher has no apps to show. These fixtures stand in for
- * the device only in that case. `isRunningInExpoGo()` is Expo's direct container check (`StoreClient`
- * is kept as a fallback in case an older or customized client omits the module), and checking
- * `WorkspaceLauncherModule == null` ensures a dev client or native build never enters demo mode.
- * `__DEV__` is first so a release build folds the branch away.
- */
-const isExpoGoClient =
-  isRunningInExpoGo() || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-
-export const isDemoMode = __DEV__ && isExpoGoClient && WorkspaceLauncherModule == null;
 
 const PACKAGE_PREFIX = 'com.numaspace.demo.';
 
@@ -93,17 +72,8 @@ export const DEMO_HOME_APPS: readonly string[] = [
   'photos',
 ].map(demoPackage);
 
-export type DemoWorkspace = {
-  id: string;
-  name: string;
-  icon: WorkspaceIconId;
-  sortOrder: SortOrder;
-  appPackages: string[];
-  createdAt: number;
-};
-
 // Five folders puts Home in the three-column layout, which is the state that needs eyeballing most.
-export const DEMO_WORKSPACES: readonly DemoWorkspace[] = [
+export const DEMO_WORKSPACES: readonly Workspace[] = [
   {
     id: 'demo-work',
     name: 'Work',
@@ -157,33 +127,3 @@ export const DEMO_SHORTCUTS: Record<string, AppShortcut[]> = {
     { id: 'slack-new-message', packageName: demoPackage('slack'), label: 'New message' },
   ],
 };
-
-// Real app icons belong to the device, so demo rows borrow the bundled monochrome glyphs. That still
-// exercises the icon store, the 28px row layout, and the greyscale variant split. Resolved lazily on
-// demand in demo mode so module evaluation never triggers early native asset calls.
-let iconUriByPackage: Map<string, string> | null = null;
-
-function resolveDemoIconUris(): Map<string, string> {
-  const resolved = new Map<string, string>();
-  if (!isDemoMode || typeof Image.resolveAssetSource !== 'function') {
-    return resolved;
-  }
-
-  for (const [index, app] of DEMO_INSTALLED_APPS.entries()) {
-    const option = getWorkspaceIconOption(WORKSPACE_ICONS[index % WORKSPACE_ICONS.length]?.id);
-    try {
-      const uri = Image.resolveAssetSource(option.source as number)?.uri;
-      if (uri) {
-        resolved.set(app.packageName, uri);
-      }
-    } catch {
-      // Skip unresolvable assets rather than failing the preview.
-    }
-  }
-  return resolved;
-}
-
-export function demoIconUri(packageName: string): string | null {
-  iconUriByPackage ??= resolveDemoIconUris();
-  return iconUriByPackage.get(packageName) ?? null;
-}

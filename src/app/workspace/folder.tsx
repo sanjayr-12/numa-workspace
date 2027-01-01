@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { backOrHome } from '@/features/preview/navigation';
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
 import { ArrangeAppList } from '@/components/arrange-app-list';
@@ -197,7 +198,7 @@ export default function WorkspaceFolderScreen() {
 
   const goBack = useCallback(() => {
     clearFolderMenu();
-    router.back();
+    backOrHome(router);
   }, [clearFolderMenu, router]);
 
   const openPicker = useCallback(() => {

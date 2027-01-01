@@ -82,9 +82,25 @@ adb -s 127.0.0.1:<port> shell input swipe 650 900 80 900 300
 
 Use the emulator tunnel for raw input/gesture checks and force-stop/relaunch persistence checks (`adb shell am force-stop com.numaspace.launcher`).
 
+## Contributor previews
+
+After `pnpm install`, use `pnpm run app:web` for a localhost browser preview or `pnpm run app:expo`
+for Expo Go. Run one at a time or pass a separate `--port`. On desktop, the browser preview wraps
+a 400 × 844 phone shell (scaled to fit the viewport) with status-bar and gesture-pill chrome
+outside the app area, and moves **Home**, **All apps**, **Options**, and **Back** into
+an external control rail (or a compact bar below the frame on smaller windows). Drag left or right
+across the screen with a mouse to switch between Home and All apps. Resize below 440 to check
+narrow layouts. Test both onboarding paths, switch theme, add apps, and reload at the same origin
+to check persistence. Blocked browser storage lasts only for the current page.
+
+Both previews simulate the installed catalog, shortcuts, battery and default Home role. Launch
+actions return without opening apps. Use a native device to validate Android lifecycle recovery,
+system gestures, the Home role, real icons and OTA updates. Jest tests still live in `__tests__/`
+and mirror the source tree, including `features/preview/`.
+
 ## Expo Go demo flow on Limrun
 
-Expo Go runs the same UI against demo fixtures and enables the Expo-only Options controls. This is where to verify starter-template generation when the cloud emulator's installed apps lack category metadata.
+Expo Go runs the same UI against demo fixtures and enables the shared preview controls. This is where to verify starter-template generation when the cloud emulator's installed apps lack category metadata.
 
 1. Install the SDK 58 Expo Go APK on the emulator. On an existing emulator whose role lacks catalog read access, fetch the signed URL without printing it and install by URL:
 
@@ -97,7 +113,7 @@ Expo Go runs the same UI against demo fixtures and enables the Expo-only Options
 2. Stop the dev-client server, then start the Expo Go server:
 
    ```bash
-   pnpm exec expo start --go --port 8081 --localhost
+   pnpm run app:expo --port 8081 --localhost
    npx -y lim android open-url 'exp://127.0.0.1:8081' --id <android-instance-id>
    ```
 
@@ -114,7 +130,7 @@ Expo Go runs the same UI against demo fixtures and enables the Expo-only Options
 - Saving one Home app or one workspace hides both helpers immediately.
 - Workspace creation asks for a name/icon, opens the folder, allows adding an app, and lists it in Options with the app count.
 - Force-stop/reopen preserves Home apps, workspaces, and setup completion.
-- Expo Go only: clear survives reload; reset restores fixtures; starter review edits remain local until apply; applied layout replaces demo data and survives restart.
+- Web and Expo Go: clear survives reload; reset restores fixtures; starter review edits remain local until apply; applied layout replaces demo data and survives restart.
 - Options copy describes a workspace as a folder shown on Home; Settings heading is `CHANGE HOME SCREEN`.
 
 ## Cleanup

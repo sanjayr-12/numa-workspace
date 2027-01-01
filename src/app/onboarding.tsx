@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { isDemoMode } from '@/features/demo/demo';
+import { isDemoMode } from '@/features/preview/environment';
 import { Welcome } from '@/features/workspaces/components/welcome';
 import {
   useWorkspaceActions,

@@ -1,14 +1,15 @@
+import { Platform } from 'react-native';
 import { SettingsRow } from '@/components/settings-row';
 import { SettingsSection } from '@/components/settings-section';
-import { isDemoMode } from '@/features/demo/demo';
+import { isDemoMode } from '@/features/preview/environment';
 import { useWorkspaceActions } from '@/features/workspaces/workspace-provider';
 
-type ExpoDemoOptionsProps = {
+type PreviewOptionsProps = {
   onGoHome: () => void;
   onPreviewFirstRun: () => void;
 };
 
-export function ExpoDemoOptions({ onGoHome, onPreviewFirstRun }: ExpoDemoOptionsProps) {
+export function PreviewOptions({ onGoHome, onPreviewFirstRun }: PreviewOptionsProps) {
   const { clearDemoLayout, resetDemoLayout } = useWorkspaceActions();
 
   if (!isDemoMode) {
@@ -16,7 +17,7 @@ export function ExpoDemoOptions({ onGoHome, onPreviewFirstRun }: ExpoDemoOptions
   }
 
   return (
-    <SettingsSection title="EXPO GO PREVIEW">
+    <SettingsSection title={Platform.OS === 'web' ? 'WEB PREVIEW' : 'EXPO GO PREVIEW'}>
       <SettingsRow
         label="Clear Home and workspaces"
         description="Preview the empty Home screen. Demo apps stay available."

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { backOrHome } from '@/features/preview/navigation';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
@@ -43,7 +44,11 @@ export default function NewWorkspaceScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="New workspace" actionLabel="Cancel" onAction={() => router.back()} />
+      <ScreenHeader
+        title="New workspace"
+        actionLabel="Cancel"
+        onAction={() => backOrHome(router)}
+      />
 
       <ThemedScrollView
         keyboardShouldPersistTaps="always"

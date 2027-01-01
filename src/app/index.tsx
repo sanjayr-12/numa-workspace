@@ -8,7 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
+  Platform,
   View,
   type GestureResponderEvent,
   type NativeScrollEvent,
@@ -17,6 +17,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { usePageWidth } from '@/features/preview/components/preview-frame';
+import { usePreviewHomeRegistration } from '@/features/preview/preview-context';
+import { useWebPagerDrag } from '@/features/preview/use-web-pager-drag';
 import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
@@ -85,7 +88,7 @@ export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
-  const { width } = useWindowDimensions();
+  const width = usePageWidth();
 
   const { homeApps, homeSortOrder, homeWorkspaceSortOrder } = useWorkspaceHome();
   const workspaces = useWorkspaceFolders();
@@ -173,7 +176,10 @@ export default function WorkspaceHomeScreen() {
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const appStateRef = useRef(AppState.currentState);
 
-  const pageStyle = useMemo(() => ({ width }), [width]);
+  const pageStyle = useMemo(
+    () => (Platform.OS === 'web' ? ({ width, height: '100%' } as const) : { width }),
+    [width]
+  );
 
   const clearResetTimer = useCallback(() => {
     if (resetTimerRef.current !== null) {
@@ -354,7 +360,7 @@ export default function WorkspaceHomeScreen() {
       setIsHomeFocused(true);
       syncStatus();
       exitEditMode();
-      if (pageRef.current !== 0) {
+      if (pageRef.current !== 0 || Platform.OS === 'web') {
         goToWorkspace(false);
       } else {
         clearHomeMenu();
@@ -633,11 +639,49 @@ export default function WorkspaceHomeScreen() {
     [clearHomeMenu, exitEditMode, resetGate, width]
   );
 
+  const goToAllApps = useCallback(() => {
+    clearResetTimer();
+    clearHomeMenu();
+    setHomeSortVisible(false);
+    exitEditMode();
+    pagerRef.current?.scrollTo({ x: width, animated: true });
+    pageRef.current = 1;
+    setPage(1);
+  }, [clearHomeMenu, clearResetTimer, exitEditMode, width]);
+
+  const handleSnapPage = useCallback(
+    (nextPage: 0 | 1) => {
+      if (nextPage === pageRef.current) return;
+      pageRef.current = nextPage;
+      setPage(nextPage);
+      if (nextPage === 0) {
+        Keyboard.dismiss();
+        resetGate();
+      }
+    },
+    [resetGate]
+  );
+
+  const pagerContainerRef = useWebPagerDrag({
+    pagerRef,
+    width,
+    pageRef,
+    enabled: !isEditing && !isDraggingHomeApps && !isDraggingWorkspaces,
+    onSnapPage: handleSnapPage,
+  });
+
   const handleSwipeUpSearch = useCallback(() => {
     clearHomeMenu();
     exitEditMode();
     void openSearch();
   }, [clearHomeMenu, exitEditMode]);
+
+  const handlePreviewHome = useCallback(() => goToWorkspace(true), [goToWorkspace]);
+  usePreviewHomeRegistration({
+    page,
+    goHome: handlePreviewHome,
+    goApps: goToAllApps,
+  });
 
   const handleOpenClock = useCallback(() => {
     clearHomeMenu();
@@ -708,183 +752,191 @@ export default function WorkspaceHomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <ScrollView
-        ref={pagerRef}
-        testID="home-pager"
-        horizontal
-        pagingEnabled
-        scrollEnabled={!isEditing && !isDraggingHomeApps && !isDraggingWorkspaces}
-        showsHorizontalScrollIndicator={false}
-        bounces={false}
-        decelerationRate="fast"
-        keyboardShouldPersistTaps="always"
-        onMomentumScrollEnd={handlePageSettled}
-        style={styles.pager}>
-        <View style={pageStyle}>
-          <Screen>
-            <ScreenHeader
-              title="Clock"
-              titleElement={clockTitle}
-              trailing={batteryTrailing}
-              actionLabel={isEditing ? 'Done' : undefined}
-              actionIcon={canSortHome ? UI_ICONS.sort : undefined}
-              onAction={isEditing ? exitEditMode : canSortHome ? openHomeSort : undefined}
-              actionAccessibilityLabel={isEditing ? 'Done rearranging' : 'Sort or arrange home'}
-            />
-
-            {update ? (
-              <Pressable
-                onPress={() => {
-                  void (update.kind === 'ota' ? restart() : download());
-                }}
-                disabled={update.kind === 'ota' && updateBusy}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  update.kind === 'ota'
-                    ? updateBusy
-                      ? 'Applying update, please wait'
-                      : 'Restart to apply the new version'
-                    : `Download version ${update.version ?? ''} APK`
-                }
-                accessibilityState={{
-                  busy: update.kind === 'ota' && updateBusy,
-                  disabled: update.kind === 'ota' && updateBusy,
-                }}
-                style={({ pressed }) => [
-                  styles.banner,
-                  styles.updateBanner,
-                  pressed && !updateBusy && styles.pressed,
-                ]}>
-                <ThemedText
-                  type="small"
-                  themeColor="textSecondary"
-                  numberOfLines={1}
-                  style={styles.updateText}>
-                  {update.kind === 'ota'
-                    ? updateBusy
-                      ? isRestarting
-                        ? 'Restarting to apply update…'
-                        : isDownloading
-                          ? updateProgress !== null && updateProgress > 0
-                            ? `Downloading update… ${updateProgress}%`
-                            : 'Downloading update…'
-                          : 'Applying update…'
-                      : update.version
-                        ? `Version ${update.version} is ready`
-                        : 'A new version is ready'
-                    : `Version ${update.version} is available`}
-                </ThemedText>
-                {update.kind === 'ota' && updateBusy ? (
-                  <ActivityIndicator size="small" color={theme.textSecondary} />
-                ) : (
-                  <ThemedText type="small" themeColor="text">
-                    {update.kind === 'ota' ? 'Restart' : 'Download'}
-                  </ThemedText>
-                )}
-              </Pressable>
-            ) : null}
-
-            {isNativeAvailable && !launcherStatus.isDefault && !isEditing && !promptDismissed ? (
-              <HomePrompt
-                stale={launcherStatus.isStale}
-                refresh={syncStatus}
-                onDismiss={() => setPromptDismissed(true)}
+      <View ref={pagerContainerRef} style={styles.pager}>
+        <ScrollView
+          ref={pagerRef}
+          testID="home-pager"
+          horizontal
+          pagingEnabled
+          scrollEnabled={!isEditing && !isDraggingHomeApps && !isDraggingWorkspaces}
+          showsHorizontalScrollIndicator={false}
+          bounces={false}
+          decelerationRate="fast"
+          keyboardShouldPersistTaps="always"
+          scrollEventThrottle={Platform.OS === 'web' ? 16 : undefined}
+          onScroll={Platform.OS === 'web' ? handlePageSettled : undefined}
+          onMomentumScrollEnd={handlePageSettled}
+          style={styles.pager}>
+          <View style={pageStyle}>
+            <Screen>
+              <ScreenHeader
+                title="Clock"
+                titleElement={clockTitle}
+                trailing={batteryTrailing}
+                actionLabel={isEditing ? 'Done' : undefined}
+                actionIcon={canSortHome ? UI_ICONS.sort : undefined}
+                onAction={isEditing ? exitEditMode : canSortHome ? openHomeSort : undefined}
+                actionAccessibilityLabel={isEditing ? 'Done rearranging' : 'Sort or arrange home'}
               />
-            ) : null}
 
-            {!isNativeAvailable ? (
-              <View style={styles.banner}>
-                <ThemedText type="small" themeColor="textTertiary">
-                  App list unavailable in Expo Go. Use a development build.
-                </ThemedText>
+              {update ? (
+                <Pressable
+                  onPress={() => {
+                    void (update.kind === 'ota' ? restart() : download());
+                  }}
+                  disabled={update.kind === 'ota' && updateBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    update.kind === 'ota'
+                      ? updateBusy
+                        ? 'Applying update, please wait'
+                        : 'Restart to apply the new version'
+                      : `Download version ${update.version ?? ''} APK`
+                  }
+                  accessibilityState={{
+                    busy: update.kind === 'ota' && updateBusy,
+                    disabled: update.kind === 'ota' && updateBusy,
+                  }}
+                  style={({ pressed }) => [
+                    styles.banner,
+                    styles.updateBanner,
+                    pressed && !updateBusy && styles.pressed,
+                  ]}>
+                  <ThemedText
+                    type="small"
+                    themeColor="textSecondary"
+                    numberOfLines={1}
+                    style={styles.updateText}>
+                    {update.kind === 'ota'
+                      ? updateBusy
+                        ? isRestarting
+                          ? 'Restarting to apply update…'
+                          : isDownloading
+                            ? updateProgress !== null && updateProgress > 0
+                              ? `Downloading update… ${updateProgress}%`
+                              : 'Downloading update…'
+                            : 'Applying update…'
+                        : update.version
+                          ? `Version ${update.version} is ready`
+                          : 'A new version is ready'
+                      : `Version ${update.version} is available`}
+                  </ThemedText>
+                  {update.kind === 'ota' && updateBusy ? (
+                    <ActivityIndicator size="small" color={theme.textSecondary} />
+                  ) : (
+                    <ThemedText type="small" themeColor="text">
+                      {update.kind === 'ota' ? 'Restart' : 'Download'}
+                    </ThemedText>
+                  )}
+                </Pressable>
+              ) : null}
+
+              {isNativeAvailable && !launcherStatus.isDefault && !isEditing && !promptDismissed ? (
+                <HomePrompt
+                  stale={launcherStatus.isStale}
+                  refresh={syncStatus}
+                  onDismiss={() => setPromptDismissed(true)}
+                />
+              ) : null}
+
+              {!isNativeAvailable ? (
+                <View style={styles.banner}>
+                  <ThemedText type="small" themeColor="textTertiary">
+                    App list unavailable in Expo Go. Use a development build.
+                  </ThemedText>
+                </View>
+              ) : null}
+
+              <View style={styles.list}>
+                {isEditing ? (
+                  <HomeArrangeView
+                    workspaces={workspaceTiles}
+                    workspaceSize={workspaceGridSize}
+                    apps={homeItems}
+                    showIcons={settings.showIcons}
+                    onReorderWorkspaces={reorderWorkspaces}
+                    onReorderApps={reorderHomeApps}
+                    onWorkspaceDragActiveChange={setIsDraggingWorkspaces}
+                    onAppDragActiveChange={setIsDraggingHomeApps}
+                    shake={shake}
+                  />
+                ) : (
+                  <AppGrid
+                    items={homeItems}
+                    showIcons={settings.showIcons}
+                    onPressItem={handleLaunchHomeApp}
+                    onLongPressItem={handleLongPressHomeApp}
+                    onEnterEditMode={enterEditMode}
+                    interactivePressRef={interactivePressRef}
+                    activeMenuItemId={homeMenuItemId}
+                    onPressMenu={openHomeActions}
+                    emptyMessage={
+                      workspaceTiles.length > 0
+                        ? 'No home apps yet. Tap to add.'
+                        : 'No apps yet. Tap to add.'
+                    }
+                    onPressEmpty={openHomePicker}
+                    emptyContent={
+                      setupComplete && homeApps.length === 0 && workspaces.length === 0 ? (
+                        <HomeEmptySetup
+                          onAddApps={openHomePicker}
+                          onNewWorkspace={openNewWorkspace}
+                        />
+                      ) : undefined
+                    }
+                    onSwipeUp={handleSwipeUpSearch}
+                    header={folderHeader}
+                    headerHeight={folderHeaderHeight}
+                  />
+                )}
               </View>
-            ) : null}
 
-            <View style={styles.list}>
-              {isEditing ? (
-                <HomeArrangeView
-                  workspaces={workspaceTiles}
-                  workspaceSize={workspaceGridSize}
-                  apps={homeItems}
-                  showIcons={settings.showIcons}
-                  onReorderWorkspaces={reorderWorkspaces}
-                  onReorderApps={reorderHomeApps}
-                  onWorkspaceDragActiveChange={setIsDraggingWorkspaces}
-                  onAppDragActiveChange={setIsDraggingHomeApps}
-                  shake={shake}
+              {!isEditing && !launcherStatus.isDefault ? (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.gestures}>
+                  Swipe left for All apps · Swipe up to search
+                </ThemedText>
+              ) : null}
+              <View
+                {...footerSwipeUpHandlers}
+                style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
+                <QuickAction
+                  label="Phone"
+                  accessibilityLabel="Open the phone"
+                  onPress={openDialer}
+                />
+                <QuickAction
+                  label="Camera"
+                  accessibilityLabel="Open the camera"
+                  onPress={openCamera}
+                />
+              </View>
+            </Screen>
+          </View>
+
+          <View style={pageStyle}>
+            <Screen>
+              <ScreenHeader
+                title="All apps"
+                actionLabel="Options"
+                onAction={openOptions}
+                actionAccessibilityLabel="Open options"
+              />
+
+              {settings.disableFriction || allAppsUnlocked ? (
+                <AllAppsPanel
+                  items={apps}
+                  onPressApp={handleLaunchInstalledApp}
+                  activeMenuPackage={allAppsMenuItemId}
+                  onLongPressApp={handleLongPressInstalledApp}
+                  onPressAppMenu={openAllAppsActions}
                 />
               ) : (
-                <AppGrid
-                  items={homeItems}
-                  showIcons={settings.showIcons}
-                  onPressItem={handleLaunchHomeApp}
-                  onLongPressItem={handleLongPressHomeApp}
-                  onEnterEditMode={enterEditMode}
-                  interactivePressRef={interactivePressRef}
-                  activeMenuItemId={homeMenuItemId}
-                  onPressMenu={openHomeActions}
-                  emptyMessage={
-                    workspaceTiles.length > 0
-                      ? 'No home apps yet. Tap to add.'
-                      : 'No apps yet. Tap to add.'
-                  }
-                  onPressEmpty={openHomePicker}
-                  emptyContent={
-                    setupComplete && homeApps.length === 0 && workspaces.length === 0 ? (
-                      <HomeEmptySetup
-                        onAddApps={openHomePicker}
-                        onNewWorkspace={openNewWorkspace}
-                      />
-                    ) : undefined
-                  }
-                  onSwipeUp={handleSwipeUpSearch}
-                  header={folderHeader}
-                  headerHeight={folderHeaderHeight}
-                />
+                <ChallengeGate key={gateResetKey} onSolved={handleGateSolved} />
               )}
-            </View>
-
-            {!isEditing && !launcherStatus.isDefault ? (
-              <ThemedText type="small" themeColor="textSecondary" style={styles.gestures}>
-                Swipe left for All apps · Swipe up to search
-              </ThemedText>
-            ) : null}
-            <View
-              {...footerSwipeUpHandlers}
-              style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
-              <QuickAction label="Phone" accessibilityLabel="Open the phone" onPress={openDialer} />
-              <QuickAction
-                label="Camera"
-                accessibilityLabel="Open the camera"
-                onPress={openCamera}
-              />
-            </View>
-          </Screen>
-        </View>
-
-        <View style={pageStyle}>
-          <Screen>
-            <ScreenHeader
-              title="All apps"
-              actionLabel="Options"
-              onAction={openOptions}
-              actionAccessibilityLabel="Open options"
-            />
-
-            {settings.disableFriction || allAppsUnlocked ? (
-              <AllAppsPanel
-                items={apps}
-                onPressApp={handleLaunchInstalledApp}
-                activeMenuPackage={allAppsMenuItemId}
-                onLongPressApp={handleLongPressInstalledApp}
-                onPressAppMenu={openAllAppsActions}
-              />
-            ) : (
-              <ChallengeGate key={gateResetKey} onSolved={handleGateSolved} />
-            )}
-          </Screen>
-        </View>
-      </ScrollView>
+            </Screen>
+          </View>
+        </ScrollView>
+      </View>
 
       {homeSortVisible ? (
         <SortSheet

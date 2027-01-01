@@ -27,7 +27,7 @@ import {
   useWorkspaceShortcutItems,
 } from '@/features/workspaces/workspace-provider';
 
-jest.mock('@/features/demo/demo', () => ({ isDemoMode: false }));
+jest.mock('@/features/preview/environment', () => ({ isDemoMode: false }));
 
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),

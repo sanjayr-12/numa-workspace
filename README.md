@@ -28,12 +28,20 @@ Android installer asks you to update. Numa Space never requests the install-pack
 
 - Node 22+
 - pnpm 12+
-- JDK 17
-- Android SDK (for local builds)
+- JDK 17 and Android SDK for local native builds only
 
-Expo Go cannot load the local Kotlin module, so in Expo Go the full UI runs against demo fixtures —
-dummy installed apps, workspaces, and home apps — which is enough to preview screens and flows. Real
-app discovery, icons, and launch intents need a development build.
+## Preview the app
+
+Run `pnpm install`, then choose a preview. Neither requires an Android build.
+
+| Command             | Preview                                                                     |
+| ------------------- | --------------------------------------------------------------------------- |
+| `pnpm run app:web`  | Open the local URL in a browser for a phone-sized view with mouse controls. |
+| `pnpm run app:expo` | Scan the QR code with Expo Go for touch testing.                            |
+
+Both run the real screens with simulated apps. Complete setup, then open **Options → Reset demo data**
+for a populated Home, or **Preview first-run setup** to replay onboarding. Web and Expo Go keep
+separate layouts. App launches are simulated. Use Android for real intents, installed apps and launcher behavior.
 
 ## Development
 

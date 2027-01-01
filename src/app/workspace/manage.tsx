@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { backOrHome } from '@/features/preview/navigation';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
 import { ThemedText } from '@/components/themed-text';
@@ -51,7 +52,11 @@ export default function ManageWorkspaceScreen() {
   if (!workspace) {
     return (
       <Screen>
-        <ScreenHeader title="Edit workspace" actionLabel="Cancel" onAction={() => router.back()} />
+        <ScreenHeader
+          title="Edit workspace"
+          actionLabel="Cancel"
+          onAction={() => backOrHome(router)}
+        />
         <View style={styles.content}>
           <ThemedText type="small" themeColor="textTertiary">
             This workspace no longer exists.
@@ -68,7 +73,7 @@ export default function ManageWorkspaceScreen() {
     if (canSave) {
       updateWorkspace(workspace.id, { name: trimmed, icon });
     }
-    router.back();
+    backOrHome(router);
   };
 
   const removeUnavailable = () => {
@@ -94,7 +99,11 @@ export default function ManageWorkspaceScreen() {
 
   return (
     <Screen>
-      <ScreenHeader title="Edit workspace" actionLabel="Cancel" onAction={() => router.back()} />
+      <ScreenHeader
+        title="Edit workspace"
+        actionLabel="Cancel"
+        onAction={() => backOrHome(router)}
+      />
 
       <ThemedScrollView
         keyboardShouldPersistTaps="always"

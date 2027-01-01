@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Animated, AppState, StyleSheet, View } from 'react-native';
+import { Platform, Animated, AppState, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,7 +26,11 @@ export function Welcome({ configured, returning, onContinue }: WelcomeProps) {
   useFocusEffect(
     useCallback(() => {
       if (ready) return;
-      const fade = Animated.timing(opacity, { toValue: 1, duration: 650, useNativeDriver: true });
+      const fade = Animated.timing(opacity, {
+        toValue: 1,
+        duration: 650,
+        useNativeDriver: Platform.OS !== 'web',
+      });
       let focused = true;
 
       if (AppState.currentState !== 'active') {

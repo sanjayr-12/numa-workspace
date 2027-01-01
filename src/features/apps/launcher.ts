@@ -1,31 +1,16 @@
-import { isDemoMode } from '@/features/demo/demo';
-import WorkspaceClockView from '@modules/numa-space/src/WorkspaceClockView';
-import WorkspaceLauncherModule from '@modules/numa-space/src/WorkspaceLauncherModule';
 import type {
   AppShortcut,
   BatteryStatus,
   InstalledApp,
   LauncherStatus,
   WorkspaceLauncherModuleEvents,
-  WorkspaceLauncherNativeModule,
 } from '@modules/numa-space/src/WorkspaceLauncher.types';
 
-import { createDemoLauncherModule } from './demo-module';
+import { launcherModule as module } from './launcher-runtime';
 
+export { NativeClockView } from './launcher-runtime';
 export type { AppShortcut, BatteryStatus, InstalledApp, LauncherStatus };
-
-/**
- * The Kotlin module only exists in a development or release build. In Expo Go the demo module stands
- * in (see `features/demo/demo.ts`); `isDemoMode` already requires the native module to be missing, so a
- * dev client always gets the real one. Every call below degrades to a safe no-op when there is no
- * module, so the UI can render an honest state instead of crashing during the import graph.
- */
-const module: WorkspaceLauncherNativeModule | null = isDemoMode
-  ? createDemoLauncherModule()
-  : WorkspaceLauncherModule;
-
 export const isNativeAvailable = module !== null;
-export const NativeClockView = isDemoMode ? null : WorkspaceClockView;
 
 // Read on every Home press. Serving the last known value synchronously lets the banner paint
 // immediately; the async refresh catches up a frame later.

@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { backOrHome } from '@/features/preview/navigation';
 import { InstalledAppList } from '@/components/installed-app-list';
 import { Screen, ScreenHeader } from '@/components/screen';
 import { parseShortcutItemKey } from '@/constants/launcher-items';
@@ -51,7 +52,7 @@ export default function PickerScreen() {
 
   const confirm = useCallback(() => {
     if (params.workspaceId && !workspace) {
-      router.back();
+      backOrHome(router);
       return;
     }
 
@@ -63,14 +64,14 @@ export default function PickerScreen() {
     } else {
       setHomeApps(nextPackages);
     }
-    router.back();
+    backOrHome(router);
   }, [params.workspaceId, router, selected, setHomeApps, setWorkspaceApps, workspace]);
 
   return (
     <Screen>
       <ScreenHeader
         title={workspace ? workspace.name : 'Add apps'}
-        onBack={() => router.back()}
+        onBack={() => backOrHome(router)}
         backAccessibilityLabel="Go back"
         actionLabel={selectedAppCount === 0 ? 'Done' : `Add ${selectedAppCount}`}
         onAction={confirm}

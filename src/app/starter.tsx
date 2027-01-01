@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
-import { isDemoMode } from '@/features/demo/demo';
+import { isDemoMode } from '@/features/preview/environment';
 import { StarterSetup } from '@/features/workspaces/components/starter-setup';
 import { useWorkspaceBootstrap } from '@/features/workspaces/workspace-provider';
 

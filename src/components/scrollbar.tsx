@@ -1,5 +1,12 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Animated, PanResponder, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Platform,
+  Animated,
+  PanResponder,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 
 import { Radii, ScrollbarMetrics } from '@/constants/theme';
 import { useLatest } from '@/hooks/use-latest';
@@ -44,7 +51,7 @@ export function useScrollbar(scrollToOffset: (offset: number) => void, insets?: 
   const handleScroll = useMemo(
     () =>
       Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     [scrollY]
   );

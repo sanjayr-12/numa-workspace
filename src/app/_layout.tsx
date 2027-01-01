@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { Colors, Fonts } from '@/constants/theme';
+import { PreviewFrame } from '@/features/preview/components/preview-frame';
 import { AppsProvider, useApps } from '@/features/apps/apps-provider';
 import { addListener, isNativeAvailable, refreshWindow } from '@/features/apps/launcher';
 import {
@@ -70,7 +71,9 @@ function SplashGate({ fontsReady, children }: SplashGateProps) {
 export default function RootLayout() {
   return (
     <WorkspaceProvider>
-      <Navigation />
+      <PreviewFrame>
+        <Navigation />
+      </PreviewFrame>
     </WorkspaceProvider>
   );
 }

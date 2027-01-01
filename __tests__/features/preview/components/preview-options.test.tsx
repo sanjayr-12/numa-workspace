@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react-native';
 
-import { ExpoDemoOptions } from '@/features/demo/components/expo-demo-options';
+import { PreviewOptions } from '@/features/preview/components/preview-options';
 
 let mockDemoMode = true;
 const mockClearDemoLayout = jest.fn();
@@ -8,7 +8,7 @@ const mockResetDemoLayout = jest.fn();
 const mockGoHome = jest.fn();
 const mockPreviewFirstRun = jest.fn();
 
-jest.mock('@/features/demo/demo', () => ({
+jest.mock('@/features/preview/environment', () => ({
   get isDemoMode() {
     return mockDemoMode;
   },
@@ -31,7 +31,7 @@ jest.mock('@/hooks/use-theme', () => ({
   }),
 }));
 
-describe('ExpoDemoOptions', () => {
+describe('PreviewOptions', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockDemoMode = true;
@@ -39,13 +39,13 @@ describe('ExpoDemoOptions', () => {
 
   it('renders only in Expo demo mode', async () => {
     const active = await render(
-      <ExpoDemoOptions onGoHome={mockGoHome} onPreviewFirstRun={mockPreviewFirstRun} />
+      <PreviewOptions onGoHome={mockGoHome} onPreviewFirstRun={mockPreviewFirstRun} />
     );
     expect(active.getByText('EXPO GO PREVIEW')).toBeTruthy();
 
     mockDemoMode = false;
     await active.rerender(
-      <ExpoDemoOptions onGoHome={mockGoHome} onPreviewFirstRun={mockPreviewFirstRun} />
+      <PreviewOptions onGoHome={mockGoHome} onPreviewFirstRun={mockPreviewFirstRun} />
     );
     expect(active.queryByText('EXPO GO PREVIEW')).toBeNull();
     expect(active.toJSON()).toBeNull();
@@ -53,7 +53,7 @@ describe('ExpoDemoOptions', () => {
 
   it('clears, resets, and replays first-run setup through the shared actions', async () => {
     const screen = await render(
-      <ExpoDemoOptions onGoHome={mockGoHome} onPreviewFirstRun={mockPreviewFirstRun} />
+      <PreviewOptions onGoHome={mockGoHome} onPreviewFirstRun={mockPreviewFirstRun} />
     );
 
     await fireEvent.press(screen.getByLabelText('Clear Home and workspaces'));

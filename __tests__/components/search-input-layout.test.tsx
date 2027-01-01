@@ -42,5 +42,8 @@ describe('search inputs', () => {
     );
     const input = screen.getByLabelText('Search installed apps');
     expect(StyleSheet.flatten(input.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
   });
 });

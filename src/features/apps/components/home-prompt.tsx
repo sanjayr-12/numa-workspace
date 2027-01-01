@@ -47,8 +47,13 @@ const styles = StyleSheet.create({
     borderRadius: Radii.panel,
     gap: Spacing.two,
   },
-  actions: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
-  primary: { flex: 1, paddingHorizontal: Spacing.two },
+  actions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  primary: { minHeight: 44, paddingHorizontal: Spacing.three },
   later: { minHeight: 44, paddingHorizontal: Spacing.two, justifyContent: 'center' },
   pressed: { opacity: 0.55 },
 });

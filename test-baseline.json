@@ -88,7 +88,7 @@
     "scripts/e2e/latest-frame.test.mjs": "efbe69674b677d3e52df62f8d1ccecac4a9bdee7b22306981d7ef3ecf46aafe7",
     "scripts/e2e/profile-home.sh": "c8410a855f80ecdb1897d54324e45f3deda39c8245930821ff30064bda2e2209",
     "scripts/e2e/run-bombadil-web.mjs": "578e07fa68e408e41b122f678218ea5c00e33759f544ba680a221cd174855cd6",
-    "scripts/e2e/serve-web.mjs": "0077b86aba99d9121ed3e84569ebd7467d86c082fad1953492ece9dbb35312ad",
+    "scripts/e2e/serve-web.mjs": "15ed5b45370a1ebeee58d8eb94eb57607d32137576794d964ef8aaf7b9d8788b",
     "scripts/e2e/serve-web.test.mjs": "f7ba00ffe3adee41eb20595639c646d9931f6cb1487029228ad32cb531f06205",
     "scripts/test-integrity.mjs": "79ec875faf490854aca355c73853d2e80a76905c445ff3f6c2a9b3e29019ffa2",
     "scripts/test-integrity.test.mjs": "90a4a2d051b7f349b36da167071f8b3d08d345803cbaa3a4632c0a8e4ff94e11"

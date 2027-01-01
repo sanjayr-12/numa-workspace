@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname, join, relative, resolve, sep } from 'node:path';
 
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -18,43 +18,63 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
 };
 
-function sendFile(res, filePath) {
-  res.writeHead(200, {
-    'Content-Type': MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
-    'Cache-Control': 'no-store',
-  });
-  createReadStream(filePath).pipe(res);
+function collectFiles(root, dir = root, files = new Map()) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const absolutePath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectFiles(root, absolutePath, files);
+    } else if (entry.isFile()) {
+      const urlPath = `/${relative(root, absolutePath).split(sep).join('/')}`;
+      files.set(urlPath, {
+        content: readFileSync(absolutePath),
+        contentType: MIME_TYPES[extname(entry.name).toLowerCase()] ?? 'application/octet-stream',
+      });
+    }
+  }
+  return files;
 }
 
 export function createStaticServer(rootDir) {
-  const root = resolve(rootDir);
-  const indexPath = join(root, 'index.html');
+  const files = collectFiles(resolve(rootDir));
+  const indexFile = files.get('/index.html') ?? null;
 
   return createServer((req, res) => {
-    const urlPath = (req.url ?? '/').split('?')[0];
+    const rawPath = (req.url ?? '/').split('?')[0];
     let decoded;
     try {
-      decoded = decodeURIComponent(urlPath);
+      decoded = decodeURIComponent(rawPath);
     } catch {
       res.writeHead(400);
       res.end('Bad request');
       return;
     }
 
-    const candidate = resolve(root, `.${decoded}`);
-    if (candidate !== root && !candidate.startsWith(`${root}${sep}`)) {
+    if (
+      decoded.includes('\0') ||
+      decoded.includes('\\') ||
+      decoded.split('/').some((segment) => segment === '.' || segment === '..')
+    ) {
       res.writeHead(403);
       res.end('Forbidden');
       return;
     }
 
-    if (existsSync(candidate) && statSync(candidate).isFile()) {
-      sendFile(res, candidate);
+    const file = files.get(decoded.startsWith('/') ? decoded : `/${decoded}`);
+    if (file) {
+      res.writeHead(200, {
+        'Content-Type': file.contentType,
+        'Cache-Control': 'no-store',
+      });
+      res.end(file.content);
       return;
     }
 
-    if (extname(decoded) === '' && existsSync(indexPath)) {
-      sendFile(res, indexPath);
+    if (extname(decoded) === '' && indexFile) {
+      res.writeHead(200, {
+        'Content-Type': indexFile.contentType,
+        'Cache-Control': 'no-store',
+      });
+      res.end(indexFile.content);
       return;
     }
 

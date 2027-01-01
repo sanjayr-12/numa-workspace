@@ -1,5 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PropsWithChildren,
+  type RefObject,
+} from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -14,6 +22,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -83,6 +92,18 @@ import { useSwipeUp } from '@/hooks/use-swipe-up';
 import { useTheme } from '@/hooks/use-theme';
 
 const BACKGROUND_GATE_RESET_DELAY_MS = 350;
+
+function PagerFrame({
+  containerRef,
+  children,
+}: PropsWithChildren<{ containerRef: RefObject<ViewInstance | null> }>) {
+  if (Platform.OS !== 'web') return children;
+  return (
+    <View ref={containerRef} style={styles.pager}>
+      {children}
+    </View>
+  );
+}
 
 export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
@@ -752,7 +773,7 @@ export default function WorkspaceHomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <View ref={pagerContainerRef} style={styles.pager}>
+      <PagerFrame containerRef={pagerContainerRef}>
         <ScrollView
           ref={pagerRef}
           testID="home-pager"
@@ -936,7 +957,7 @@ export default function WorkspaceHomeScreen() {
             </Screen>
           </View>
         </ScrollView>
-      </View>
+      </PagerFrame>
 
       {homeSortVisible ? (
         <SortSheet

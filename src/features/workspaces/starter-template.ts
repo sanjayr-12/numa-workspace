@@ -13,6 +13,8 @@ type StarterGroup = {
   categories: readonly InstalledApp['applicationCategory'][];
 };
 
+const MAX_APPS_PER_WORKSPACE = 5;
+
 const STARTER_GROUPS: readonly StarterGroup[] = [
   {
     id: 'starter-social',
@@ -49,8 +51,8 @@ export function buildStarterSetup(
   for (const group of STARTER_GROUPS) {
     const appPackages = apps
       .filter((app) => group.categories.includes(app.applicationCategory))
-      .slice()
       .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }))
+      .slice(0, MAX_APPS_PER_WORKSPACE)
       .map((app) => app.packageName);
 
     if (appPackages.length === 0) {

@@ -149,9 +149,10 @@ and duration first. Do not retry app failures into a passing result.
 
 Validate flow edits without a device using Maestro CLI 2.14.0 and
 `maestro check-syntax .maestro/*/*.yaml`. Keep shared steps under `.maestro/shared`.
-The runner checks app crash and ANR records after each flow and retains JUnit reports and
-filtered crash diagnostics for five days. Inspect the workflow log for build or boot failures.
-APKs, raw device logs, and Maestro debug directories are excluded from the upload.
+The runner checks app crash and ANR records after each flow and retains JUnit reports,
+failed-flow screenshots and UI/power diagnostics, and filtered crash diagnostics for five days.
+Inspect the workflow log for build or boot failures. APKs, raw device logs, and Maestro debug
+directories are excluded from the upload.
 
 This suite does not certify the shipped ARM64 binary, an upgrade from an older installation,
 signed OTA delivery, or frame-level rendering. Keep those checks separate from the PR job.

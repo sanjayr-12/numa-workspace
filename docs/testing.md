@@ -186,7 +186,8 @@ signed OTA delivery, or frame-level rendering. Keep those checks separate from t
 Chrome and checks properties over random UI action sequences. It exercises the shared TS/JS screens,
 state, routing, storage, and accessibility through React Native Web; native Kotlin, launcher role,
 real intents, hardware buttons, native gestures, and Android frame behavior remain Maestro's job.
-Because action sequences are random, this is a scheduled/manual exploration, not a required PR check.
+Because action sequences are random, this is an informational exploration rather than a required
+check; it runs for 2m on pull requests and nightly/manually for 5m.
 
 - Specs live in `scripts/e2e/bombadil/`: `state.ts` extracts app DOM and storage state, `actions.ts`
   defines app-scoped actions and helpers, `properties.ts` holds the invariants, and
@@ -201,8 +202,9 @@ Because action sequences are random, this is a scheduled/manual exploration, not
   preview chrome. They cover onboarding completion, challenge solving, Settings and theme/switch
   changes, Home↔All apps mouse drags, viewport changes around 360/400/430 widths, scroll/input/
   back/forward/reload, and a recoverable settle action for loading states after reload.
-- [Bombadil Web](../.github/workflows/bombadil.yml) runs nightly and by manual workflow dispatch
-  (`time_limit`, default `5m`). It exports `expo export --platform web`, serves the output with
+- [Bombadil Web](../.github/workflows/bombadil.yml) runs on pull requests (2m informational),
+  nightly, and by manual workflow dispatch (`time_limit`, default `5m`). It exports
+  `expo export --platform web`, serves the output with
   [`serve-web.mjs`](../scripts/e2e/serve-web.mjs) and SPA fallback, runs pinned Bombadil 0.9.0 at
   400×844 through its pinned GitHub Action, uploads the trace/screenshots artifact for seven days,
   and always stops the server.

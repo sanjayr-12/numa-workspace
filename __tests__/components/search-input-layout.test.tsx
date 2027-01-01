@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { render } from '@testing-library/react-native';
+import { act, render } from '@testing-library/react-native';
 
 import { AllAppsPanel } from '@/components/all-apps-panel';
 import { InstalledAppList } from '@/components/installed-app-list';
@@ -31,6 +31,9 @@ describe('search inputs', () => {
     const screen = await render(<AllAppsPanel items={[]} onPressApp={jest.fn()} />);
     const input = screen.getByLabelText('Search all apps');
     expect(StyleSheet.flatten(input.props.style)).toMatchObject({ flex: 1, minWidth: 0 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
   });
 
   it('lets the installed-app search field shrink beside Clear', async () => {

@@ -1,6 +1,8 @@
 name: Bombadil Web
 
 on:
+  pull_request:
+    branches: [dev, main]
   schedule:
     - cron: '37 20 * * *'
   workflow_dispatch:
@@ -69,7 +71,7 @@ jobs:
           origin: http://127.0.0.1:4173
           specification: ./scripts/e2e/bombadil/specification.ts
           version: 0.9.0
-          time-limit: ${{ inputs.time_limit || '5m' }}
+          time-limit: ${{ inputs.time_limit || (github.event_name == 'pull_request' && '2m' || '5m') }}
           exit-on-violation: true
           output-path: ${{ runner.temp }}/bombadil-trace
           width: 400

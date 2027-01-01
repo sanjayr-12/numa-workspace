@@ -48,10 +48,12 @@ pnpm exec prettier --check .
 pnpm exec expo prebuild -p android --clean --no-install
 pnpm exec expo config --type public
 pnpm test
+pnpm test:integrity
+pnpm test:index
 pnpm verify
 ```
 
-The pre-commit hook runs `lint-staged` and `tsc --noEmit`. Never add Gradle, `expo run:android`, or a
+The pre-commit hook runs `lint-staged`, `test:integrity guard`, and `tsc --noEmit`. Never add Gradle, `expo run:android`, or a
 bundle export to it. **Never run native builds** (`expo run:android`, `gradlew`, any Gradle task) —
 the developer does that. Do not run `git commit`, `git push`, `git tag`, `git reset`, `git rebase`,
 `git checkout --`, or anything that writes repository/remote state unless the user explicitly asks;
@@ -66,6 +68,10 @@ version in `package.json` and fetch `https://docs.expo.dev/versions/v<major>.0.0
 - Read `AGENTS.md`, then the `docs/` file for the area you touch. Do not guess from memory.
 - Make the smallest change. Do not add a dependency for something the platform or an existing
   dependency already does; no state library, icon pack, or UI kit.
+- **Locked tests stay locked:** `test-baseline.json` marks passing tests/flows. A failed locked test
+  is an app regression; fix the app, not the test. Update locked tests only when behavior intentionally
+  changed and the user approved (`TEST_CHANGE_APPROVED=1 pnpm test:index`, PR label
+  `test-change-approved`). See `docs/testing.md`.
 - Finish with what changed, what you verified, and a **one-line all-lowercase Conventional Commit
   message** for the developer. Do not stage, commit, tag, or push unless the user explicitly asks.
 - If the user asks to prepare a release, follow `docs/release.md`.
@@ -152,7 +158,7 @@ __tests__/          Jest tests mirroring src/
 2. `pnpm exec expo lint` passes.
 3. `pnpm exec prettier --check .` passes.
 4. `pnpm docs:check` passes.
-5. `pnpm test` passes.
+5. `pnpm test` and `pnpm test:integrity` pass.
 6. No forbidden permission was introduced; verify the manifest grep above.
 7. Every new native function has a Kotlin implementation, a TS declaration, and a web stub.
 8. Layering is respected; no hardcoded colors or spacing outside `constants/theme.ts`.

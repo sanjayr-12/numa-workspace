@@ -73,6 +73,9 @@ if [[ "$booted" != 1 ]]; then
   echo '::error::Timed out waiting for the Android emulator to boot.'
   exit 1
 fi
+adb shell settings put system screen_off_timeout 600000
+adb shell settings put secure lockscreen.disabled 1 || true
+adb shell svc power stayon true || true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
 adb shell input keyevent 82
@@ -98,8 +101,24 @@ check_crashes() {
   fi
 }
 
+capture_flow_failure() {
+  local slug="${1//\//-}"
+  adb exec-out screencap -p > "$reports/$slug.png" || true
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/window.xml > "$reports/$slug-ui.xml" 2>/dev/null || true
+  {
+    adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' || true
+    adb shell dumpsys power 2>/dev/null | grep -E 'mWakefulness=|Display Power' || true
+  } > "$reports/$slug-state.txt" || true
+  adb logcat -d -v brief 2>/dev/null \
+    | grep -E 'ReactNativeJS|AndroidRuntime|com\.numaspace\.launcher\.dev' \
+    | tail -120 > "$reports/$slug-app.log" || true
+}
+
 run_flow() {
   local result=0
+  adb shell input keyevent KEYCODE_WAKEUP || true
+  adb shell wm dismiss-keyguard || true
   timeout 5m maestro --device "$ANDROID_SERIAL" test --format JUNIT --output "$reports/$1.xml" ".maestro/$1.yaml" || result=$?
   if [[ $SUITE == historical-crash ]]; then
     if check_crashes || (( result == 0 || result == 124 )); then
@@ -112,6 +131,9 @@ run_flow() {
     return
   fi
   check_crashes
+  if (( result != 0 )); then
+    capture_flow_failure "$1"
+  fi
   (( result == 0 ))
   adb shell pidof "$app"
 }

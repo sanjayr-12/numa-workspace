@@ -8,7 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
+  Platform,
   View,
   type GestureResponderEvent,
   type NativeScrollEvent,
@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PreviewControls } from '@/features/preview/components/preview-controls';
+import { usePageWidth } from '@/features/preview/components/preview-frame';
 import { AllAppsPanel, type AllAppsItem } from '@/components/all-apps-panel';
 import { AppActionsSheet } from '@/components/app-actions-sheet';
 import { AppGrid, type AppGridItem } from '@/components/app-grid';
@@ -85,7 +87,7 @@ export default function WorkspaceHomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
-  const { width } = useWindowDimensions();
+  const width = usePageWidth();
 
   const { homeApps, homeSortOrder, homeWorkspaceSortOrder } = useWorkspaceHome();
   const workspaces = useWorkspaceFolders();
@@ -354,7 +356,7 @@ export default function WorkspaceHomeScreen() {
       setIsHomeFocused(true);
       syncStatus();
       exitEditMode();
-      if (pageRef.current !== 0) {
+      if (pageRef.current !== 0 || Platform.OS === 'web') {
         goToWorkspace(false);
       } else {
         clearHomeMenu();
@@ -718,6 +720,8 @@ export default function WorkspaceHomeScreen() {
         bounces={false}
         decelerationRate="fast"
         keyboardShouldPersistTaps="always"
+        scrollEventThrottle={Platform.OS === 'web' ? 16 : undefined}
+        onScroll={Platform.OS === 'web' ? handlePageSettled : undefined}
         onMomentumScrollEnd={handlePageSettled}
         style={styles.pager}>
         <View style={pageStyle}>
@@ -885,6 +889,13 @@ export default function WorkspaceHomeScreen() {
           </Screen>
         </View>
       </ScrollView>
+      {!isEditing && (
+        <PreviewControls
+          onHome={() => goToWorkspace(false)}
+          onApps={() => pagerRef.current?.scrollTo({ x: width, animated: false })}
+          onOptions={openOptions}
+        />
+      )}
 
       {homeSortVisible ? (
         <SortSheet

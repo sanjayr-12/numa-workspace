@@ -25,7 +25,8 @@ const DEMO_WORKSPACE = {
   createdAt: 1,
 };
 
-jest.mock('@/features/demo/demo', () => ({
+jest.mock('@/features/preview/environment', () => ({ isDemoMode: true }));
+jest.mock('@/features/preview/fixtures', () => ({
   DEMO_HOME_APPS: ['com.numaspace.demo.gmail'],
   DEMO_WORKSPACES: [
     {
@@ -37,7 +38,6 @@ jest.mock('@/features/demo/demo', () => ({
       createdAt: 1,
     },
   ],
-  isDemoMode: true,
 }));
 
 type StorageMock = {

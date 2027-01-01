@@ -1,6 +1,7 @@
-import Storage from 'expo-sqlite/kv-store';
+import { Storage } from './storage';
 
-import { DEMO_HOME_APPS, DEMO_WORKSPACES, isDemoMode } from '@/features/demo/demo';
+import { DEMO_HOME_APPS, DEMO_WORKSPACES } from '@/features/preview/fixtures';
+import { isDemoMode } from '@/features/preview/environment';
 import { DEFAULT_SORT_ORDER, isSortOrder, type SortOrder } from '@/constants/sort';
 import {
   DEFAULT_WORKSPACE_ICON,

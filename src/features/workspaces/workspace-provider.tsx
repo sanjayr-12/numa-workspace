@@ -14,7 +14,7 @@ import {
 import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
 import type { SortOrder } from '@/constants/sort';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
-import { isDemoMode } from '@/features/demo/demo';
+import { isDemoMode } from '@/features/preview/environment';
 
 import { isValidSetupLayout } from './setup-draft';
 import {

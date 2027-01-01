@@ -17,7 +17,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => (mockBack ? { back: '1' } : {}),
 }));
 
-jest.mock('@/features/demo/demo', () => ({ isDemoMode: false }));
+jest.mock('@/features/preview/environment', () => ({ isDemoMode: false }));
 
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),

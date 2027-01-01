@@ -3,7 +3,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { ThemedText } from '@/components/themed-text';
 import { Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { isDemoMode } from '@/features/demo/demo';
+import { isDemoMode } from '@/features/preview/environment';
 import { openHomeSettings, requestDefaultLauncher } from '../launcher';
 
 type HomePromptProps = { refresh: () => void; stale: boolean; onDismiss: () => void };

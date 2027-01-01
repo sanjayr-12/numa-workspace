@@ -5,6 +5,7 @@
   "dependencies": {
     "expo": "~58.1.5",
     "expo-application": "~58.1.2",
+    "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
@@ -44,6 +45,8 @@
   },
   "scripts": {
     "start": "expo start",
+    "app:web": "expo start --web --localhost",
+    "app:expo": "expo start --go",
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",

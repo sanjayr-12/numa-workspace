@@ -78,7 +78,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // Painted by the OS behind the React root. Match the light app surface here; the matching
     // night activityBackground is set in withLauncher so startup never flashes the wrong theme.
     backgroundColor: '#ffffff',
-    platforms: ['android'],
+    platforms: ['android', 'web'],
     android: {
       package: profile.androidPackage,
       versionCode,

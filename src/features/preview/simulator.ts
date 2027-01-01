@@ -1,17 +1,25 @@
+import { Asset } from 'expo-asset';
+import { WORKSPACE_ICONS } from '@/constants/workspace-icons';
 import type {
   InstalledApp,
   WorkspaceLauncherModuleEvents,
   WorkspaceLauncherNativeModule,
 } from '@modules/numa-space/src/WorkspaceLauncher.types';
 
-import { DEMO_INSTALLED_APPS, DEMO_SHORTCUTS, demoIconUri } from '@/features/demo/demo';
+import { DEMO_INSTALLED_APPS, DEMO_SHORTCUTS } from '@/features/preview/fixtures';
 
 /**
- * Stand-in for the Kotlin module so the real screens can be exercised in Expo Go. Every method
+ * Stand-in for the Kotlin module so the real screens can be exercised on web and in Expo Go. Every method
  * mirrors the native contract; the compiler fails the build if one goes missing.
  */
 export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
   let isDefault = false;
+  const icons = new Map(
+    DEMO_INSTALLED_APPS.map((app, index) => [
+      app.packageName,
+      WORKSPACE_ICONS[index % WORKSPACE_ICONS.length].source,
+    ])
+  );
   let apps: InstalledApp[] | null = null;
 
   return {
@@ -23,10 +31,8 @@ export function createDemoLauncherModule(): WorkspaceLauncherNativeModule {
     async getIcons(packageNames) {
       const uris: Record<string, string> = {};
       for (const packageName of packageNames) {
-        const uri = demoIconUri(packageName);
-        if (uri) {
-          uris[packageName] = uri;
-        }
+        const source = icons.get(packageName);
+        if (source) uris[packageName] = Asset.fromModule(source as number).uri;
       }
       return uris;
     },

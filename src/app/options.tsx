@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 
+import { backOrHome } from '@/features/preview/navigation';
 import { OptionsPanel, type WorkspaceOptionItem } from '@/components/options-panel';
-import { ExpoDemoOptions } from '@/features/demo/components/expo-demo-options';
+import { PreviewOptions } from '@/features/preview/components/preview-options';
 import { useWorkspaceFolders } from '@/features/workspaces/workspace-provider';
 
 export default function OptionsScreen() {
@@ -40,7 +41,7 @@ export default function OptionsScreen() {
   }, [router]);
 
   const close = useCallback(() => {
-    router.back();
+    backOrHome(router);
   }, [router]);
 
   const goHome = useCallback(() => {
@@ -57,7 +58,7 @@ export default function OptionsScreen() {
 
   return (
     <OptionsPanel
-      topSection={<ExpoDemoOptions onGoHome={goHome} onPreviewFirstRun={previewFirstRun} />}
+      topSection={<PreviewOptions onGoHome={goHome} onPreviewFirstRun={previewFirstRun} />}
       workspaces={workspaceItems}
       onAddApps={addApps}
       onCreateWorkspace={createWorkspace}

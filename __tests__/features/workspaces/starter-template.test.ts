@@ -1,5 +1,5 @@
 import { buildStarterSetup, hasStarterMatches } from '@/features/workspaces/starter-template';
-import { DEMO_INSTALLED_APPS } from '@/features/demo/demo';
+import { DEMO_INSTALLED_APPS } from '@/features/preview/fixtures';
 import type { AppCategory, InstalledApp } from '@modules/numa-space/src/WorkspaceLauncher.types';
 
 function app(packageName: string, label: string, applicationCategory?: AppCategory): InstalledApp {

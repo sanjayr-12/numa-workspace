@@ -30,3 +30,24 @@ test('keeps the newest completed frame across rows and CRLF profile sections', (
   );
   assert.equal(latest('Flags,FrameCompleted,\n0,,\n0,abc,\n0,123,\n'), 123);
 });
+
+test('ignores corrupt future FrameCompleted timestamps past the dump clock header', () => {
+  assert.equal(
+    latest(
+      'Uptime: 108483 Realtime: 108483\r\n' +
+        'Flags,FrameCompleted,\n' +
+        '0,25774098749294,\n' +
+        '0,106428607749,\n'
+    ),
+    106428607749
+  );
+  assert.equal(
+    latest(
+      'Uptime: 108483 Realtime: 124216\n' +
+        'Flags,FrameCompleted,\n' +
+        '0,122256904304,\n' +
+        '0,125216000001,\n'
+    ),
+    122256904304
+  );
+});

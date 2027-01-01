@@ -49,6 +49,9 @@ jobs:
       - name: Check docs
         run: pnpm docs:check
 
+      - name: Test Slack notification rules
+        run: node --test .github/scripts/slack-alert.test.mjs
+
       - name: Run tests
         run: pnpm exec jest --ci
 

@@ -102,3 +102,25 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
 - Use the pinned `sanjayr-12/app-infra` actions from `.github/workflows/release-build.yml` / `dev-build.yml`; do not write a second upload or signing path.
 - In production Release Build, `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and `publish-ota` do. In Dev Build, build and publish share one job to avoid public Actions artifacts, with R2/signing secrets scoped to the publish steps.
 - A JS-only release on an existing native runtime publishes OTA only; it does not rebuild the APK. The OTA carries the new `package.json` version while the installed binary keeps its native version. Force an APK with `build_mode: native` when a release needs a new binary.
+
+## Slack alerts
+
+The [Slack Alerts workflow](../.github/workflows/slack-alerts.yml) runs on the default branch
+after CI, Android E2E, CodeQL, Dependabot Updates, Dev Build, or Release Build completes.
+It reports failures, timeouts, and runs requiring attention. Successful releases need a
+successful APK or OTA publish step or job. Keep those names in sync with the
+[notification rules](../.github/scripts/slack-alert.mjs). Cancellations, successful checks,
+and ordinary main pushes stay quiet.
+
+Install an incoming webhook for the alerts channel and save its URL as the Actions
+repository secret `SLACK_WEBHOOK_URL`. Use **Actions → Slack Alerts → Run workflow** on the
+default branch to send a connection test. A missing secret logs a warning and skips delivery.
+The notifier reads GitHub job metadata and runs independently of publishing. It never needs
+release credentials, PR artifacts, a running Bolt server, or an AI key.
+
+To be notified once when all checks on a specific pull request pass, add the `notify-slack`
+label to the PR. The workflow checks open labeled PRs both when the label is applied and
+whenever a watched workflow finishes with `success`, ignoring `skipped`/`neutral` checks and
+empty legacy statuses. After posting to Slack, it removes `notify-slack` so concurrent
+completions do not send duplicate messages. Both jobs always run the default-branch script
+and never check out PR code.

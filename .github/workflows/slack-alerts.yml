@@ -1,0 +1,74 @@
+name: Slack Alerts
+
+on:
+  workflow_run:
+    workflows: [CI, Android E2E, CodeQL, Dependabot Updates, Dev Build, Release Build]
+    types: [completed]
+  pull_request_target:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    name: Notify Slack
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.path != '.github/workflows/slack-alerts.yml' &&
+       (contains(fromJSON('["failure","timed_out","startup_failure","action_required"]'), github.event.workflow_run.conclusion) ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         contains(fromJSON('[".github/workflows/dev-build.yml",".github/workflows/release-build.yml"]'), github.event.workflow_run.path))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # workflow_run can follow an untrusted fork. Only execute the default branch notifier.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Notify Slack
+        env:
+          ALERT_MODE: notify
+          GH_TOKEN: ${{ github.token }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node .github/scripts/slack-alert.mjs
+
+  watch-pr:
+    name: Watch PR checks
+    if: >-
+      (github.event_name == 'pull_request_target' &&
+       github.event.label.name == 'notify-slack' &&
+       github.event.pull_request.state == 'open') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.path != '.github/workflows/slack-alerts.yml' &&
+       github.event.workflow_run.conclusion == 'success')
+    concurrency:
+      group: slack-alerts-pr-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: write
+      statuses: read
+    steps:
+      # Never check out PR code here; only run the default branch notifier script.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.repository.default_branch || github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check watched PR status
+        env:
+          ALERT_MODE: watch-pr
+          GH_TOKEN: ${{ github.token }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: node .github/scripts/slack-alert.mjs

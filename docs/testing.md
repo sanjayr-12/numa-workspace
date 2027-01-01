@@ -180,6 +180,41 @@ directories are excluded from the upload.
 This suite does not certify the shipped ARM64 binary, an upgrade from an older installation,
 signed OTA delivery, or frame-level rendering. Keep those checks separate from the PR job.
 
+## Test integrity baseline
+
+`test-baseline.json` records SHA-256 hashes of verified test assets and gates: Jest tests under
+`__tests__/`, Node test files (`*.test.mjs`), Maestro flows under `.maestro/`, the `scripts/e2e/`
+harness, CI/E2E workflows, `jest.config.js`, and `scripts/test-integrity.mjs`. A listed file is
+locked because it has already passed.
+
+- `pnpm test:integrity` checks that the working tree matches `test-baseline.json`; `pnpm verify`
+  runs it after Jest.
+- After adding or verifying tests, run `pnpm test:index` to update the baseline and commit
+  `test-baseline.json`. New protected files are added freely.
+- If a locked test or Maestro flow fails, treat it as an app regression: inspect logs and
+  production code and fix the app. Do not edit assertions, flows, retries, timeouts, or shared
+  helpers just to make it green.
+- Only update a locked test when the source behavior or requirement intentionally changed, or
+  independent evidence proves the test itself is wrong. Get explicit user approval first, then run
+  `TEST_CHANGE_APPROVED=1 pnpm test:index`, commit the test and baseline together, and add the
+  `test-change-approved` PR label. `pnpm test:index` refuses existing locked changes without that
+  environment variable.
+- `.husky/pre-commit` runs `node scripts/test-integrity.mjs guard` against staged content and
+  blocks unauthorized locked edits or unindexed new tests.
+- CI `Verify` compares pull requests against the base branch's `test-baseline.json`, so a PR
+  cannot authorize its own test changes. It requires the `test-change-approved` label for
+  changed/deleted locked files and always checks the working baseline is indexed. Push events run
+  the freshness check only.
+- The guard is a workflow control, not a security sandbox: `--no-verify` bypasses local hooks, and
+  someone who can rewrite CI can bypass in-repo checks. Keep branch protection and review as the
+  trust boundary.
+
+Create the approval label once in the repository:
+
+```bash
+gh label create test-change-approved --color FBCA04 --description "Explicit approval to modify locked tests/flows"
+```
+
 ## Home recovery and profiling (MCL-34)
 
 The full suite assigns the Home role on the disposable emulator, creates a Learning folder

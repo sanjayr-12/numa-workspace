@@ -7,5 +7,6 @@
 # run on every commit. See AGENTS.md §2.
 
 pnpm exec lint-staged || exit 1
+node scripts/test-integrity.mjs guard || exit 1
 pnpm exec tsc --noEmit || exit 1
 node scripts/check-docs.mjs || exit 1

@@ -1,0 +1,12 @@
+appId: com.numaspace.launcher.dev
+---
+- repeat:
+    times: 5
+    commands:
+      - runFlow: leave-folder.yaml
+      - pressKey: Back
+      - assertVisible: Go back to home
+      - tapOn: Go back to home
+      - runFlow: leave-folder.yaml
+      - pressKey: Home
+      - runFlow: home-return.yaml

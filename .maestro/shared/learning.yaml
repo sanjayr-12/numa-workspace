@@ -1,0 +1,12 @@
+appId: com.numaspace.launcher.dev
+---
+- tapOn: New workspace
+- tapOn: Use the name Learning
+- hideKeyboard
+- tapOn: Create workspace
+- tapOn: Add apps to Learning
+- tapOn: Aster Fixture
+- tapOn: Save selection, 1 apps
+- assertVisible: Aster Fixture
+- tapOn: Go back to home
+- assertVisible: 'Learning workspace, 1 app'

@@ -173,6 +173,75 @@ describe('useRouteRefresh', () => {
       }
     );
 
+    it('keeps one touch redraw when Home dismisses a folder during resume', async () => {
+      const refresh = jest.fn();
+      const { result, rerender } = await renderHook(
+        (route: string) => useRouteRefresh(route, refresh),
+        { initialProps: '/workspace/folder' }
+      );
+      change('background');
+      change('active');
+      await rerender('/');
+      expect(frames.size).toBe(1);
+      await flushNextFrame();
+      await flushNextFrame();
+      result.current();
+      result.current();
+      expect(refresh).toHaveBeenCalledTimes(3);
+    });
+
+    it('ignores a cancelled frame delivered after focus returns', async () => {
+      const refresh = jest.fn();
+      await renderHook(() => useRouteRefresh('/', refresh));
+      const stale = [...frames.values()][0];
+      blur();
+      focus();
+      stale(16);
+      expect(refresh).not.toHaveBeenCalled();
+      expect(frames.size).toBe(1);
+      await flushNextFrame();
+      await flushNextFrame();
+      expect(refresh).toHaveBeenCalledTimes(2);
+      expect(frames.size).toBe(0);
+    });
+
+    it('does not restart rendering on a route change behind a blurred window', async () => {
+      const refresh = jest.fn();
+      const { rerender } = await renderHook((route: string) => useRouteRefresh(route, refresh), {
+        initialProps: '/options',
+      });
+      blur();
+      await rerender('/');
+      expect(frames.size).toBe(0);
+      focus();
+      expect(frames.size).toBe(1);
+    });
+
+    it('bounds redraw work across rapid repeated returns and route replacements', async () => {
+      const refresh = jest.fn();
+      const { result, rerender, unmount } = await renderHook(
+        (route: string) => useRouteRefresh(route, refresh),
+        { initialProps: '/' }
+      );
+      for (let index = 0; index < 50; index++) {
+        blur();
+        change('background');
+        if (index % 2 === 0) focus();
+        change('active');
+        focus();
+        await rerender(index % 2 === 0 ? '/workspace/folder' : '/');
+        expect(frames.size).toBe(1);
+      }
+      await flushNextFrame();
+      await flushNextFrame();
+      result.current();
+      result.current();
+      expect(refresh).toHaveBeenCalledTimes(3);
+      expect(frames.size).toBe(0);
+      await unmount();
+      expect(remove).toHaveBeenCalledTimes(3);
+    });
+
     it('queues an immediate one-shot touch refresh without cancelling the frame pair', async () => {
       const refresh = jest.fn();
       const { result } = await renderHook(() => useRouteRefresh('/', refresh));

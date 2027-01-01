@@ -1,8 +1,8 @@
-import { fireEvent, render } from '@testing-library/react-native';
-import { AppState, BackHandler, Dimensions } from 'react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { AppState, BackHandler, Dimensions, ScrollView } from 'react-native';
 
 import WorkspaceHomeScreen from '@/app/index';
-import { refreshWindow } from '@/features/apps/launcher';
+import { addListener, refreshWindow } from '@/features/apps/launcher';
 
 const mockRouter = {
   push: jest.fn(),
@@ -232,6 +232,41 @@ describe('WorkspaceHomeScreen', () => {
     expect(refreshWindow).toHaveBeenCalledTimes(1);
     await settle(0);
     expect(refreshWindow).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['active', 'background'])(
+    'handles a Home intent while %s without a page change',
+    async (state) => {
+      Object.defineProperty(AppState, 'currentState', { configurable: true, value: state });
+      jest.mocked(addListener).mockClear();
+      jest.mocked(refreshWindow).mockClear();
+      await render(<WorkspaceHomeScreen />);
+      const home = jest.mocked(addListener).mock.calls.find(([name]) => name === 'onHomePressed');
+      if (!home) throw new Error('Missing Home listener');
+      await act(() => (home[1] as () => void)());
+      expect(refreshWindow).toHaveBeenCalledTimes(state === 'active' ? 1 : 0);
+    }
+  );
+
+  it('realigns a swipe interrupted before the first momentum event on resume', async () => {
+    const scroll = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {});
+    const screen = await render(<WorkspaceHomeScreen />);
+    await fireEvent(screen.getByTestId('home-pager'), 'scrollBeginDrag');
+    const changes = jest
+      .mocked(AppState.addEventListener)
+      .mock.calls.filter(([event]) => event === 'change');
+    expect(changes.length).toBeGreaterThan(0);
+    const emit = (state: 'background' | 'active') =>
+      act(() => {
+        for (const [, listener] of changes) (listener as (value: string) => void)(state);
+      });
+    await emit('background');
+    scroll.mockClear();
+    await emit('active');
+    expect(scroll).toHaveBeenCalledWith({ x: 0, animated: false });
+    scroll.mockClear();
+    await emit('active');
+    expect(scroll).not.toHaveBeenCalled();
   });
 
   it('does not request a redraw when a page settles while backgrounded', async () => {

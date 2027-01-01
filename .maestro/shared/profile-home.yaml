@@ -1,0 +1,4 @@
+appId: com.numaspace.launcher.dev
+---
+- launchApp
+- runFlow: resume-stress.yaml

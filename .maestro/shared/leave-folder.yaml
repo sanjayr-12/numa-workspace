@@ -1,0 +1,6 @@
+appId: com.numaspace.launcher.dev
+---
+- tapOn: 'Learning workspace, 1 app'
+- assertVisible: Go back to home
+- tapOn: Aster Fixture
+- assertNotVisible: Go back to home

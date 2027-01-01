@@ -52,6 +52,9 @@ jobs:
       - name: Test Slack notification rules
         run: node --test .github/scripts/slack-alert.test.mjs
 
+      - name: Test Android frame parser
+        run: node --test scripts/e2e/latest-frame.test.mjs
+
       - name: Run tests
         run: pnpm exec jest --ci
 

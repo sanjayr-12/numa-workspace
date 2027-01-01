@@ -1,0 +1,4 @@
+appId: com.numaspace.launcher.dev
+---
+- pressKey: Back
+- assertVisible: New workspace

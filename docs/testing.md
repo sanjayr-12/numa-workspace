@@ -133,7 +133,11 @@ and Home role changes. Never run the device script against a personal device.
 
 - **smoke** runs on API 35 for PRs. It checks fresh launch, setup, a cold restart, both Home
   shortcuts, All apps, Options, Settings, and swipe-up search. ADB verifies that the fixture
-  actually receives the external search intent.
+  actually receives the external search intent. Back must return to a responsive Home that opens and cancels the workspace editor.
+  The runner also checks Android `gfxinfo framestats` before and after this interaction.
+  It fails separately for missing completion data and a stalled frame timestamp. A newer
+  frame proves rendering progressed, but cannot confirm the pixels or rule out a brief stall.
+  The frame-timestamp parser is covered by `node --test scripts/e2e/latest-frame.test.mjs` in CI.
 - **full** runs nightly at 21:23 UTC on APIs 33 and 35. It adds Home app selection and removal,
   workspace editing, starter draft discard and apply, friction rejection and cancellation,
   package removal and reinstall while searching, and the Android Home button. The fixture
@@ -151,9 +155,32 @@ and duration first. Do not retry app failures into a passing result.
 Validate flow edits without a device using Maestro CLI 2.14.0 and
 `maestro check-syntax .maestro/*/*.yaml`. Keep shared steps under `.maestro/shared`.
 The runner checks app crash and ANR records after each flow and retains JUnit reports,
-failed-flow screenshots and UI/power diagnostics, and filtered crash diagnostics for five days.
+failed-flow screenshots, frame statistics and UI/power diagnostics, and filtered crash diagnostics for five days.
 Inspect the workflow log for build or boot failures. APKs, raw device logs, and Maestro debug
 directories are excluded from the upload.
 
 This suite does not certify the shipped ARM64 binary, an upgrade from an older installation,
 signed OTA delivery, or frame-level rendering. Keep those checks separate from the PR job.
+
+## Home recovery and profiling (MCL-34)
+
+The full suite assigns the Home role on the disposable emulator, creates a Learning folder
+and verifies that tapping its app actually launches Aster Fixture. After a Home return and
+a sleep/wake cycle, five rounds exercise Back to the folder, Home from the fixture, opening
+and closing the folder, and Home from All apps. Each round requires visible state changes.
+A changed launcher PID fails the warm run. The emulator has no secure keyguard.
+
+Maestro can see a changed accessibility tree even when a device shows an old frame.
+Inspect the failed flow's frame statistics and focus state alongside its JUnit result.
+A passing flow cannot exclude compositor stalls or vendor-specific unlock problems.
+
+For optional local measurements, install the [Flashlight CLI](https://github.com/bamlab/flashlight)
+(tested with `0.21.0`) and Maestro 2.14.0 on the host. Connect only a disposable emulator with a standalone Numa
+Space Dev APK, Aster Fixture, and Numa Space Dev selected as Home. Start from an empty
+configured Home with friction off. Run `maestro test .maestro/shared/learning.yaml` once
+to create the folder. Then run `pnpm perf:home`. This uses the same five-round flow for
+three iterations with no retries or recording; set `PROFILE_ITERATIONS=10` for a longer local
+stress run. Open the printed JSON path with
+`flashlight report <path>`. Compare runs on the same device and build configuration.
+Maestro startup and time in the fixture affect the measurements. Use them for diagnosis,
+not as a universal pass threshold. Flashlight is optional and never bundled into the APK.

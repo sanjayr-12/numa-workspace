@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { Scrollbar, useScrollbar } from '@/components/scrollbar';
 import { ThemedText } from '@/components/themed-text';
 import { Fonts, Radii, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -102,27 +101,13 @@ export function InstalledAppList({
   const filterKey = `${query}-${showSystem}`;
   const prevFilterKeyRef = useRef(filterKey);
 
-  const scrollToOffset = useCallback((offset: number) => {
-    listRef.current?.scrollToOffset({ offset, animated: false });
-  }, []);
-
-  const {
-    handleLayout,
-    handleContentSizeChange,
-    handleScroll,
-    resetScrollPosition,
-    scrollbarProps,
-  } = useScrollbar(scrollToOffset, {
-    insetBottom: safeBottomInset + Spacing.two,
-  });
-
   useEffect(() => {
     if (prevFilterKeyRef.current === filterKey) {
       return;
     }
     prevFilterKeyRef.current = filterKey;
-    resetScrollPosition();
-  }, [filterKey, resetScrollPosition]);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [filterKey]);
 
   const renderItem = useCallback(
     ({ item }: { item: PickableApp }) => (
@@ -174,8 +159,8 @@ export function InstalledAppList({
         </ThemedText>
       </Pressable>
 
-      <View style={styles.listWrapper} onLayout={handleLayout}>
-        <Animated.FlatList
+      <View style={styles.listWrapper}>
+        <FlatList
           ref={listRef}
           data={filtered}
           keyExtractor={keyExtractor}
@@ -186,9 +171,6 @@ export function InstalledAppList({
             { paddingBottom: safeBottomInset + Spacing.five },
           ]}
           showsVerticalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onContentSizeChange={handleContentSizeChange}
-          onScroll={handleScroll}
           keyboardShouldPersistTaps="always"
           keyboardDismissMode="on-drag"
           removeClippedSubviews
@@ -202,7 +184,6 @@ export function InstalledAppList({
             </ThemedText>
           }
         />
-        <Scrollbar {...scrollbarProps} />
       </View>
     </>
   );

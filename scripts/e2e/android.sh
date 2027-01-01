@@ -73,6 +73,8 @@ if [[ "$booted" != 1 ]]; then
   echo '::error::Timed out waiting for the Android emulator to boot.'
   exit 1
 fi
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard || true
 adb shell input keyevent 82
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable

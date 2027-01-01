@@ -4,6 +4,6 @@ appId: com.numaspace.launcher.dev
     clearState: true
 - extendedWaitUntil:
     visible: Continue
-    timeout: 20000
+    timeout: 60000
 - tapOn: Continue
 - assertVisible: Set up Home

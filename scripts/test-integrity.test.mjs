@@ -67,6 +67,7 @@ test('indexes protected files deterministically and ignores production edits', (
   write(root, 'scripts/foo.test.mjs', 'test foo\n');
   write(root, '.github/scripts/slack.test.mjs', 'test slack\n');
   write(root, 'jest.config.js', 'module.exports = {};\n');
+  write(root, '.github/workflows/bombadil.yml', 'name: Bombadil Web\n');
   write(root, '.github/workflows/ci.yml', 'name: CI\n');
   write(root, '.github/workflows/test-integrity.yml', 'name: Test Integrity\n');
   write(root, 'src/app.ts', 'export const a = 1;\n');
@@ -84,6 +85,7 @@ test('indexes protected files deterministically and ignores production edits', (
   assert.equal(baseline.version, 1);
   assert.deepEqual(Object.keys(baseline.files), [
     '.github/scripts/slack.test.mjs',
+    '.github/workflows/bombadil.yml',
     '.github/workflows/ci.yml',
     '.github/workflows/test-integrity.yml',
     '.maestro/smoke/a.yaml',

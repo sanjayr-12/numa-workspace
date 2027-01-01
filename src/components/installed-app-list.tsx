@@ -201,6 +201,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     height: 44,
     fontFamily: Fonts.regular,
   },

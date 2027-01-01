@@ -3,6 +3,7 @@
   "files": {
     ".github/scripts/slack-alert.test.mjs": "884155dcb1664791242f3a11963cd281bae927f2fc6e9887bf9548c2232b261c",
     ".github/workflows/android-e2e.yml": "1584c5ec83d232f4d853cc036c83241575ba0f85490de9499d616e62c0ca2b18",
+    ".github/workflows/bombadil.yml": "8059145c48131728153778424becd870a1fdef4655001eb428f2fc07358a400b",
     ".github/workflows/ci.yml": "b14cc7656c61342fad8e3df929b1165856e1f07f50beab3a93997cea7b0baa94",
     ".github/workflows/test-integrity.yml": "75079b6aa1224959c0ca705d5d9277bbbe11e0872e6e061abca1a40e1a639cb2",
     ".maestro/regression/friction.yaml": "d4960f71e10124228d1c18713012f89c066a4bb11373ac0b4fce2d0e7b750675",
@@ -37,6 +38,7 @@
     "__tests__/components/installed-app-list.test.tsx": "f9371ff9effa0cafb54d7a9f8d360cd381f6c45c0a022b163e5812dadfdcd74c",
     "__tests__/components/release-notes-modal.test.tsx": "8fd5f9705e64295ecfa88f8f0f92993f645ad6bc562fefc0124d721c018237fa",
     "__tests__/components/scrollbar.test.tsx": "b1ef521ff6fe4c2dd612c873e129038db2f46a5cb330f5e9d5f9db47560f6aaf",
+    "__tests__/components/search-input-layout.test.tsx": "7ba302bb3dcf7609a1848f7e34520217032142d4460624d791fa244fa3f97d33",
     "__tests__/config/startup-colors.test.ts": "e5e7cd4fa5559ca46e1172f3b70dae1a58267b6e0a2ea30b12190d010c32f993",
     "__tests__/constants/launcher-items.test.ts": "3f312f7b19406ac51010d1db5640912ecc9a0c57ebde3d4bd6f4a926c3606e37",
     "__tests__/constants/sort.test.ts": "8b9bf11c4cd4b16ccedb04ff6144e0d948e8486963cf9397c8c41b73e8874b43",
@@ -46,6 +48,7 @@
     "__tests__/features/apps/launcher.test.ts": "2e7e87620c099776e939c8a50335b88b5a4401c33d54bbb4326ef17b6abe62e6",
     "__tests__/features/apps/use-app-actions.test.tsx": "fd7b487f96758479d4f678841863c11b6d6c63d1e7a589c687c15ca2150ddb38",
     "__tests__/features/apps/use-date-label.test.tsx": "a7e50f2d813852984681f9fe293f03c39637fec8929924304f7aea1aca466eff",
+    "__tests__/features/challenge/challenge-input-layout.test.tsx": "e363e2d30c27adca9693ff0e534732a46b449628edaee1059e64f6c2d5cf968c",
     "__tests__/features/challenge/challenge.test.ts": "be6f898cf72f7d9bbbc1073c408b651326dcbf39f7f706e5922d577d939c4b5c",
     "__tests__/features/preview/components/preview-controls.test.tsx": "44a8748f4e4e4e6fda0d0471314ea30a4bdda1986d0f779598c5ea7d61bef5ff",
     "__tests__/features/preview/components/preview-options.test.tsx": "fb743620f072a28eb0908fe13c9a796ec1b542604da8df8a7b6b93c5b5178d8f",
@@ -75,11 +78,18 @@
     "jest.config.js": "679df21d7d2b2c144322341e5b168318aa542c98b8bb4f881a4ccdfa8a1366cb",
     "scripts/dev-version.test.mjs": "84df32171038e94832539832fc2770b80f6dd764b83d60ab9313578b7c877084",
     "scripts/e2e/android.sh": "5f918703490144c6bd6ba203c5572ccdb231276c565f820cd5a093f488bc3c78",
+    "scripts/e2e/bombadil/actions.ts": "e1742bd1c69b55be6bc718f98af91ad23c88856a1fcc2d41580695cb15f7de59",
+    "scripts/e2e/bombadil/properties.ts": "aa639e46c5277cd42e24137f91ce10f689c1a72066bb1c5da8d324c1b47f7db6",
+    "scripts/e2e/bombadil/specification.ts": "8c0c18c1fa5472da7dadeff9fe306b223d289913027cc2db584872533ef009db",
+    "scripts/e2e/bombadil/state.ts": "01d7da4265764365832ac1a1446d326c819bd55c032b1b7acb79a7b4c22a23e2",
     "scripts/e2e/fixture.xml": "36987531a2028fa5c558198930acb30bacf658bba66d342c6ce6b4e8fc4f93ef",
     "scripts/e2e/latest-frame.awk": "2230f603d92e897a59b5810656be8e01279d1ed2664789d8085a3b35d2c25677",
     "scripts/e2e/latest-frame.test.mjs": "efbe69674b677d3e52df62f8d1ccecac4a9bdee7b22306981d7ef3ecf46aafe7",
     "scripts/e2e/profile-home.sh": "c8410a855f80ecdb1897d54324e45f3deda39c8245930821ff30064bda2e2209",
-    "scripts/test-integrity.mjs": "1465f725b6ed4a06033566f95d9740c472cc4f38dc75058acd0e3b1f79a0c480",
-    "scripts/test-integrity.test.mjs": "ed7f0c9f449ee7be10c6dbe073f4b9199a1ea9e92b1da374eb34bba650131717"
+    "scripts/e2e/run-bombadil-web.mjs": "578e07fa68e408e41b122f678218ea5c00e33759f544ba680a221cd174855cd6",
+    "scripts/e2e/serve-web.mjs": "0077b86aba99d9121ed3e84569ebd7467d86c082fad1953492ece9dbb35312ad",
+    "scripts/e2e/serve-web.test.mjs": "f7ba00ffe3adee41eb20595639c646d9931f6cb1487029228ad32cb531f06205",
+    "scripts/test-integrity.mjs": "79ec875faf490854aca355c73853d2e80a76905c445ff3f6c2a9b3e29019ffa2",
+    "scripts/test-integrity.test.mjs": "90a4a2d051b7f349b36da167071f8b3d08d345803cbaa3a4632c0a8e4ff94e11"
   }
 }

@@ -107,7 +107,9 @@ function WebPreviewShell({ children }: PropsWithChildren) {
     <PreviewContext.Provider value={contextValue}>
       {isNarrow ? (
         <View style={styles.narrowStage}>
-          <View style={styles.narrowScreen}>{children}</View>
+          <View testID="preview-app-viewport" style={styles.narrowScreen}>
+            {children}
+          </View>
           <View style={styles.narrowControls}>{controls}</View>
         </View>
       ) : (

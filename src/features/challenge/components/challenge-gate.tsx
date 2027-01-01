@@ -140,6 +140,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     borderRadius: Radii.medium,
     paddingHorizontal: Spacing.three,
     height: 52,

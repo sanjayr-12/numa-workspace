@@ -180,12 +180,47 @@ directories are excluded from the upload.
 This suite does not certify the shipped ARM64 binary, an upgrade from an older installation,
 signed OTA delivery, or frame-level rendering. Keep those checks separate from the PR job.
 
+## Bombadil web UI exploration
+
+[Bombadil](https://github.com/antithesishq/bombadil) drives the exported Expo web bundle in headless
+Chrome and checks properties over random UI action sequences. It exercises the shared TS/JS screens,
+state, routing, storage, and accessibility through React Native Web; native Kotlin, launcher role,
+real intents, hardware buttons, native gestures, and Android frame behavior remain Maestro's job.
+Because action sequences are random, this is a scheduled/manual exploration, not a required PR check.
+
+- Specs live in `scripts/e2e/bombadil/`: `state.ts` extracts app DOM and storage state, `actions.ts`
+  defines app-scoped actions and helpers, `properties.ts` holds the invariants, and
+  `specification.ts` exports them with Bombadil's defaults.
+- Invariants cover persisted JSON shape and workspace IDs; friction gate never exposing All apps
+  search while locked and All apps always showing either the gate or the list; theme selection and
+  Settings switches matching storage; visible workspace counts matching storage (Options shows stored
+  counts, Home shows available-app counts); onboarding completion/replay exclusivity; visible
+  interactive controls having accessible names; and Bombadil's default uncaught-error,
+  unhandled-rejection, console-error, and HTTP-error checks.
+- Actions are scoped to `[data-testid="preview-app-viewport"]` plus app modal dialogs, excluding
+  preview chrome. They cover onboarding completion, challenge solving, Settings and theme/switch
+  changes, Home↔All apps mouse drags, viewport changes around 360/400/430 widths, scroll/input/
+  back/forward/reload, and a recoverable settle action for loading states after reload.
+- [Bombadil Web](../.github/workflows/bombadil.yml) runs nightly and by manual workflow dispatch
+  (`time_limit`, default `5m`). It exports `expo export --platform web`, serves the output with
+  [`serve-web.mjs`](../scripts/e2e/serve-web.mjs) and SPA fallback, runs pinned Bombadil 0.9.0 at
+  400×844 through its pinned GitHub Action, uploads the trace/screenshots artifact for seven days,
+  and always stops the server.
+- Run locally with `pnpm bombadil:web` (1m default; pass `-- --time-limit=5m` or `--output=...`).
+  Set `CHROME` to a Chrome/Chromium binary when one is not on `PATH`. `pnpm test:e2e-server` covers
+  the static server.
+- Inspect a violation with `pnpm exec bombadil browser inspect <trace>` and replay with
+  `--reproduce`. Treat shared TS/JS failures as app bugs and fix the app. Only change a spec or
+  property when it is genuinely wrong or behavior intentionally changed (follow the test integrity
+  approval flow); turn confirmed bugs into deterministic Jest or Maestro regression tests.
+  Bombadil is Chrome-only and cannot validate Android native rendering, lifecycle, or permissions.
+
 ## Test integrity baseline
 
 `test-baseline.json` records SHA-256 hashes of verified test assets and gates: Jest tests under
 `__tests__/`, Node test files (`*.test.mjs`), Maestro flows under `.maestro/`, the `scripts/e2e/`
-harness, CI/E2E workflows, `jest.config.js`, and `scripts/test-integrity.mjs`. A listed file is
-locked because it has already passed.
+harness (including Bombadil specs and local runners), CI/E2E workflows, `jest.config.js`, and
+`scripts/test-integrity.mjs`. A listed file is locked because it has already passed.
 
 - `pnpm test:integrity` checks that the working tree matches `test-baseline.json`; `pnpm verify`
   runs it after Jest.

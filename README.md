@@ -50,6 +50,7 @@ pnpm install
 pnpm start               # dev server
 pnpm test                # Jest unit tests
 pnpm test:watch          # Jest watch mode
+pnpm bombadil:web        # property-based web UI exploration (1m default)
 pnpm typecheck           # tsc --noEmit
 pnpm lint                # eslint
 pnpm format:check        # Prettier check

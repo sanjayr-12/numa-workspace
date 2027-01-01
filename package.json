@@ -28,6 +28,7 @@
     "react-native-worklets": "0.13.3"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
     "@expo/fingerprint": "~0.22.0",
     "@react-native/metro-config": "0.88.2",
     "@testing-library/react-native": "^14.2.0",
@@ -58,8 +59,10 @@
     "test:watch": "jest --watch",
     "test:integrity": "node scripts/test-integrity.mjs check",
     "test:index": "node scripts/test-integrity.mjs update",
+    "test:e2e-server": "node --test scripts/e2e/serve-web.test.mjs",
+    "bombadil:web": "node scripts/e2e/run-bombadil-web.mjs",
     "perf:home": "bash scripts/e2e/profile-home.sh",
-    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm docs:check && pnpm test && pnpm test:integrity",
+    "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm docs:check && pnpm test && pnpm test:e2e-server && pnpm test:integrity",
     "docs:check": "node scripts/check-docs.mjs",
     "config:check": "node scripts/check-android-config.mjs",
     "release:status": "node scripts/release.mjs status",

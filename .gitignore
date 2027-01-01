@@ -45,6 +45,9 @@ yarn-error.*
 # OTA exports
 ota-dist/
 
+# local exploratory test output
+/.bombadil/
+
 # local env files
 .env
 .env.*

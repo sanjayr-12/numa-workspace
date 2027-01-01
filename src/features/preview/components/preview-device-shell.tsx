@@ -29,7 +29,9 @@ export function PreviewDeviceShell({
         <View style={styles.powerButton} />
         <View style={styles.screen}>
           <PreviewStatusBar theme={theme} />
-          <View style={styles.appViewport}>{children}</View>
+          <View testID="preview-app-viewport" style={styles.appViewport}>
+            {children}
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="System Home"

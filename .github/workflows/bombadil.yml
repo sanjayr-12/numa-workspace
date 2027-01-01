@@ -66,16 +66,18 @@ jobs:
           exit 1
 
       - name: Run Bombadil
-        uses: antithesishq/bombadil-action@d4f3fa478dfd54605f544d2c0d5f0fcfdeeec893 # v3
-        with:
-          origin: http://127.0.0.1:4173
-          specification: ./scripts/e2e/bombadil/specification.ts
-          version: 0.9.0
-          time-limit: ${{ github.event_name == 'pull_request' && '2m' || github.event.inputs.time_limit || '5m' }}
-          exit-on-violation: true
-          output-path: ${{ runner.temp }}/bombadil-trace
-          width: 400
-          height: 844
+        env:
+          BOMBADIL_TIME_LIMIT: ${{ github.event_name == 'pull_request' && '2m' || github.event.inputs.time_limit || '5m' }}
+        run: |
+          pnpm exec bombadil browser test \
+            --headless \
+            --width 400 \
+            --height 844 \
+            --time-limit "$BOMBADIL_TIME_LIMIT" \
+            --exit-on-violation \
+            --output-path "$RUNNER_TEMP/bombadil-trace" \
+            http://127.0.0.1:4173 \
+            scripts/e2e/bombadil/specification.ts
 
       - name: Upload Bombadil trace
         if: always()

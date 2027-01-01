@@ -206,8 +206,8 @@ check; it runs for 2m on pull requests and nightly/manually for 5m.
   nightly, and by manual workflow dispatch (`time_limit`, default `5m`). It exports
   `expo export --platform web`, serves the output with
   [`serve-web.mjs`](../scripts/e2e/serve-web.mjs) and SPA fallback, runs pinned Bombadil 0.9.0 at
-  400×844 through its pinned GitHub Action, uploads the trace/screenshots artifact for seven days,
-  and always stops the server.
+  400×844 in headless Chrome, uploads the trace/screenshots artifact for seven days, and always
+  stops the server.
 - Run locally with `pnpm bombadil:web` (1m default; pass `-- --time-limit=5m` or `--output=...`).
   Set `CHROME` to a Chrome/Chromium binary when one is not on `PATH`. `pnpm test:e2e-server` covers
   the static server.

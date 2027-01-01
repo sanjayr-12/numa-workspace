@@ -66,6 +66,29 @@ export const Control = {
   minHeight: 52,
 } as const;
 export const PreviewSize = { width: 400, height: 844 } as const;
+export const PreviewShell = {
+  statusBarHeight: 34,
+  navBarHeight: 24,
+  bezel: 10,
+  outerRadius: 42,
+  screenRadius: 32,
+  cameraSize: 12,
+  signalBarWidth: 3,
+  batteryWidth: 20,
+  batteryHeight: 10,
+  sideButtonWidth: 3,
+  volumeButtonTop: 172,
+  volumeButtonHeight: 84,
+  powerButtonTop: 280,
+  powerButtonHeight: 48,
+  railWidth: 212,
+  desktopBreakpoint: 700,
+  narrowBreakpoint: 440,
+  gesturePillWidth: 112,
+  gesturePillHeight: 4,
+  stagePadding: 24,
+  controlHeight: 44,
+} as const;
 export const MaxContentWidth = 800;
 
 export const Grid = {

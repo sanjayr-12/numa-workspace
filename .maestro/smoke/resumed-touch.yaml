@@ -1,0 +1,6 @@
+appId: com.numaspace.launcher.dev
+---
+- tapOn: New workspace
+- assertVisible: Use the name Learning
+- tapOn: Cancel
+- assertVisible: Add apps

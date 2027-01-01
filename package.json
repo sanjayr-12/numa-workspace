@@ -53,6 +53,7 @@
     "format:check": "prettier --check .",
     "test": "jest",
     "test:watch": "jest --watch",
+    "perf:home": "bash scripts/e2e/profile-home.sh",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm docs:check && pnpm test",
     "docs:check": "node scripts/check-docs.mjs",
     "config:check": "node scripts/check-android-config.mjs",

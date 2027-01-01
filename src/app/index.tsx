@@ -261,6 +261,7 @@ export default function WorkspaceHomeScreen() {
   useEffect(() => {
     const subscription = addListener('onHomePressed', () => {
       goToWorkspace(false);
+      if (appStateRef.current === 'active') refreshWindow();
     });
     return () => subscription.remove();
   }, [goToWorkspace]);
@@ -289,9 +290,8 @@ export default function WorkspaceHomeScreen() {
 
       if (nextState === 'active' && prevState !== 'active') {
         clearResetTimer();
-        if (pageRef.current !== 0) {
-          goToWorkspace(false);
-        }
+        // A backgrounded drag may never report its final offset, even on page zero.
+        goToWorkspace(false);
         syncStatus();
       }
     });

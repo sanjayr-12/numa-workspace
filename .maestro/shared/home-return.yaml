@@ -1,0 +1,14 @@
+appId: com.numaspace.launcher.dev
+---
+- assertVisible: 'Learning workspace, 1 app'
+- tapOn: 'Learning workspace, 1 app'
+- assertVisible: Go back to home
+- assertVisible: Aster Fixture
+- tapOn: Go back to home
+- assertVisible: 'Learning workspace, 1 app'
+- swipe:
+    direction: LEFT
+- assertVisible: Search all apps
+- pressKey: Home
+- assertVisible: 'Learning workspace, 1 app'
+- assertNotVisible: Search all apps

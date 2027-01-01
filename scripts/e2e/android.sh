@@ -104,6 +104,7 @@ check_crashes() {
 
 capture_flow_failure() {
   local slug="${1//\//-}"
+  timeout 8 adb shell dumpsys gfxinfo "$app" framestats > "$reports/$slug-frames.txt" || true
   adb exec-out screencap -p > "$reports/$slug.png" || true
   adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
   adb shell cat /sdcard/window.xml > "$reports/$slug-ui.xml" 2>/dev/null || true
@@ -149,6 +150,26 @@ run_flow smoke/navigation
 adb shell dumpsys activity activities > "$RUNNER_TEMP/activities"
 grep -E '(ResumedActivity|topResumedActivity).*dev\.numa\.fixture/' "$RUNNER_TEMP/activities"
 
+run_flow smoke/return
+
+# A changed accessibility tree alone does not prove Android drew another frame.
+launcher_frames() {
+  timeout 10 adb shell dumpsys gfxinfo "$app" framestats > "$reports/$1-frames.txt"
+  awk -f scripts/e2e/latest-frame.awk "$reports/$1-frames.txt"
+}
+
+before=$(launcher_frames before-touch)
+run_flow smoke/resumed-touch
+after=$(launcher_frames after-touch)
+echo "Resumed-touch frame timestamps: $before -> $after"
+if (( after == 0 )); then
+  echo '::error::No completed launcher frames reported by Android gfxinfo'
+  exit 1
+elif (( after <= before )); then
+  echo '::error::No new launcher frame while opening and closing the workspace editor after resume'
+  exit 1
+fi
+
 if [[ $SUITE == full ]]; then
   for flow in .maestro/regression/*.yaml; do
     run_flow "regression/$(basename "$flow" .yaml)"
@@ -162,4 +183,18 @@ if [[ $SUITE == full ]]; then
   adb shell am start -W -a android.settings.SETTINGS
   adb shell input keyevent HOME
   run_flow shared/launcher
+  run_flow shared/learning
+  launcher_pid=$(adb shell pidof "$app")
+  run_flow shared/leave-folder
+  adb shell dumpsys activity activities > "$RUNNER_TEMP/activities"
+  grep -E '(ResumedActivity|topResumedActivity).*dev\.numa\.fixture/' "$RUNNER_TEMP/activities"
+  adb shell input keyevent HOME
+  run_flow shared/home-return
+  adb shell input keyevent KEYCODE_SLEEP
+  timeout 10 bash -c 'until adb shell dumpsys power | grep -q "mWakefulness=Asleep"; do sleep 0.2; done'
+  run_flow shared/resume-stress
+  [[ $(adb shell pidof "$app") == "$launcher_pid" ]] || {
+    echo '::error::Launcher restarted during warm recovery checks'
+    exit 1
+  }
 fi

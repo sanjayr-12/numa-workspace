@@ -66,6 +66,8 @@ npx -y lim android open-url \
 
 If using the dev variant, use `numaspace-dev://`. `pnpm exec expo start` should log `env: load .env.local` and `env: export EXPO_LOCAL_DEV`.
 
+Dev builds use a generated `M.D.YY.HHMM` IST version written to `app.profiles.json` `dev.version` by `scripts/dev-version.cjs` in Dev Build and Android E2E before prebuild. When that field is empty during local work, `app.config.ts` falls back to the current IST timestamp; production versioning stays on `package.json`.
+
 On first open, tap **Continue** on the development-client sheet and close the next menu. The floating **Tools** gear can overlap top-right header actions; screenshot first and use `lim android tap <x> <y>` near the action's left edge when `tap-element` hits the gear. This overlay exists only in debug development clients, not release APKs.
 
 ### 4. Run flows and inspect

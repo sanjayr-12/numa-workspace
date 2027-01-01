@@ -1,0 +1,15 @@
+{
+  "production": {
+    "name": "Numa Space",
+    "slug": "numa-space",
+    "scheme": "numaspace",
+    "androidPackage": "com.numaspace.launcher"
+  },
+  "dev": {
+    "name": "Numa Space Dev",
+    "slug": "numa-space-dev",
+    "scheme": "numaspace-dev",
+    "androidPackage": "com.numaspace.launcher.dev",
+    "version": ""
+  }
+}

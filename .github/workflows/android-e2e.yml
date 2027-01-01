@@ -67,6 +67,10 @@ jobs:
           path: historical
           persist-credentials: false
 
+      - name: Prepare dev profile version
+        if: inputs.suite != 'historical-crash'
+        run: node scripts/dev-version.cjs --write
+
       - name: Build standalone release for emulator
         working-directory: ${{ inputs.suite == 'historical-crash' && 'historical' || '.' }}
         run: |

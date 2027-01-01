@@ -5,6 +5,9 @@ the contract; this doc is the detail. The declaration format lives in `.release/
 
 ## Branches and app variants
 
+App identities live in `app.profiles.json`. Production keeps the `package.json` semantic version;
+dev uses the `M.D.YY.HHMM` IST build timestamp described below.
+
 - **`dev` is the base branch and GitHub default branch.** Feature and fix work lands on `dev`; never
   push untested work directly to `main`.
 - **`dev` → `dev-build.yml`**: ordinary pushes to `dev` run CI only; they do **not** publish. When a
@@ -14,13 +17,19 @@ the contract; this doc is the detail. The declaration format lives in `.release/
   a GitHub Release or a Git tag. The dev build uses `APP_VARIANT=dev`:
   - name `Numa Space Dev`, package `com.numaspace.launcher.dev`, slug `numa-space-dev`, scheme
     `numaspace-dev`, OTA URL `https://app-ota.sanjayr-bit22.workers.dev/numa-space-dev/manifest`
+  - version `M.D.YY.HHMM` in IST (for example `1.1.27.2020`): generated when Dev Build starts,
+    written to `app.profiles.json` `dev.version` before prebuild/export, and used for Android
+    `versionName`, monotonic `versionCode`, APK filename, R2/OTA metadata, and the in-app version.
+    Dev builds do not change `package.json`, `CHANGELOG.md`, or release notes.
   - installed side by side with production; it does not show production GitHub APK update prompts.
 - **`main` → production**: `APP_VARIANT` unset (or `production`) keeps `Numa Space`
   (`com.numaspace.launcher`, slug `numa-space`, scheme `numaspace`) and the production OTA path.
 - CI runs for pushes and pull requests targeting `dev` and `main`. Test dev builds on a phone from
   the app-infra R2 dashboard before merging to `main`.
 - Local native builds/prebuilds for the dev variant need `APP_VARIANT=dev` (for example
-  `APP_VARIANT=dev pnpm exec expo prebuild -p android --clean --no-install`). Production is the
+  `APP_VARIANT=dev pnpm exec expo prebuild -p android --clean --no-install`). Run
+  `node scripts/dev-version.cjs --write` first to pin a generated IST dev version in
+  `app.profiles.json`; an empty `dev.version` falls back to the current timestamp. Production is the
   default when the variable is unset.
 
 ## Release trigger
@@ -59,8 +68,8 @@ To release:
 - Release note bodies are user-facing copy for non-technical readers: they appear in Settings → View changelog and as the GitHub Release body. Describe the visible change or benefit in one short plain sentence; avoid code names, file paths, APIs, and implementation terms. Internal-only changes get no note, and performance work only gets one when users can notice the difference. See `.release/README.md` for the style rules the release script enforces.
 - Group shipped Linear issues by release with a project milestone named `vX.Y.Z` in the relevant project (the `Workspace` project for this repo). Create it when preparing the release, attach every issue covered by the consumed `.release` declarations, and leave them In Review until the release is published; move them to Done afterward. Linear's built-in Releases / Release Pipelines are CI/CD-driven and are not used for this manual workflow; project milestones provide the release grouping and filtering.
 - `pnpm release:status` is read-only. `pnpm release:prepare` bumps `package.json`, writes `CHANGELOG.md` and `release-notes/vX.Y.Z.md`, regenerates `src/constants/release-notes.generated.ts` from `release-notes/*.md` via `scripts/release-notes.mjs`, consumes the declarations, and prints the exact git commands. It never commits, tags, pushes, or publishes. `pnpm release:notes` regenerates the bundled notes module standalone; commit that generated file with every release (and after editing an existing release note).
-- `package.json` `version` is the single source for the runtime version display. `app.config.ts` copies it into the Expo config, and Settings reads `getAppVersion()` from `src/features/updates/app-version.ts` (the current Expo config version first, then a safe native fallback). Never hardcode a version in UI code.
-- The production release build checks the commit-subject version against `package.json` (`app.config.ts` derives Android `versionCode` from `package.json`). A native release builds the APK, publishes it to R2, and creates the `vX.Y.Z` tag and GitHub Release using `release-notes/vX.Y.Z.md` as the body. A JS-only release on an existing runtime publishes a signed OTA only. `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
+- Production `package.json` `version` is the single source for production runtime version display. Dev builds instead write their generated `M.D.YY.HHMM` IST version into `app.profiles.json` `dev.version`. `app.config.ts` reads the active profile and copies its version into the Expo config; Settings reads `getAppVersion()` from `src/features/updates/app-version.ts` (the current Expo config version first, then a safe native fallback). Never hardcode a version in UI code.
+- The production release build checks the commit-subject version against `package.json` (`app.config.ts` derives Android `versionCode` from `package.json`). Dev builds derive their Android `versionCode` monotonically from the generated timestamp instead; production versioning is otherwise unchanged. A native release builds the APK, publishes it to R2, and creates the `vX.Y.Z` tag and GitHub Release using `release-notes/vX.Y.Z.md` as the body. A JS-only release on an existing runtime publishes a signed OTA only. `workflow_dispatch` remains an explicit forced `native`/`ota` rebuild path.
 - OTA-only releases keep their notes in `CHANGELOG.md` and do not create an APK-less GitHub Release; `releases/latest` must keep pointing at a real APK for the in-app update banner.
 - `release:prepare --tag` exists for an explicitly requested local tag. The agent must never merge to `main`, create release tags, commit, or push unless the user explicitly asks.
 
@@ -79,6 +88,10 @@ variant and requires no GitHub release permissions:
 
 - Trigger is `workflow_dispatch` only, normally via `pnpm release:dev`. Pushing `dev` never triggers
   a dev release; CI still runs on every push and pull request.
+- `Prepare dev version` computes the current IST `M.D.YY.HHMM` version and writes it to the dev
+  profile. The same version output is passed to `build-and-publish`, which writes it to
+  `app.profiles.json` before prebuild/export. The `x86_64` standalone APK and OTA bundle both use
+  the generated version, and production `package.json` versioning is untouched.
 - `detect` computes the dev runtime fingerprint and checks the `numa-space-dev` R2 OTA namespace
   without R2 secrets.
 - `build-and-publish` builds the dev APK when the dev runtime is new or changed, or exports the JS
@@ -101,7 +114,7 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
 - The fingerprint does not hash certificate contents. Rotating the signing key requires shipping a new APK; do not replace the certificate and publish OTA to an existing runtime.
 - Use the pinned `sanjayr-12/app-infra` actions from `.github/workflows/release-build.yml` / `dev-build.yml`; do not write a second upload or signing path.
 - In production Release Build, `build-native` and `build-ota` must not receive R2 or signing secrets; only `publish-native` and `publish-ota` do. In Dev Build, build and publish share one job to avoid public Actions artifacts, with R2/signing secrets scoped to the publish steps.
-- A JS-only release on an existing native runtime publishes OTA only; it does not rebuild the APK. The OTA carries the new `package.json` version while the installed binary keeps its native version. Force an APK with `build_mode: native` when a release needs a new binary.
+- A JS-only release on an existing native runtime publishes OTA only; it does not rebuild the APK. Production OTA carries the `package.json` version while dev OTA carries the generated dev profile version; the installed binary keeps its build-time native version. Force an APK with `build_mode: native` when a release needs a new binary.
 
 ## Slack alerts
 

@@ -87,7 +87,7 @@ Use the emulator tunnel for raw input/gesture checks and force-stop/relaunch per
 After `pnpm install`, use `pnpm run app:web` for a localhost browser preview or `pnpm run app:expo`
 for Expo Go. Run one at a time or pass a separate `--port`. On desktop, the browser preview wraps
 a 400 × 844 phone shell (scaled to fit the viewport) with status-bar and gesture-pill chrome
-outside the app area, and moves **Home**, **All apps**, **Search**, **Options**, and **Back** into
+outside the app area, and moves **Home**, **All apps**, **Options**, and **Back** into
 an external control rail (or a compact bar below the frame on smaller windows). Drag left or right
 across the screen with a mouse to switch between Home and All apps. Resize below 440 to check
 narrow layouts. Test both onboarding paths, switch theme, add apps, and reload at the same origin

@@ -6,7 +6,6 @@ describe('PreviewControls', () => {
   it('renders external rail controls and triggers each action', async () => {
     const onHome = jest.fn();
     const onApps = jest.fn();
-    const onSearch = jest.fn();
     const onOptions = jest.fn();
     const onBack = jest.fn();
 
@@ -16,7 +15,6 @@ describe('PreviewControls', () => {
         active="apps"
         onHome={onHome}
         onApps={onApps}
-        onSearch={onSearch}
         onOptions={onOptions}
         onBack={onBack}
       />
@@ -29,13 +27,11 @@ describe('PreviewControls', () => {
 
     await fireEvent.press(getByLabelText('Preview Home'));
     await fireEvent.press(getByLabelText('Preview All apps'));
-    await fireEvent.press(getByLabelText('Preview Search'));
     await fireEvent.press(getByLabelText('Preview Options'));
     await fireEvent.press(getByLabelText('Preview Back'));
 
     expect(onHome).toHaveBeenCalledTimes(1);
     expect(onApps).toHaveBeenCalledTimes(1);
-    expect(onSearch).toHaveBeenCalledTimes(1);
     expect(onOptions).toHaveBeenCalledTimes(1);
     expect(onBack).toHaveBeenCalledTimes(1);
   });
@@ -47,7 +43,6 @@ describe('PreviewControls', () => {
         active="home"
         onHome={jest.fn()}
         onApps={jest.fn()}
-        onSearch={jest.fn()}
         onOptions={jest.fn()}
         onBack={jest.fn()}
       />

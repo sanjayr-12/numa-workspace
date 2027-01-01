@@ -2,32 +2,22 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts, PreviewShell, Radii, Spacing } from '@/constants/theme';
 
-export type PreviewControlKey = 'home' | 'apps' | 'search' | 'options' | 'back';
+export type PreviewControlKey = 'home' | 'apps' | 'options' | 'back';
 
 type Props = {
   variant: 'rail' | 'bar';
   active: PreviewControlKey | null;
   onHome: () => void;
   onApps: () => void;
-  onSearch: () => void;
   onOptions: () => void;
   onBack: () => void;
 };
 
-export function PreviewControls({
-  variant,
-  active,
-  onHome,
-  onApps,
-  onSearch,
-  onOptions,
-  onBack,
-}: Props) {
+export function PreviewControls({ variant, active, onHome, onApps, onOptions, onBack }: Props) {
   const isRail = variant === 'rail';
   const items: { key: PreviewControlKey; label: string; a11y: string; onPress: () => void }[] = [
     { key: 'home', label: 'Home', a11y: 'Home', onPress: onHome },
     { key: 'apps', label: isRail ? 'All apps' : 'Apps', a11y: 'All apps', onPress: onApps },
-    { key: 'search', label: 'Search', a11y: 'Search', onPress: onSearch },
     { key: 'options', label: 'Options', a11y: 'Options', onPress: onOptions },
     { key: 'back', label: 'Back', a11y: 'Back', onPress: onBack },
   ];

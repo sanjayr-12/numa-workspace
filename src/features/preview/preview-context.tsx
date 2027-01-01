@@ -5,7 +5,6 @@ export type PreviewHomeHandlers = {
   page: number;
   goHome: () => void;
   goApps: () => void;
-  openSearch: () => void;
 };
 
 export type PreviewContextValue = {
@@ -28,14 +27,14 @@ export function usePreviewScale() {
 
 export function usePreviewHomeRegistration(handlers: PreviewHomeHandlers) {
   const { registerHome, consumePendingPage } = useContext(PreviewContext);
-  const { page, goHome, goApps, openSearch } = handlers;
+  const { page, goHome, goApps } = handlers;
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
-    registerHome({ page, goHome, goApps, openSearch });
+    registerHome({ page, goHome, goApps });
     const pending = consumePendingPage();
     if (pending === 'apps') goApps();
     else if (pending === 'home') goHome();
     return () => registerHome(null);
-  }, [consumePendingPage, goApps, goHome, openSearch, page, registerHome]);
+  }, [consumePendingPage, goApps, goHome, page, registerHome]);
 }

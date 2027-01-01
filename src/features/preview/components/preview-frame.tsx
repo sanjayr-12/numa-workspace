@@ -3,7 +3,6 @@ import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 
 import { Colors, PreviewShell, PreviewSize, Spacing } from '@/constants/theme';
-import { openSearch } from '@/features/apps/launcher';
 import { useWorkspaceSettings } from '@/features/workspaces/workspace-provider';
 import { backOrHome } from '../navigation';
 import { PreviewContext, type PreviewHomeHandlers } from '../preview-context';
@@ -58,10 +57,6 @@ function WebPreviewShell({ children }: PropsWithChildren) {
 
   const goHome = useCallback(() => navigateHome('home'), [navigateHome]);
   const goApps = useCallback(() => navigateHome('apps'), [navigateHome]);
-  const handleSearch = useCallback(() => {
-    if (homeHandlersRef.current) homeHandlersRef.current.openSearch();
-    else void openSearch();
-  }, []);
   const handleOptions = useCallback(() => {
     if (pathname !== '/options') router.push('/options');
   }, [pathname, router]);
@@ -103,7 +98,6 @@ function WebPreviewShell({ children }: PropsWithChildren) {
       active={active}
       onHome={goHome}
       onApps={goApps}
-      onSearch={handleSearch}
       onOptions={handleOptions}
       onBack={handleBack}
     />

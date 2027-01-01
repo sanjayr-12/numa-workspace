@@ -681,7 +681,6 @@ export default function WorkspaceHomeScreen() {
     page,
     goHome: handlePreviewHome,
     goApps: goToAllApps,
-    openSearch: handleSwipeUpSearch,
   });
 
   const handleOpenClock = useCallback(() => {

@@ -56,6 +56,7 @@ jest.mock('@/features/apps/launcher', () => ({
   refreshWindow: jest.fn(),
 }));
 jest.mock('@/features/workspaces/workspace-provider', () => ({
+  useWorkspaceSettings: () => ({ theme: 'midnight' }),
   WorkspaceProvider: ({ children }: PropsWithChildren) => children,
   useWorkspaceBootstrap: () => ({ onboarded: false, hasContent: false }),
 }));
@@ -84,6 +85,6 @@ describe('root layout', () => {
     expect(props?.detachInactiveScreens).toBe(false);
     expect(props?.screenOptions?.animation).toBe('none');
     expect(props?.screenOptions?.headerShown).toBe(false);
-    expect(props?.screenOptions?.cardStyle?.backgroundColor).toBeTruthy();
+    expect(props?.screenOptions?.cardStyle?.backgroundColor).toBe('#101319');
   });
 });

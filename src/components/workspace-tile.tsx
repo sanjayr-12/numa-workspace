@@ -35,7 +35,9 @@ export function WorkspaceTileVisual({ workspace, style }: WorkspaceTileVisualPro
         },
         style,
       ]}>
-      <WorkspaceIcon icon={workspace.icon} size={Grid.folderIconSize} />
+      <View style={[styles.icon, { backgroundColor: theme.backgroundSelected }]}>
+        <WorkspaceIcon accent icon={workspace.icon} size={Grid.folderIconSize} />
+      </View>
       <View style={styles.meta}>
         <ThemedText type="small" numberOfLines={1}>
           {workspace.name}
@@ -139,10 +141,11 @@ const styles = StyleSheet.create({
   pressable: {
     flex: 1,
   },
+  icon: { alignSelf: 'flex-start', padding: Spacing.two, borderRadius: Radii.medium },
   tile: {
     flex: 1,
     minHeight: Grid.folderTileMinHeight,
-    borderRadius: Radii.medium,
+    borderRadius: Radii.panel,
     borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.three,
     justifyContent: 'space-between',
@@ -152,7 +155,7 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
   },
   count: {
-    opacity: 0.85,
+    fontVariant: ['tabular-nums'],
   },
   pressed: {
     opacity: 0.55,

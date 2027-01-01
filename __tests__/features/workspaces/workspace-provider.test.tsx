@@ -1,14 +1,12 @@
 import { act, render, renderHook } from '@testing-library/react-native';
 
 import {
-  readDemoInitialized,
   readDemoLayout,
   readInitialWorkspacesAndHomeApps,
   readOnboarded,
   readSettings,
   readSetupComplete,
   readShortcutItems,
-  writeDemoInitialized,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
@@ -33,14 +31,12 @@ jest.mock('@/features/demo/demo', () => ({ isDemoMode: false }));
 
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),
-  readDemoInitialized: jest.fn(),
   readDemoLayout: jest.fn(),
   readInitialWorkspacesAndHomeApps: jest.fn(),
   readOnboarded: jest.fn(),
   readSettings: jest.fn(),
   readSetupComplete: jest.fn(),
   readShortcutItems: jest.fn(),
-  writeDemoInitialized: jest.fn(),
   writeHomeApps: jest.fn(),
   writeHomeSortOrder: jest.fn(),
   writeHomeWorkspaceSortOrder: jest.fn(),
@@ -55,12 +51,10 @@ const readInitial = jest.mocked(readInitialWorkspacesAndHomeApps);
 const readSettingsMock = jest.mocked(readSettings);
 const readOnboardedMock = jest.mocked(readOnboarded);
 const readSetupCompleteMock = jest.mocked(readSetupComplete);
-const readDemoInitializedMock = jest.mocked(readDemoInitialized);
 const readDemoLayoutMock = jest.mocked(readDemoLayout);
 const readShortcutsMock = jest.mocked(readShortcutItems);
 const writeSettingsMock = jest.mocked(writeSettings);
 const writeSetupCompleteMock = jest.mocked(writeSetupComplete);
-const writeDemoInitializedMock = jest.mocked(writeDemoInitialized);
 const writeHomeAppsMock = jest.mocked(writeHomeApps);
 const writeHomeSortOrderMock = jest.mocked(writeHomeSortOrder);
 const writeHomeWorkspaceSortOrderMock = jest.mocked(writeHomeWorkspaceSortOrder);
@@ -70,6 +64,7 @@ const writeOnboardedMock = jest.mocked(writeOnboarded);
 
 const settings: Settings = {
   showIcons: false,
+  theme: 'dark' as const,
   greyscaleIcons: true,
   disableFriction: true,
 };
@@ -95,7 +90,6 @@ describe('WorkspaceProvider', () => {
     readSettingsMock.mockReturnValue({ settings, needsInitialWrite: false });
     readOnboardedMock.mockReturnValue(false);
     readSetupCompleteMock.mockReturnValue(true);
-    readDemoInitializedMock.mockReturnValue(true);
     readDemoLayoutMock.mockReturnValue({ homeApps: [], workspaces: [] });
     readShortcutsMock.mockReturnValue([]);
   });
@@ -128,6 +122,18 @@ describe('WorkspaceProvider', () => {
     expect(writeSettingsMock).toHaveBeenLastCalledWith({ ...settings, showIcons: true });
     expect(writeHomeAppsMock).not.toHaveBeenCalled();
     await unmount();
+  });
+
+  it('persists a palette once and preserves unrelated preferences', async () => {
+    const { result } = await renderHook(() => useWorkspaceActions(), {
+      wrapper: WorkspaceProvider,
+    });
+    await act(() => result.current.setTheme('midnight'));
+    await act(() => result.current.setTheme('midnight'));
+    expect(writeSettingsMock).toHaveBeenCalledTimes(1);
+    expect(writeSettingsMock).toHaveBeenCalledWith({ ...settings, theme: 'midnight' });
+    expect(writeHomeAppsMock).not.toHaveBeenCalled();
+    expect(writeWorkspacesMock).not.toHaveBeenCalled();
   });
 
   it('does not write anything on launch when settings are already current', async () => {
@@ -511,7 +517,6 @@ describe('WorkspaceProvider', () => {
     expect(result.current.workspaces).toEqual([workspace]);
     expect(writeHomeAppsMock).not.toHaveBeenCalled();
     expect(writeWorkspacesMock).not.toHaveBeenCalled();
-    expect(writeDemoInitializedMock).not.toHaveBeenCalled();
     await unmount();
   });
 });

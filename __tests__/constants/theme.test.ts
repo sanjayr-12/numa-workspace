@@ -21,7 +21,7 @@ function contrastRatio(foreground: string, background: string): number {
 }
 
 describe('theme contrast and touch targets', () => {
-  it.each(['light', 'dark'] as const)(
+  it.each(['light', 'dark', 'midnight'] as const)(
     'meets WCAG AA text contrast for tertiary and accent labels in %s mode',
     (scheme) => {
       const colors = Colors[scheme];
@@ -34,7 +34,7 @@ describe('theme contrast and touch targets', () => {
     }
   );
 
-  it.each(['light', 'dark'] as const)(
+  it.each(['light', 'dark', 'midnight'] as const)(
     'keeps accent icons and borders above 3:1 on non-text surfaces in %s mode',
     (scheme) => {
       const colors = Colors[scheme];

@@ -12,7 +12,7 @@ import {
   setDraftHomeApps,
 } from '../setup-draft';
 import { useWorkspaceActions } from '../workspace-provider';
-import { buildStarterSetup, hasStarterMatches } from '../starter-template';
+import { buildStarterSetup } from '../starter-template';
 import type { Workspace } from '../types';
 import { StarterAppPicker } from './starter-app-picker';
 import { StarterChoice } from './starter-choice';
@@ -23,11 +23,13 @@ type Stage = 'choice' | 'preview' | 'home-apps' | 'workspace-editor' | 'workspac
 
 type StarterSetupProps = {
   onDone: () => void;
+  onBack?: () => void;
+  replaying?: boolean;
 };
 
-export function StarterSetup({ onDone }: StarterSetupProps) {
+export function StarterSetup({ onDone, onBack, replaying }: StarterSetupProps) {
   const { apps, ready } = useApps();
-  const { applySetup, completeManualSetup } = useWorkspaceActions();
+  const { applySetup, completeManualSetup, clearDemoLayout } = useWorkspaceActions();
   const [stage, setStage] = useState<Stage>('choice');
   const [draft, setDraft] = useState<LayoutSnapshot | null>(null);
   const [workspaceEdit, setWorkspaceEdit] = useState<Workspace | null>(null);
@@ -39,15 +41,17 @@ export function StarterSetup({ onDone }: StarterSetupProps) {
     [apps]
   );
 
+  const suggestion = useMemo(() => buildStarterSetup(apps), [apps]);
   const chooseStarter = useCallback(() => {
-    setDraft(buildStarterSetup(apps));
+    setDraft(suggestion);
     setStage('preview');
-  }, [apps]);
+  }, [suggestion]);
 
   const chooseManual = useCallback(() => {
-    completeManualSetup();
+    if (replaying) clearDemoLayout();
+    else completeManualSetup();
     onDone();
-  }, [completeManualSetup, onDone]);
+  }, [completeManualSetup, clearDemoLayout, replaying, onDone]);
 
   const editWorkspace = useCallback(
     (id: string) => {
@@ -112,6 +116,10 @@ export function StarterSetup({ onDone }: StarterSetupProps) {
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stage === 'choice' && onBack) {
+        onBack();
+        return true;
+      }
       if (stage === 'preview') {
         setDraft(null);
         setStage('choice');
@@ -132,13 +140,14 @@ export function StarterSetup({ onDone }: StarterSetupProps) {
       return false;
     });
     return () => subscription.remove();
-  }, [cancelEditor, stage]);
+  }, [cancelEditor, stage, onBack]);
 
   if (stage === 'choice') {
     return (
       <StarterChoice
         ready={ready}
-        hasMatches={hasStarterMatches(apps)}
+        folders={suggestion.workspaces.map((folder) => folder.name)}
+        onBack={onBack}
         onStarter={chooseStarter}
         onManual={chooseManual}
       />

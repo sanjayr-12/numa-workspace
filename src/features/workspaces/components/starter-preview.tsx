@@ -2,7 +2,8 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
-import { Screen, ScreenHeader } from '@/components/screen';
+import { SetupHeader } from './setup-header';
+import { Screen } from '@/components/screen';
 import { SettingsRow } from '@/components/settings-row';
 import { SettingsSection } from '@/components/settings-section';
 import { ThemedScrollView } from '@/components/themed-scroll-view';
@@ -48,25 +49,34 @@ export function StarterPreview({
 
   return (
     <Screen>
-      <ScreenHeader title="Review setup" onBack={onBack} backAccessibilityLabel="Back to choices" />
+      <SetupHeader step={2} onBack={onBack} />
 
       <ThemedScrollView
         scrollbarInsetBottom={insets.bottom}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.four }]}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Tap anything to edit. Nothing is saved until you use it.
-        </ThemedText>
-
-        <SettingsSection title="Home">
+        <View style={styles.intro}>
+          <ThemedText type="subtitle" accessibilityRole="header">
+            Review your Home
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            Tap a row to edit. Nothing is saved until you create your Home.
+          </ThemedText>
+        </View>
+        <SettingsSection title="Pinned on Home">
           <SettingsRow
+            leading={<WorkspaceIcon icon="star" accent size={Grid.pickerIconSize} />}
             label="Home apps"
-            description={describeApps(draft.homeApps, appLabelsByPackage)}
+            description={
+              draft.homeApps.length
+                ? describeApps(draft.homeApps, appLabelsByPackage)
+                : 'Choose apps for one-tap access'
+            }
             onPress={onEditHome}
             accessibilityLabel={`Edit Home apps, ${draft.homeApps.length} selected`}
           />
         </SettingsSection>
 
-        <SettingsSection title="Workspaces">
+        <SettingsSection title={`Workspaces · ${draft.workspaces.length}`}>
           {draft.workspaces.map((workspace) => {
             const countLabel = `${workspace.appPackages.length} ${
               workspace.appPackages.length === 1 ? 'app' : 'apps'
@@ -74,7 +84,7 @@ export function StarterPreview({
             return (
               <SettingsRow
                 key={workspace.id}
-                leading={<WorkspaceIcon icon={workspace.icon} size={Grid.pickerIconSize} />}
+                leading={<WorkspaceIcon accent icon={workspace.icon} size={Grid.pickerIconSize} />}
                 label={workspace.name}
                 description={describeApps(workspace.appPackages, appLabelsByPackage)}
                 onPress={() => onEditWorkspace(workspace.id)}
@@ -100,13 +110,14 @@ export function StarterPreview({
       </ThemedScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
-        <PrimaryButton label="Use this setup" onPress={onUse} disabled={!hasContent} />
+        <PrimaryButton label="Create my Home" onPress={onUse} disabled={!hasContent} />
       </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  intro: { gap: Spacing.two },
   content: {
     paddingHorizontal: Spacing.four,
     gap: Spacing.four,

@@ -64,6 +64,7 @@ import {
 import { useAppActions } from '@/features/apps/use-app-actions';
 import { useBatteryStatus } from '@/features/apps/use-battery';
 import { useDateLabel } from '@/features/apps/use-date-label';
+import { HomePrompt } from '@/features/apps/components/home-prompt';
 import { HomeEmptySetup } from '@/features/workspaces/components/home-empty-setup';
 import { useAppUpdate } from '@/features/updates/use-app-update';
 import {
@@ -103,9 +104,8 @@ export default function WorkspaceHomeScreen() {
   } = useWorkspaceActions();
   const { apps, appsByPackage, ready } = useApps();
 
-  const [isDefaultLauncher, setIsDefaultLauncher] = useState(
-    () => getCachedLauncherStatus().isDefault
-  );
+  const [launcherStatus, setLauncherStatus] = useState(getCachedLauncherStatus);
+  const [promptDismissed, setPromptDismissed] = useState(false);
   const [allAppsUnlocked, setAllAppsUnlocked] = useState(false);
   const [gateResetKey, setGateResetKey] = useState(0);
   const [homeSortVisible, setHomeSortVisible] = useState(false);
@@ -242,14 +242,16 @@ export default function WorkspaceHomeScreen() {
   }, [homeApps.length, onboarded, router, setupComplete, workspaces.length]);
 
   const syncStatus = useCallback(() => {
-    void refreshLauncherStatus().then((status) => setIsDefaultLauncher(status.isDefault));
+    void refreshLauncherStatus().then((next) => {
+      setLauncherStatus((current) =>
+        current.isDefault === next.isDefault && current.isStale === next.isStale ? current : next
+      );
+    });
   }, []);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(syncStatus);
     const subscription = addListener('onDefaultLauncherResult', syncStatus);
     return () => {
-      cancelAnimationFrame(frame);
       subscription.remove();
     };
   }, [syncStatus]);
@@ -350,6 +352,7 @@ export default function WorkspaceHomeScreen() {
         hasFocusedHomeRef.current = true;
       }
       setIsHomeFocused(true);
+      syncStatus();
       exitEditMode();
       if (pageRef.current !== 0) {
         goToWorkspace(false);
@@ -357,7 +360,7 @@ export default function WorkspaceHomeScreen() {
         clearHomeMenu();
       }
       return () => setIsHomeFocused(false);
-    }, [clearHomeMenu, exitEditMode, goToWorkspace, refreshDateLabel])
+    }, [clearHomeMenu, exitEditMode, goToWorkspace, refreshDateLabel, syncStatus])
   );
 
   const shortcutItemsByKey = useMemo(() => buildShortcutItemMap(shortcutItems), [shortcutItems]);
@@ -699,6 +702,8 @@ export default function WorkspaceHomeScreen() {
     handleWorkspaceGridSize,
   ]);
 
+  if (!onboarded) return null;
+
   const canSortHome = (homeApps.length >= 2 || workspaceTiles.length >= 2) && !isEditing;
 
   return (
@@ -779,19 +784,12 @@ export default function WorkspaceHomeScreen() {
               </Pressable>
             ) : null}
 
-            {isNativeAvailable && !isDefaultLauncher ? (
-              <Pressable
-                onPress={() => {
-                  exitEditMode();
-                  router.push('/onboarding');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Set this app as your default home screen"
-                style={({ pressed }) => [styles.banner, pressed && styles.pressed]}>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Set as your home screen
-                </ThemedText>
-              </Pressable>
+            {isNativeAvailable && !launcherStatus.isDefault && !isEditing && !promptDismissed ? (
+              <HomePrompt
+                stale={launcherStatus.isStale}
+                refresh={syncStatus}
+                onDismiss={() => setPromptDismissed(true)}
+              />
             ) : null}
 
             {!isNativeAvailable ? (
@@ -846,6 +844,11 @@ export default function WorkspaceHomeScreen() {
               )}
             </View>
 
+            {!isEditing && !launcherStatus.isDefault ? (
+              <ThemedText type="small" themeColor="textSecondary" style={styles.gestures}>
+                Swipe left for All apps · Swipe up to search
+              </ThemedText>
+            ) : null}
             <View
               {...footerSwipeUpHandlers}
               style={[styles.footer, { paddingBottom: insets.bottom + Spacing.three }]}>
@@ -954,6 +957,7 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
+  gestures: { textAlign: 'center', paddingHorizontal: Spacing.three },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

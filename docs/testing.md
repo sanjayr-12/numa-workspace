@@ -99,14 +99,15 @@ Expo Go runs the same UI against demo fixtures and enables the Expo-only Options
    npx -y lim android open-url 'exp://127.0.0.1:8081' --id <android-instance-id>
    ```
 
-3. Close the initial Expo Go developer sheet. Options shows the `EXPO GO PREVIEW` card only in Expo Go:
+3. Close the initial Expo Go developer sheet and complete setup on first launch. Options shows the `EXPO GO PREVIEW` card only in Expo Go:
    - **Clear Home and workspaces** returns Home empty with the manual helpers and must stay empty after force-stop and reopen.
    - **Reset demo data** restores the five demo workspaces and demo Home apps.
    - **Preview first-run setup** opens Welcome → Set up Home with starter matches generated from demo categories; edit workspace name/icon/apps and Home apps, apply, and verify the resulting Home and persistence after restart.
 
 ## End-to-end checklist
 
-- Welcome explains workspace, Home apps, swipe-left All apps, swipe-up search, and bottom Phone/Camera.
+- Select Midnight after Continue, finish setup, then force-stop and reopen. Change the phone appearance and verify the saved theme remains. Check White and Black in Settings. Expo Go simulates the default role until reload.
+- Fresh installs including Expo Go show Welcome. Continue appears after the fade and immediately with reduced motion or on Back from setup. Check Home swipe hints and Phone/Camera.
 - Fresh setup: starter unavailable message when no categories match, manual path shows Add apps/New workspace helpers.
 - Saving one Home app or one workspace hides both helpers immediately.
 - Workspace creation asks for a name/icon, opens the folder, allows adding an app, and lists it in Options with the app count.

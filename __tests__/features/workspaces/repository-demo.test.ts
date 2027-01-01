@@ -2,11 +2,10 @@ import Storage from 'expo-sqlite/kv-store';
 
 import {
   readCachedInstalledApps,
-  readDemoInitialized,
   readDemoLayout,
   readInitialWorkspacesAndHomeApps,
   readSetupComplete,
-  writeDemoInitialized,
+  readOnboarded,
 } from '@/features/workspaces/repository';
 
 jest.mock('expo-sqlite/kv-store', () => ({
@@ -59,14 +58,16 @@ beforeEach(() => {
 });
 
 describe('Expo Go demo persistence', () => {
-  it('seeds the default demo layout once before the initialization marker exists', () => {
+  it('starts a fresh preview with Welcome and no preset layout', () => {
     mockStorage({});
+    expect(readOnboarded()).toBe(false);
+    expect(readSetupComplete()).toBe(false);
 
     expect(readInitialWorkspacesAndHomeApps()).toEqual({
-      homeApps: ['com.numaspace.demo.gmail'],
+      homeApps: [],
       homeSortOrder: 'custom',
       homeWorkspaceSortOrder: 'custom',
-      workspaces: [DEMO_WORKSPACE],
+      workspaces: [],
     });
   });
 
@@ -106,16 +107,10 @@ describe('Expo Go demo persistence', () => {
     expect(DEMO_WORKSPACE.appPackages).toEqual(['com.numaspace.demo.slack']);
   });
 
-  it('treats setup as complete in demo mode and persists its marker', () => {
-    mockStorage({});
+  it('keeps previous demo installations on Home', () => {
+    mockStorage({ 'mw.demoInitialized.v1': 'true', 'mw.homeApps.v1': '[]' });
+    expect(readOnboarded()).toBe(true);
     expect(readSetupComplete()).toBe(true);
-    expect(readDemoInitialized()).toBe(false);
-
-    writeDemoInitialized();
-    expect(storage.setItemSync).toHaveBeenCalledWith('mw.demoInitialized.v1', 'true');
-
-    mockStorage({ 'mw.demoInitialized.v1': 'true' });
-    expect(readDemoInitialized()).toBe(true);
   });
 
   it('reads cached demo app categories without breaking legacy entries', () => {

@@ -1,9 +1,9 @@
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { createContext, useContext } from 'react';
+
+import { Colors, type ThemeName } from '@/constants/theme';
+
+export const PaletteContext = createContext<ThemeName>('dark');
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
-
-  return Colors[theme];
+  return Colors[useContext(PaletteContext)];
 }

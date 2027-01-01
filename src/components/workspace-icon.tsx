@@ -8,12 +8,14 @@ type WorkspaceIconProps = {
   icon?: WorkspaceIconId | null;
   size: number;
   muted?: boolean;
+  accent?: boolean;
 };
 
 export const WorkspaceIcon = memo(function WorkspaceIcon({
   icon,
   size,
   muted,
+  accent,
 }: WorkspaceIconProps) {
   const theme = useTheme();
   const option = getWorkspaceIconOption(icon);
@@ -22,7 +24,7 @@ export const WorkspaceIcon = memo(function WorkspaceIcon({
     <Image
       source={option.source}
       style={{ width: size, height: size }}
-      tintColor={muted ? theme.textSecondary : theme.text}
+      tintColor={accent ? theme.accent : muted ? theme.textSecondary : theme.text}
       contentFit="contain"
       transition={0}
     />

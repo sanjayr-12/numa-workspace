@@ -73,6 +73,7 @@ if [[ "$booted" != 1 ]]; then
   echo '::error::Timed out waiting for the Android emulator to boot.'
   exit 1
 fi
+adb shell settings put global hide_error_dialogs 1
 adb shell settings put system screen_off_timeout 600000
 adb shell settings put secure lockscreen.disabled 1 || true
 adb shell svc power stayon true || true

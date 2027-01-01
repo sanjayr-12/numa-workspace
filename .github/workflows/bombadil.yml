@@ -10,7 +10,7 @@ on:
       time_limit:
         description: Time limit for the Bombadil run (for example 2m or 5m)
         required: false
-        default: 5m
+        default: '5m'
         type: string
 
 permissions:
@@ -71,7 +71,7 @@ jobs:
           origin: http://127.0.0.1:4173
           specification: ./scripts/e2e/bombadil/specification.ts
           version: 0.9.0
-          time-limit: ${{ inputs.time_limit || (github.event_name == 'pull_request' && '2m' || '5m') }}
+          time-limit: ${{ github.event_name == 'pull_request' && '2m' || github.event.inputs.time_limit || '5m' }}
           exit-on-violation: true
           output-path: ${{ runner.temp }}/bombadil-trace
           width: 400

@@ -1,0 +1,96 @@
+name: Bombadil Web
+
+on:
+  pull_request:
+    branches: [dev, main]
+  schedule:
+    - cron: '37 20 * * *'
+  workflow_dispatch:
+    inputs:
+      time_limit:
+        description: Time limit for the Bombadil run (for example 2m or 5m)
+        required: false
+        default: '5m'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bombadil-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bombadil:
+    name: Bombadil web exploration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: '1'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test web preview server
+        run: node --test scripts/e2e/serve-web.test.mjs
+
+      - name: Build web preview
+        run: pnpm exec expo export --platform web --output-dir "$RUNNER_TEMP/bombadil-dist"
+
+      - name: Serve web preview
+        run: |
+          node scripts/e2e/serve-web.mjs "$RUNNER_TEMP/bombadil-dist" 4173 > "$RUNNER_TEMP/bombadil-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/bombadil-server.pid"
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173 >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/bombadil-server.log"
+          exit 1
+
+      - name: Run Bombadil
+        env:
+          BOMBADIL_TIME_LIMIT: ${{ github.event_name == 'pull_request' && '2m' || github.event.inputs.time_limit || '5m' }}
+        run: |
+          pnpm exec bombadil browser test \
+            --headless \
+            --width 400 \
+            --height 844 \
+            --time-limit "$BOMBADIL_TIME_LIMIT" \
+            --exit-on-violation \
+            --output-path "$RUNNER_TEMP/bombadil-trace" \
+            http://127.0.0.1:4173 \
+            scripts/e2e/bombadil/specification.ts
+
+      - name: Upload Bombadil trace
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bombadil-trace
+          path: ${{ runner.temp }}/bombadil-trace
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop web preview server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/bombadil-server.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/bombadil-server.pid")" || true
+          fi

@@ -50,6 +50,7 @@ pnpm exec expo config --type public
 pnpm test
 pnpm test:integrity
 pnpm test:index
+pnpm bombadil:web
 pnpm verify
 ```
 

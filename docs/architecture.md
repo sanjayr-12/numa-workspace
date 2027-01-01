@@ -49,6 +49,7 @@ __tests__/                    Jest tests mirroring src/; never shipped in the ap
 - Import the code under test through `@/` or `@modules/` aliases; keep test files out of `src/`, `modules/`, and `plugins/`.
 - Name actual tests `*.test.ts` / `*.test.tsx`. Shared helpers or fixtures, if needed, go under `__tests__/helpers/` without the test suffix.
 - Tests run with `pnpm test` (`pnpm exec jest --ci` in CI) using `jest-expo` and `@testing-library/react-native`. Native Kotlin behavior is not covered by Jest; verify it with a rebuild and device check.
+- Web UI exploration specs live under `scripts/e2e/bombadil/` and run with Bombadil against the exported web bundle; see `docs/testing.md`. They complement Jest and Android Maestro checks.
 
 ## Layering and dependency direction
 

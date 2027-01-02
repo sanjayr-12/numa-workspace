@@ -1,0 +1,4 @@
+appId: com.numaspace.launcher.dev
+---
+- runFlow: ../../../.maestro/shared/manual.yaml
+- runFlow: ../../../.maestro/shared/learning.yaml

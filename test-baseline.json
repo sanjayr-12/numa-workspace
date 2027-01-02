@@ -1,10 +1,11 @@
 {
   "version": 1,
   "files": {
-    ".github/scripts/slack-alert.test.mjs": "884155dcb1664791242f3a11963cd281bae927f2fc6e9887bf9548c2232b261c",
+    ".github/scripts/slack-alert.test.mjs": "5b27e18f050a6ae267f9cd2aea32496d4501b7b362bc144f28a4f3d1ac8a13e7",
     ".github/workflows/android-e2e.yml": "1584c5ec83d232f4d853cc036c83241575ba0f85490de9499d616e62c0ca2b18",
     ".github/workflows/bombadil.yml": "5dc34767bca94b7ea3b90b99897dd98dc38282a21d893eba30f151bd599780cc",
     ".github/workflows/ci.yml": "b14cc7656c61342fad8e3df929b1165856e1f07f50beab3a93997cea7b0baa94",
+    ".github/workflows/performance.yml": "3cf6c3e83b24b21d533c90db5d73f9ae96c71c6be76c934e6e6735537f0f8ef6",
     ".github/workflows/test-integrity.yml": "0364d46276f991f5ecddb8c5e45804f03ea01033c34e5871491ce9356322ac28",
     ".maestro/regression/friction.yaml": "d4960f71e10124228d1c18713012f89c066a4bb11373ac0b4fce2d0e7b750675",
     ".maestro/regression/home.yaml": "85f601aa8ac42256b93b5debeee1011ad4addbfb2c5fe81fa903791d96b6d7d1",
@@ -84,6 +85,7 @@
     "__tests__/hooks/use-swipe-up.test.tsx": "cd9473cce920db5621f7c03a3875bac356de6f6b292df9cd73690f7193992207",
     "jest.config.js": "679df21d7d2b2c144322341e5b168318aa542c98b8bb4f881a4ccdfa8a1366cb",
     "scripts/dev-version.test.mjs": "84df32171038e94832539832fc2770b80f6dd764b83d60ab9313578b7c877084",
+    "scripts/e2e/android-performance.sh": "29977d3c1336930fd007a1cff29d53610dc14b303b869a4c1b71719be9ba28ce",
     "scripts/e2e/android.sh": "5f918703490144c6bd6ba203c5572ccdb231276c565f820cd5a093f488bc3c78",
     "scripts/e2e/bombadil/actions.ts": "e1742bd1c69b55be6bc718f98af91ad23c88856a1fcc2d41580695cb15f7de59",
     "scripts/e2e/bombadil/properties.ts": "487f2507055b0d7a43f5adc6715555b73bea9ad92c34a0a13f6070f460a8334e",
@@ -92,11 +94,19 @@
     "scripts/e2e/fixture.xml": "36987531a2028fa5c558198930acb30bacf658bba66d342c6ce6b4e8fc4f93ef",
     "scripts/e2e/latest-frame.awk": "2230f603d92e897a59b5810656be8e01279d1ed2664789d8085a3b35d2c25677",
     "scripts/e2e/latest-frame.test.mjs": "efbe69674b677d3e52df62f8d1ccecac4a9bdee7b22306981d7ef3ecf46aafe7",
+    "scripts/e2e/performance-fixture.xml": "0ddd8b12386a8139a3d9bc97413b4187757aae6551256e80c9db6c90b7ab5e53",
+    "scripts/e2e/performance/arrange.yaml": "06ed9107d913d0c8edd20ddfae9cbe6118647c235dacfc22a5f5824a2c7e3017",
+    "scripts/e2e/performance/seed-home.yaml": "91d851dc71a3020487714fd995808c529d91c0e8b0d682218b1aae1249d57f68",
+    "scripts/e2e/performance/seed-recovery.yaml": "4460f5e666ae9000ac504768dedd0c8d7c5796d4b92ecb424cb483404ef8b628",
+    "scripts/e2e/performance/startup.yaml": "f9655b25f8cc57aceb87afdd3a7c362000629995b06a8a691443896d0857a455",
+    "scripts/e2e/performance/ui-tour.yaml": "fdaafc4bf2116c1f64331fd6447cfe53a7f69ca370490f3b8721a518a6067a23",
     "scripts/e2e/profile-home.sh": "c8410a855f80ecdb1897d54324e45f3deda39c8245930821ff30064bda2e2209",
     "scripts/e2e/run-bombadil-web.mjs": "578e07fa68e408e41b122f678218ea5c00e33759f544ba680a221cd174855cd6",
     "scripts/e2e/serve-web.mjs": "15ed5b45370a1ebeee58d8eb94eb57607d32137576794d964ef8aaf7b9d8788b",
     "scripts/e2e/serve-web.test.mjs": "f7ba00ffe3adee41eb20595639c646d9931f6cb1487029228ad32cb531f06205",
-    "scripts/test-integrity.mjs": "79ec875faf490854aca355c73853d2e80a76905c445ff3f6c2a9b3e29019ffa2",
+    "scripts/e2e/summarize-performance.mjs": "ee0ec1636d3b01308f92a08a94b94e3123cd3501486d11aef935f8d367cfdc2d",
+    "scripts/e2e/summarize-performance.test.mjs": "dd4edf995e90a38725944e73750c94afe1e909858aa8ee4d3813f93f83b7e541",
+    "scripts/test-integrity.mjs": "55c9bcce9e3271dd50deb4be3b33812ca48ba6ade9dcc992d85e747e4c980de3",
     "scripts/test-integrity.test.mjs": "90a4a2d051b7f349b36da167071f8b3d08d345803cbaa3a4632c0a8e4ff94e11"
   }
 }

@@ -2,7 +2,8 @@ name: Slack Alerts
 
 on:
   workflow_run:
-    workflows: [CI, Android E2E, CodeQL, Dependabot Updates, Dev Build, Release Build]
+    workflows:
+      [CI, Android E2E, CodeQL, Dependabot Updates, Dev Build, Release Build, Android Performance]
     types: [completed]
   pull_request_target:
     types: [labeled]
@@ -19,7 +20,7 @@ jobs:
        github.event.workflow_run.path != '.github/workflows/slack-alerts.yml' &&
        (contains(fromJSON('["failure","timed_out","startup_failure","action_required"]'), github.event.workflow_run.conclusion) ||
         (github.event.workflow_run.conclusion == 'success' &&
-         contains(fromJSON('[".github/workflows/dev-build.yml",".github/workflows/release-build.yml"]'), github.event.workflow_run.path))))
+         contains(fromJSON('[".github/workflows/dev-build.yml",".github/workflows/release-build.yml",".github/workflows/performance.yml"]'), github.event.workflow_run.path))))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -32,11 +33,22 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
           sparse-checkout: .github/scripts
+      - name: Download performance summary
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/performance.yml'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: performance-summary
+          path: ${{ runner.temp }}/performance-summary
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
       - name: Notify Slack
         env:
           ALERT_MODE: notify
           GH_TOKEN: ${{ github.token }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          PERFORMANCE_SUMMARY_PATH: ${{ runner.temp }}/performance-summary/summary.json
         run: node .github/scripts/slack-alert.mjs
 
   watch-pr:
@@ -47,6 +59,7 @@ jobs:
        github.event.pull_request.state == 'open') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.path != '.github/workflows/slack-alerts.yml' &&
+       github.event.workflow_run.path != '.github/workflows/performance.yml' &&
        github.event.workflow_run.conclusion == 'success')
     concurrency:
       group: slack-alerts-pr-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}

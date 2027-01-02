@@ -1,0 +1,111 @@
+name: Android Performance
+
+on:
+  pull_request:
+    branches: [dev, main]
+  schedule:
+    - cron: '47 22 * * *'
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Flashlight iterations per scenario
+        required: false
+        default: '3'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-performance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  performance:
+    name: Android performance profiling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI: '1'
+      APP_VARIANT: dev
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+      PERF_ITERATIONS: ${{ github.event_name == 'pull_request' && '2' || github.event.inputs.iterations || '3' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Install Maestro and check flows
+        run: |
+          curl -fsSL --retry 3 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/maestro/bin/maestro" check-syntax scripts/e2e/performance/*.yaml
+
+      - name: Install Flashlight
+        run: |
+          mkdir -p "$RUNNER_TEMP/flashlight-bin"
+          curl -fsSL --retry 3 https://github.com/bamlab/flashlight/releases/download/v0.21.0/flashlight-linux.zip -o "$RUNNER_TEMP/flashlight.zip"
+          echo "36744afd3aaafdbb83aabfa1f0b7c10f39c1dbf93485e26f7aec254cf73ef3ba  $RUNNER_TEMP/flashlight.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/flashlight.zip" -d "$RUNNER_TEMP/flashlight-bin"
+          mv "$RUNNER_TEMP/flashlight-bin/flashlight-linux" "$RUNNER_TEMP/flashlight-bin/flashlight"
+          chmod +x "$RUNNER_TEMP/flashlight-bin/flashlight"
+          echo "$RUNNER_TEMP/flashlight-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flashlight-bin/flashlight" -v
+
+      - name: Test performance summary rules
+        run: node --test scripts/e2e/summarize-performance.test.mjs
+
+      - name: Prepare dev profile version
+        run: node scripts/dev-version.cjs --write
+
+      - name: Build standalone release for emulator
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec expo prebuild --platform android --clean --no-install --non-interactive
+          pnpm config:check
+          cd android
+          bash gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/numa.apk"
+
+      - name: Run Android performance profiling
+        run: bash scripts/e2e/android-performance.sh "$RUNNER_TEMP/numa.apk"
+
+      - name: Upload performance summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: performance-summary
+          path: ${{ runner.temp }}/reports/summary.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload performance report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: performance-report
+          path: ${{ runner.temp }}/reports/
+          if-no-files-found: ignore
+          retention-days: 14

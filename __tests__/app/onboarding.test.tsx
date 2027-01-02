@@ -25,6 +25,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 jest.mock('@/hooks/use-theme', () => ({
   useTheme: () => ({ accent: '#1b68d4', border: '#e8e8ec', textSecondary: '#60646c' }),
+  useWorkspaceIconStyle: () => 'monochrome',
 }));
 
 jest.mock('@/features/workspaces/workspace-provider', () => ({

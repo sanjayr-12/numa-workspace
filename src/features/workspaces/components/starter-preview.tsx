@@ -64,7 +64,7 @@ export function StarterPreview({
         </View>
         <SettingsSection title="Pinned on Home">
           <SettingsRow
-            leading={<WorkspaceIcon icon="star" accent size={Grid.pickerIconSize} />}
+            leading={<WorkspaceIcon icon="star" size={Grid.pickerIconSize} />}
             label="Home apps"
             description={
               draft.homeApps.length
@@ -84,7 +84,7 @@ export function StarterPreview({
             return (
               <SettingsRow
                 key={workspace.id}
-                leading={<WorkspaceIcon accent icon={workspace.icon} size={Grid.pickerIconSize} />}
+                leading={<WorkspaceIcon icon={workspace.icon} size={Grid.pickerIconSize} />}
                 label={workspace.name}
                 description={describeApps(workspace.appPackages, appLabelsByPackage)}
                 onPress={() => onEditWorkspace(workspace.id)}

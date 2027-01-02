@@ -21,7 +21,7 @@ export function HomePreview() {
       <View style={styles.folders}>
         {examples.map(([icon, name, apps]) => (
           <View key={icon} style={[styles.tile, { backgroundColor: theme.backgroundElement }]}>
-            <WorkspaceIcon icon={icon} size={Grid.listIconSize} accent />
+            <WorkspaceIcon icon={icon} size={Grid.listIconSize} />
             <View>
               <ThemedText>{name}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">

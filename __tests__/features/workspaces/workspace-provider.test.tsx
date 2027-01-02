@@ -66,6 +66,7 @@ const settings: Settings = {
   showIcons: false,
   theme: 'dark' as const,
   greyscaleIcons: true,
+  iconStyle: 'monochrome',
   disableFriction: true,
 };
 
@@ -134,6 +135,19 @@ describe('WorkspaceProvider', () => {
     expect(writeSettingsMock).toHaveBeenCalledWith({ ...settings, theme: 'midnight' });
     expect(writeHomeAppsMock).not.toHaveBeenCalled();
     expect(writeWorkspacesMock).not.toHaveBeenCalled();
+  });
+
+  it('persists the accent workspace icon choice without changing the color palette', async () => {
+    const { result } = await renderHook(
+      () => ({ settings: useWorkspaceSettings(), actions: useWorkspaceActions() }),
+      { wrapper: WorkspaceProvider }
+    );
+
+    await act(() => result.current.actions.toggleIconStyle());
+
+    expect(result.current.settings).toEqual({ ...settings, iconStyle: 'accent' });
+    expect(writeSettingsMock).toHaveBeenCalledWith({ ...settings, iconStyle: 'accent' });
+    expect(result.current.settings.theme).toBe('dark');
   });
 
   it('does not write anything on launch when settings are already current', async () => {

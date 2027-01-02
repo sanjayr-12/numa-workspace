@@ -35,7 +35,8 @@ export default function SettingsScreen() {
   const releaseNotes = getReleaseNotes(appVersion);
 
   const settings = useWorkspaceSettings();
-  const { toggleIcons, toggleGreyscale, toggleDisableFriction } = useWorkspaceActions();
+  const { toggleIcons, toggleGreyscale, toggleIconStyle, toggleDisableFriction } =
+    useWorkspaceActions();
 
   // Seeded from the cached status so the section paints immediately, then refreshed after the
   // first frame: resolving the HOME intent must not block the push transition.
@@ -148,7 +149,7 @@ export default function SettingsScreen() {
                 accessibilityLabel="Show app icons"
               />
             }
-            divider={settings.showIcons}
+            divider
           />
           {settings.showIcons ? (
             <SettingsRow
@@ -161,8 +162,20 @@ export default function SettingsScreen() {
                   accessibilityLabel="Greyscale icons"
                 />
               }
+              divider
             />
           ) : null}
+          <SettingsRow
+            label="Accent workspace icons"
+            description="Use the theme accent instead of monochrome workspace glyphs."
+            trailing={
+              <Switch
+                value={settings.iconStyle === 'accent'}
+                onValueChange={toggleIconStyle}
+                accessibilityLabel="Accent workspace icons"
+              />
+            }
+          />
         </SettingsSection>
 
         <SettingsSection title="ALL APPS">

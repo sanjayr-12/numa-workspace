@@ -31,10 +31,10 @@ export function PrimaryButton({
       activeOpacity={0.55}
       style={[
         styles.button,
-        { backgroundColor: disabled ? theme.backgroundElement : theme.accent },
+        { backgroundColor: disabled ? theme.backgroundElement : theme.text },
         style,
       ]}>
-      <ThemedText type="smallBold" themeColor={disabled ? 'textTertiary' : 'onAccent'}>
+      <ThemedText type="smallBold" themeColor={disabled ? 'textTertiary' : 'background'}>
         {label}
       </ThemedText>
     </TouchableOpacity>

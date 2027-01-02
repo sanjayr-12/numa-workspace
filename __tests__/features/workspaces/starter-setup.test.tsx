@@ -92,6 +92,7 @@ jest.mock('@/hooks/use-theme', () => ({
     onAccent: '#ffffff',
     scrim: 'rgba(0,0,0,0.45)',
   }),
+  useWorkspaceIconStyle: () => 'monochrome',
 }));
 
 jest.mock('@/hooks/use-keyboard-height', () => ({

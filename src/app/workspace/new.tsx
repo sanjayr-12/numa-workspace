@@ -111,13 +111,13 @@ export default function NewWorkspaceScreen() {
         style={({ pressed }) => [
           styles.submit,
           {
-            backgroundColor: canCreate ? theme.accent : theme.backgroundElement,
+            backgroundColor: canCreate ? theme.text : theme.backgroundElement,
             height: 56,
             marginBottom: insets.bottom,
           },
           pressed && canCreate && styles.pressed,
         ]}>
-        <ThemedText type="smallBold" themeColor={canCreate ? 'onAccent' : 'textTertiary'}>
+        <ThemedText type="smallBold" themeColor={canCreate ? 'background' : 'textTertiary'}>
           Create
         </ThemedText>
       </Pressable>

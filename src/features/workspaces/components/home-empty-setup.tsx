@@ -30,7 +30,7 @@ export function HomeEmptySetup({ onAddApps, onNewWorkspace }: HomeEmptySetupProp
             { backgroundColor: theme.backgroundElement },
             pressed && styles.pressed,
           ]}>
-          <WorkspaceIcon accent icon={icon} size={Grid.folderIconSize} />
+          <WorkspaceIcon icon={icon} size={Grid.folderIconSize} />
           <View>
             <ThemedText type="smallBold">{label}</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">

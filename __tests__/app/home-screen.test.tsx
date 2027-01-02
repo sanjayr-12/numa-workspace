@@ -43,7 +43,7 @@ jest.mock('@/hooks/use-theme', () => {
     onAccent: '#ffffff',
     scrim: 'rgba(0,0,0,0.45)',
   };
-  return { useTheme: () => theme };
+  return { useTheme: () => theme, useWorkspaceIconStyle: () => 'monochrome' };
 });
 
 jest.mock('@/hooks/use-arrange-shake', () => ({
@@ -139,7 +139,12 @@ let mockFolders: {
 const mockBootstrapState = { onboarded: true, hasContent: true, setupComplete: true };
 
 jest.mock('@/features/workspaces/workspace-provider', () => {
-  const settings = { showIcons: false, greyscaleIcons: true, disableFriction: true };
+  const settings = {
+    showIcons: false,
+    greyscaleIcons: true,
+    iconStyle: 'monochrome',
+    disableFriction: true,
+  };
   const actions = {
     reorderHomeApps: jest.fn(),
     reorderWorkspaces: jest.fn(),

@@ -193,14 +193,29 @@ describe('setup completion state', () => {
 
 describe('readSettings', () => {
   it.each(['light', 'midnight', 'dark'])('restores the %s theme', (theme) => {
-    mockStorage({ 'mw.settingsVersion.v1': '5', 'mw.settings.v1': JSON.stringify({ theme }) });
+    mockStorage({ 'mw.settingsVersion.v1': '6', 'mw.settings.v1': JSON.stringify({ theme }) });
     expect(readSettings().settings.theme).toBe(theme);
   });
   it('keeps v4 preferences when adding a fixed black theme', () => {
     const old = { showIcons: true, greyscaleIcons: false, disableFriction: false };
     mockStorage({ 'mw.settingsVersion.v1': '4', 'mw.settings.v1': JSON.stringify(old) });
     expect(readSettings()).toEqual({
-      settings: { ...old, theme: 'dark' },
+      settings: { ...old, theme: 'dark', iconStyle: 'monochrome' },
+      needsInitialWrite: true,
+    });
+  });
+
+  it('keeps v5 preferences and restores monochrome workspace icons by default', () => {
+    const old = {
+      theme: 'midnight',
+      showIcons: true,
+      greyscaleIcons: false,
+      disableFriction: false,
+    } as const;
+    mockStorage({ 'mw.settingsVersion.v1': '5', 'mw.settings.v1': JSON.stringify(old) });
+
+    expect(readSettings()).toEqual({
+      settings: { ...old, iconStyle: 'monochrome' },
       needsInitialWrite: true,
     });
   });
@@ -220,6 +235,7 @@ describe('readSettings', () => {
         theme: 'dark',
         showIcons: false,
         greyscaleIcons: true,
+        iconStyle: 'monochrome',
         disableFriction: true,
       },
       needsInitialWrite: true,
@@ -230,10 +246,11 @@ describe('readSettings', () => {
 
   it('parses valid booleans and falls back per field without requesting an initial write', () => {
     mockStorage({
-      'mw.settingsVersion.v1': '5',
+      'mw.settingsVersion.v1': '6',
       'mw.settings.v1': JSON.stringify({
         showIcons: true,
         greyscaleIcons: 'yes',
+        iconStyle: 'accent',
         disableFriction: false,
       }),
     });
@@ -243,6 +260,7 @@ describe('readSettings', () => {
         theme: 'dark',
         showIcons: true,
         greyscaleIcons: true,
+        iconStyle: 'accent',
         disableFriction: false,
       },
       needsInitialWrite: false,

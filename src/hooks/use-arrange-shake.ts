@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   cancelAnimation,
+  useReducedMotion,
   useSharedValue,
   withRepeat,
   withSequence,
@@ -8,10 +9,12 @@ import {
 } from 'react-native-reanimated';
 
 export function useArrangeShake(editing: boolean, dragging: boolean) {
+  const reducedMotion = useReducedMotion();
   const shake = useSharedValue(0);
+  const active = editing && !dragging && !reducedMotion;
 
   useEffect(() => {
-    if (!editing || dragging) {
+    if (!active) {
       cancelAnimation(shake);
       shake.value = 0;
       return;
@@ -30,7 +33,7 @@ export function useArrangeShake(editing: boolean, dragging: boolean) {
       cancelAnimation(shake);
       shake.value = 0;
     };
-  }, [dragging, editing, shake]);
+  }, [active, shake]);
 
   return shake;
 }

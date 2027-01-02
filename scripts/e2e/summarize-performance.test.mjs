@@ -71,6 +71,12 @@ test('summarizes iterations, CPU, RAM, FPS, JS thread, runtime, and heuristic sc
     averageCpuPercent: 30,
     averageRamMb: 100,
     averageFps: 57,
+    fpsP10: 54.6,
+    fpsP50: 57,
+    fpsP90: 59.4,
+    fpsBelow30Percent: 0,
+    renderThreadCpuPercent: 12.5,
+    uiThreadCpuPercent: null,
     jsThreadCpuPercent: 17.5,
     jsThreadName: 'mqt_v_js',
     highCpuPercent: 0,
@@ -79,6 +85,26 @@ test('summarizes iterations, CPU, RAM, FPS, JS thread, runtime, and heuristic sc
     refreshRate: 60,
     measureCount: 4,
   });
+});
+
+test('reports thread averages and the low-FPS tail of each scenario', () => {
+  const raw = result([
+    iteration([
+      measure(0, { mqt_v_js: 10, RenderThread: 10, 'UI Thread': 4 }, { fps: 20 }),
+      measure(1, { mqt_v_js: 10, RenderThread: 20, 'UI Thread': 6 }, { fps: 50 }),
+      measure(2, { mqt_v_js: 10, RenderThread: 10, 'UI Thread': 4 }, { fps: 60 }),
+      measure(3, { mqt_v_js: 10, RenderThread: 20, 'UI Thread': 6 }, { fps: 60 }),
+    ]),
+  ]);
+
+  const metrics = summarizePerformance(baseMetadata, () => raw).scenarios[0].metrics;
+
+  assert.equal(metrics.renderThreadCpuPercent, 15);
+  assert.equal(metrics.uiThreadCpuPercent, 5);
+  assert.equal(metrics.fpsP10, 29);
+  assert.equal(metrics.fpsP50, 55);
+  assert.equal(metrics.fpsP90, 60);
+  assert.equal(metrics.fpsBelow30Percent, 25);
 });
 
 test('recognizes legacy mqt_js threads and applies high-CPU thread-lock penalties', () => {
@@ -234,7 +260,7 @@ test('handles missing metadata and formats a readable markdown summary', () => {
   assert.match(markdown, /ADB cold-start median: \*\*1000 ms\*\*/);
   assert.match(
     markdown,
-    /\| Home and Settings tour \| passed \| 1\/1 \| 12% \| 100 MB \| 60 \| 12% \(mqt_js\) \|/
+    /\| Home and Settings tour \| passed \| 1\/1 \| 12% \| — \| — \| 12% \(mqt_js\) \| 100 MB \| 60 \| 60\/60\/60 \| 0% \|/
   );
   assert.match(markdown, /emulator diagnostics only/);
   assert.equal(passed.ok, true);

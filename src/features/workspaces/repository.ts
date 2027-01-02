@@ -90,17 +90,17 @@ function resolveInitialWorkspacesAndHomeApps(
   };
 }
 
-export function readInitialWorkspacesAndHomeApps(): {
+function parseInitialPlacement(
+  rawHomeApps: string | null,
+  rawHomeSort: string | null,
+  rawHomeWorkspaceSort: string | null,
+  rawWorkspaces: string | null
+): {
   homeApps: string[];
   homeSortOrder: SortOrder;
   homeWorkspaceSortOrder: SortOrder;
   workspaces: Workspace[];
 } {
-  const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
-  const rawHomeSort = Storage.getItemSync(KEY_HOME_SORT);
-  const rawHomeWorkspaceSort = Storage.getItemSync(KEY_HOME_WORKSPACE_SORT);
-  const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
-
   const homeSortOrder = isSortOrder(rawHomeSort) ? rawHomeSort : DEFAULT_SORT_ORDER;
   const homeWorkspaceSortOrder = isSortOrder(rawHomeWorkspaceSort)
     ? rawHomeWorkspaceSort
@@ -112,6 +112,65 @@ export function readInitialWorkspacesAndHomeApps(): {
     homeSortOrder,
     homeWorkspaceSortOrder,
     workspaces,
+  };
+}
+
+export function readInitialWorkspacesAndHomeApps(): {
+  homeApps: string[];
+  homeSortOrder: SortOrder;
+  homeWorkspaceSortOrder: SortOrder;
+  workspaces: Workspace[];
+} {
+  return parseInitialPlacement(
+    Storage.getItemSync(KEY_HOME_APPS),
+    Storage.getItemSync(KEY_HOME_SORT),
+    Storage.getItemSync(KEY_HOME_WORKSPACE_SORT),
+    Storage.getItemSync(KEY_WORKSPACES)
+  );
+}
+
+export type InitialWorkspaceState = {
+  homeApps: string[];
+  homeSortOrder: SortOrder;
+  homeWorkspaceSortOrder: SortOrder;
+  workspaces: Workspace[];
+  shortcutItems: ShortcutItem[];
+  settings: Settings;
+  needsInitialWrite: boolean;
+  onboarded: boolean;
+  setupComplete: boolean;
+};
+
+export function readInitialWorkspaceState(): InitialWorkspaceState {
+  const rawHomeApps = Storage.getItemSync(KEY_HOME_APPS);
+  const rawHomeSort = Storage.getItemSync(KEY_HOME_SORT);
+  const rawHomeWorkspaceSort = Storage.getItemSync(KEY_HOME_WORKSPACE_SORT);
+  const rawWorkspaces = Storage.getItemSync(KEY_WORKSPACES);
+  const rawSettingsVersion = Storage.getItemSync(KEY_SETTINGS_VERSION);
+  const rawSettings = shouldReadStoredSettings(rawSettingsVersion)
+    ? Storage.getItemSync(KEY_SETTINGS)
+    : null;
+  const rawOnboarded = Storage.getItemSync(KEY_ONBOARDED);
+  const rawDemoInitialized =
+    isDemoMode && rawOnboarded !== 'true' ? Storage.getItemSync(KEY_DEMO_INITIALIZED) : null;
+  const rawShortcuts = Storage.getItemSync(KEY_SHORTCUT_ITEMS);
+  const rawSetupComplete = Storage.getItemSync(KEY_SETUP_COMPLETE);
+
+  const placement = parseInitialPlacement(
+    rawHomeApps,
+    rawHomeSort,
+    rawHomeWorkspaceSort,
+    rawWorkspaces
+  );
+  const settingsState = parseSettings(rawSettingsVersion, rawSettings);
+
+  return {
+    ...placement,
+    shortcutItems: parseShortcutItems(rawShortcuts),
+    settings: settingsState.settings,
+    needsInitialWrite: settingsState.needsInitialWrite,
+    onboarded: parseOnboarded(rawOnboarded, rawDemoInitialized),
+    setupComplete: parseSetupComplete(rawSetupComplete, rawHomeApps, rawWorkspaces),
   };
 }
 
@@ -144,6 +203,21 @@ export function readDemoLayout(): LayoutSnapshot {
     homeApps: [...DEMO_HOME_APPS],
     workspaces: cloneDemoWorkspaces(),
   };
+}
+
+function parseSetupComplete(
+  saved: string | null,
+  rawHomeApps: string | null,
+  rawWorkspaces: string | null
+): boolean {
+  if (saved === 'true') {
+    return true;
+  }
+  if (saved === 'false') {
+    return false;
+  }
+  // Installs from before setup tracking already chose a layout, even if it is empty.
+  return rawHomeApps !== null || rawWorkspaces !== null;
 }
 
 export function readSetupComplete(): boolean {
@@ -180,8 +254,15 @@ export function writeHomeWorkspaceSortOrder(sortOrder: SortOrder): void {
   Storage.setItemSync(KEY_HOME_WORKSPACE_SORT, sortOrder);
 }
 
-export function readSettings(): { settings: Settings; needsInitialWrite: boolean } {
-  const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
+function shouldReadStoredSettings(versionRaw: string | null): boolean {
+  const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
+  return Number.isFinite(version) && version >= 4;
+}
+
+function parseSettings(
+  versionRaw: string | null,
+  raw: string | null
+): { settings: Settings; needsInitialWrite: boolean } {
   const version = versionRaw ? Number.parseInt(versionRaw, 10) : 1;
 
   if (!Number.isFinite(version) || version < 4) {
@@ -192,7 +273,6 @@ export function readSettings(): { settings: Settings; needsInitialWrite: boolean
 
   // Later versions add presentation preferences without resetting earlier choices.
   const needsInitialWrite = version < SETTINGS_VERSION;
-  const raw = Storage.getItemSync(KEY_SETTINGS);
   if (!raw) {
     return { settings: DEFAULT_SETTINGS, needsInitialWrite };
   }
@@ -230,16 +310,29 @@ export function readSettings(): { settings: Settings; needsInitialWrite: boolean
   }
 }
 
+export function readSettings(): { settings: Settings; needsInitialWrite: boolean } {
+  const versionRaw = Storage.getItemSync(KEY_SETTINGS_VERSION);
+  if (!shouldReadStoredSettings(versionRaw)) {
+    return { settings: DEFAULT_SETTINGS, needsInitialWrite: true };
+  }
+  return parseSettings(versionRaw, Storage.getItemSync(KEY_SETTINGS));
+}
+
 export function writeSettings(settings: Settings): void {
   Storage.setItemSync(KEY_SETTINGS, JSON.stringify(settings));
   Storage.setItemSync(KEY_SETTINGS_VERSION, String(SETTINGS_VERSION));
 }
 
+function parseOnboarded(rawOnboarded: string | null, rawDemoInitialized: string | null): boolean {
+  return rawOnboarded === 'true' || (isDemoMode && rawDemoInitialized === 'true');
+}
+
 export function readOnboarded(): boolean {
-  return (
-    Storage.getItemSync(KEY_ONBOARDED) === 'true' ||
-    (isDemoMode && Storage.getItemSync(KEY_DEMO_INITIALIZED) === 'true')
-  );
+  const rawOnboarded = Storage.getItemSync(KEY_ONBOARDED);
+  if (rawOnboarded === 'true') {
+    return true;
+  }
+  return isDemoMode && Storage.getItemSync(KEY_DEMO_INITIALIZED) === 'true';
 }
 
 export function writeOnboarded(value: boolean): void {
@@ -277,7 +370,9 @@ export function writeCachedInstalledApps(apps: readonly InstalledApp[]): void {
   if (apps.length === 0) {
     return;
   }
-  Storage.setItemSync(KEY_INSTALLED_APPS, JSON.stringify(apps));
+  void Storage.setItemAsync(KEY_INSTALLED_APPS, JSON.stringify(apps)).catch((error) => {
+    console.warn('Unable to persist the installed app cache', error);
+  });
 }
 
 function normalizeInstalledApp(value: unknown): InstalledApp | null {
@@ -311,8 +406,7 @@ function normalizeInstalledApp(value: unknown): InstalledApp | null {
   return app;
 }
 
-export function readShortcutItems(): ShortcutItem[] {
-  const raw = Storage.getItemSync(KEY_SHORTCUT_ITEMS);
+function parseShortcutItems(raw: string | null): ShortcutItem[] {
   if (!raw) {
     return [];
   }
@@ -340,6 +434,10 @@ export function readShortcutItems(): ShortcutItem[] {
   } catch {
     return [];
   }
+}
+
+export function readShortcutItems(): ShortcutItem[] {
+  return parseShortcutItems(Storage.getItemSync(KEY_SHORTCUT_ITEMS));
 }
 
 export function writeShortcutItems(items: readonly ShortcutItem[]): void {

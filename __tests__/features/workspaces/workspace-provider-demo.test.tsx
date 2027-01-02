@@ -2,11 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import {
   readDemoLayout,
-  readInitialWorkspacesAndHomeApps,
-  readOnboarded,
-  readSettings,
-  readSetupComplete,
-  readShortcutItems,
+  readInitialWorkspaceState,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
@@ -29,11 +25,7 @@ jest.mock('@/features/preview/environment', () => ({ isDemoMode: true }));
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),
   readDemoLayout: jest.fn(),
-  readInitialWorkspacesAndHomeApps: jest.fn(),
-  readOnboarded: jest.fn(),
-  readSettings: jest.fn(),
-  readSetupComplete: jest.fn(),
-  readShortcutItems: jest.fn(),
+  readInitialWorkspaceState: jest.fn(),
   writeHomeApps: jest.fn(),
   writeHomeSortOrder: jest.fn(),
   writeHomeWorkspaceSortOrder: jest.fn(),
@@ -44,11 +36,7 @@ jest.mock('@/features/workspaces/repository', () => ({
   writeWorkspaces: jest.fn(),
 }));
 
-const readInitialMock = jest.mocked(readInitialWorkspacesAndHomeApps);
-const readSettingsMock = jest.mocked(readSettings);
-const readOnboardedMock = jest.mocked(readOnboarded);
-const readSetupCompleteMock = jest.mocked(readSetupComplete);
-const readShortcutItemsMock = jest.mocked(readShortcutItems);
+const readInitialStateMock = jest.mocked(readInitialWorkspaceState);
 const readDemoLayoutMock = jest.mocked(readDemoLayout);
 const writeHomeAppsMock = jest.mocked(writeHomeApps);
 const writeWorkspacesMock = jest.mocked(writeWorkspaces);
@@ -74,16 +62,17 @@ const demoWork: Workspace = {
 describe('WorkspaceProvider Expo demo controls', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    readInitialMock.mockReturnValue({
+    readInitialStateMock.mockReturnValue({
       homeApps: ['demo.gmail'],
       homeSortOrder: 'custom',
       homeWorkspaceSortOrder: 'custom',
       workspaces: [demoWork],
+      shortcutItems: [],
+      settings,
+      needsInitialWrite: false,
+      onboarded: true,
+      setupComplete: true,
     });
-    readSettingsMock.mockReturnValue({ settings, needsInitialWrite: false });
-    readOnboardedMock.mockReturnValue(true);
-    readSetupCompleteMock.mockReturnValue(true);
-    readShortcutItemsMock.mockReturnValue([]);
     readDemoLayoutMock.mockReturnValue({
       homeApps: ['demo.gmail'],
       workspaces: [demoWork],

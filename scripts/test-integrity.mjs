@@ -13,6 +13,7 @@ const GATE_PATHS = new Set([
   '.github/workflows/android-e2e.yml',
   '.github/workflows/bombadil.yml',
   '.github/workflows/ci.yml',
+  '.github/workflows/performance.yml',
   '.github/workflows/test-integrity.yml',
   'jest.config.js',
   'scripts/test-integrity.mjs',

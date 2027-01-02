@@ -59,7 +59,7 @@
     "test:watch": "jest --watch",
     "test:integrity": "node scripts/test-integrity.mjs check",
     "test:index": "node scripts/test-integrity.mjs update",
-    "test:e2e-server": "node --test scripts/e2e/serve-web.test.mjs",
+    "test:e2e-server": "node --test scripts/e2e/serve-web.test.mjs scripts/e2e/summarize-performance.test.mjs",
     "bombadil:web": "node scripts/e2e/run-bombadil-web.mjs",
     "perf:home": "bash scripts/e2e/profile-home.sh",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm docs:check && pnpm test && pnpm test:e2e-server && pnpm test:integrity",

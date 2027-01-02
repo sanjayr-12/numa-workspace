@@ -210,7 +210,7 @@ check; it runs for 2m on pull requests and nightly/manually for 5m.
   stops the server.
 - Run locally with `pnpm bombadil:web` (1m default; pass `-- --time-limit=5m` or `--output=...`).
   Set `CHROME` to a Chrome/Chromium binary when one is not on `PATH`. `pnpm test:e2e-server` covers
-  the static server.
+  the static server and the Android performance summary rules.
 - Inspect a violation with `pnpm exec bombadil browser inspect <trace>` and replay with
   `--reproduce`. Treat shared TS/JS failures as app bugs and fix the app. Only change a spec or
   property when it is genuinely wrong or behavior intentionally changed (follow the test integrity
@@ -276,3 +276,56 @@ stress run. Open the printed JSON path with
 `flashlight report <path>`. Compare runs on the same device and build configuration.
 Maestro startup and time in the fixture affect the measurements. Use them for diagnosis,
 not as a universal pass threshold. Flashlight is optional and never bundled into the APK.
+
+## Android performance profiling (Flashlight)
+
+[Android Performance](../.github/workflows/performance.yml) runs independently of pull
+requests, so it never appears in PR checks and never affects the required Android E2E/Maestro
+gate or `notify-slack` PR readiness. It runs nightly at 22:47 UTC on `dev`
+and through **Actions → Android Performance → Run workflow** (`iterations`, default `3`).
+There are no pass/fail thresholds yet; treat the numbers as relative diagnostics for the
+GitHub Actions emulator.
+
+The workflow builds the same standalone dev release APK for x86_64 as Android E2E, boots an
+isolated API 35 AOSP `pixel_6` emulator with `-gpu swiftshader`, keeps system animation scales
+at 1, installs Aster Fixture plus a generated performance fixture pack spanning starter
+categories, and selects Numa Space Dev as Home. It uses pinned Flashlight 0.21.0 and Maestro
+2.14.0, and never bundles Flashlight into the APK or adds app permissions. The script
+[`android-performance.sh`](../scripts/e2e/android-performance.sh) requires a GitHub-hosted
+runner and kills the emulator on exit. Its Maestro scenarios live under
+`scripts/e2e/performance/`, separate from the `.maestro/` suite validated by Android E2E.
+
+- **startup** clears app state before each iteration and measures fresh launch, Welcome/Continue,
+  starter layout review, and the first Home render.
+- **home-recovery** seeds a Learning folder outside the measured window and runs the existing
+  `.maestro/shared/profile-home.yaml` five-round recovery flow.
+- **ui-tour** seeds a multi-workspace Home with eight fixture apps, then exercises folder
+  open/close, Home ↔ All Apps swipes, All Apps scrolling/search, Options and app picker,
+  Settings, theme switching, icon-style toggle, and Settings scrolling.
+- **arrange** opens Sort → Arrange home on the seeded Home, scrolls the arrange view, performs
+  a reorder gesture, and exits. Seed flows run through `--beforeEachCommand`, so setup time is
+  outside Flashlight's measurement window.
+
+Each scenario runs `flashlight test --maxRetries 0 --iterationCount "$PERF_ITERATIONS"`. The
+runner checks Android crash/ANR logs after every scenario, continues remaining scenarios after a
+failure, captures failure screenshots/logcat/gfxinfo, and samples five `adb shell am start -W`
+cold-start times for a supplemental median. It computes summary metrics with
+[`summarize-performance.mjs`](../scripts/e2e/summarize-performance.mjs): iteration counts, CPU,
+RAM, FPS, JS-thread CPU (`mqt_v_js`/`mqt_js`), high-CPU time, runtime, and Flashlight's heuristic
+score. The combined static web report is generated with `flashlight report -o` as
+`report.html`/`report.js`.
+
+- **Artifacts:** `performance-summary` (`summary.json`, 14 days) and `performance-report` (raw
+  scenario JSON, static HTML report, summary Markdown, emulator log, failure screenshots and
+  logs, 14 days). The job summary also includes the metrics table.
+- **Emulator caveat:** CPU/RAM are measured by Flashlight's on-device profiler, but FPS and score
+  reflect SwiftShader/KVM emulation, not a phone. Compare runs with the same AVD/GPU settings and
+  do not use emulator scores as release thresholds. Real-device profiling remains separate.
+- **Slack:** the default-branch Slack Alerts workflow posts a success report with key metrics and
+  a link to the run/artifacts, and alerts on failures with failed scenario details when available.
+  It uses only `SLACK_WEBHOOK_URL`; downloaded `summary.json` is untrusted PR data and is
+  schema-checked and sanitized. The informational performance check, workflow completion, and
+  Maestro scenarios are ignored by `notify-slack` PR readiness and never join the required
+  Android E2E/Maestro gate.
+
+Developer-only profiling remains available through `pnpm perf:home` as described above.

@@ -119,21 +119,28 @@ The app uses `expo-updates` against the self-hosted Cloudflare Worker configured
 ## Slack alerts
 
 The [Slack Alerts workflow](../.github/workflows/slack-alerts.yml) runs on the default branch
-after CI, Android E2E, CodeQL, Dependabot Updates, Dev Build, or Release Build completes.
-It reports failures, timeouts, and runs requiring attention. Successful releases need a
-successful APK or OTA publish step or job. Keep those names in sync with the
-[notification rules](../.github/scripts/slack-alert.mjs). Cancellations, successful checks,
-and ordinary main pushes stay quiet.
+after CI, Android E2E, CodeQL, Dependabot Updates, Dev Build, Release Build, or
+Android Performance completes. It reports failures, timeouts, and runs requiring attention.
+Successful releases need a successful APK or OTA publish step or job. Successful Android
+Performance runs post a compact metrics report and link to the run and downloadable artifacts;
+failed performance runs alert with the failed scenario details when the summary artifact is
+available. Keep those names in sync with the [notification rules](../.github/scripts/slack-alert.mjs).
+Cancellations, successful checks, and ordinary main pushes stay quiet.
 
 Install an incoming webhook for the alerts channel and save its URL as the Actions
 repository secret `SLACK_WEBHOOK_URL`. Use **Actions → Slack Alerts → Run workflow** on the
 default branch to send a connection test. A missing secret logs a warning and skips delivery.
 The notifier reads GitHub job metadata and runs independently of publishing. It never needs
-release credentials, PR artifacts, a running Bolt server, or an AI key.
+release credentials, a running Bolt server, or an AI key. For Android Performance reports it
+also reads the small `performance-summary` artifact from the triggering workflow run.
 
 To be notified once when all checks on a specific pull request pass, add the `notify-slack`
 label to the PR. The workflow checks open labeled PRs both when the label is applied and
 whenever a watched workflow finishes with `success`, ignoring `skipped`/`neutral` checks and
-empty legacy statuses. After posting to Slack, it removes `notify-slack` so concurrent
-completions do not send duplicate messages. Both jobs always run the default-branch script
-and never check out PR code.
+empty legacy statuses. The informational Android performance workflow completion and check are
+excluded from PR-readiness, so a slow or failed performance run never triggers, delays, or blocks
+a `notify-slack` message.
+After posting to Slack, it removes `notify-slack` so concurrent completions do not send
+duplicate messages. Both jobs always run the default-branch script and never check out PR code.
+Downloaded performance summaries are treated as untrusted PR data: fields are schema-checked,
+capped, and sent as plain text.

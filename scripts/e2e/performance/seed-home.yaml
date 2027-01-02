@@ -1,0 +1,47 @@
+appId: com.numaspace.launcher.dev
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: Continue
+    timeout: 60000
+- tapOn: Continue
+- assertVisible: Set up Home
+- tapOn: Review workspaces
+- assertVisible: Review setup
+- tapOn: Create my Home
+- extendedWaitUntil:
+    visible: 'Social workspace, 3 apps'
+    timeout: 60000
+- assertVisible: 'Work workspace, 3 apps'
+- assertVisible: 'Entertainment workspace, 4 apps'
+- tapOn: 'No home apps yet. Tap to add.'
+- scrollUntilVisible:
+    element: 'Aster Fixture'
+- tapOn: 'Aster Fixture'
+- scrollUntilVisible:
+    element: 'Birch Fixture'
+- tapOn: 'Birch Fixture'
+- scrollUntilVisible:
+    element: 'Cedar Fixture'
+- tapOn: 'Cedar Fixture'
+- scrollUntilVisible:
+    element: 'Dock Fixture'
+- tapOn: 'Dock Fixture'
+- scrollUntilVisible:
+    element: 'Ember Fixture'
+- tapOn: 'Ember Fixture'
+- scrollUntilVisible:
+    element: 'Flux Fixture'
+- tapOn: 'Flux Fixture'
+- scrollUntilVisible:
+    element: 'Grove Fixture'
+- tapOn: 'Grove Fixture'
+- scrollUntilVisible:
+    element: 'Hymn Fixture'
+- tapOn: 'Hymn Fixture'
+- tapOn: 'Save selection, 8 apps'
+- extendedWaitUntil:
+    visible: 'Aster Fixture'
+    timeout: 30000
+- assertVisible: 'Social workspace, 3 apps'

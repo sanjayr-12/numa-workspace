@@ -1,0 +1,15 @@
+appId: com.numaspace.launcher.dev
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Continue
+    timeout: 60000
+- tapOn: Continue
+- assertVisible: Set up Home
+- tapOn: Review workspaces
+- assertVisible: Review setup
+- tapOn: Create my Home
+- extendedWaitUntil:
+    visible: 'Social workspace, 3 apps'
+    timeout: 60000
+- assertVisible: 'No home apps yet. Tap to add.'

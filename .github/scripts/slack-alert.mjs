@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url';
 
 const dev = '.github/workflows/dev-build.yml';
 const prod = '.github/workflows/release-build.yml';
+const performanceWorkflow = '.github/workflows/performance.yml';
+const performanceJobName = 'Android performance profiling';
 const selfWorkflow = '.github/workflows/slack-alerts.yml';
 const selfCheckNames = new Set(['Notify Slack', 'Watch PR checks']);
 export const PR_WATCH_LABEL = 'notify-slack';
@@ -31,21 +33,26 @@ async function githubRequest(path, env, request, init = {}) {
   return response;
 }
 
-async function postSlack(webhook, message, linkUrl, linkLabel, request) {
+async function postSlack(webhook, message, linkUrl, linkLabel, request, details = []) {
+  const blocks = [
+    { type: 'section', text: { type: 'plain_text', text: `Numa Space · ${message}` } },
+  ];
+  if (details.length > 0) {
+    const detailText = details.join('\n').slice(0, 3000);
+    blocks.push({ type: 'section', text: { type: 'plain_text', text: detailText } });
+  }
+  blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `<${linkUrl}|${linkLabel}>` } });
   const response = await request(webhook, {
     method: 'POST',
     redirect: 'error',
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.timeout(15000),
     body: JSON.stringify({
-      text: `Numa Space · ${message}\n${linkUrl}`,
+      text: [`Numa Space · ${message}`, ...details, linkUrl].join('\n'),
       mrkdwn: false,
       unfurl_links: false,
       unfurl_media: false,
-      blocks: [
-        { type: 'section', text: { type: 'plain_text', text: `Numa Space · ${message}` } },
-        { type: 'section', text: { type: 'mrkdwn', text: `<${linkUrl}|${linkLabel}>` } },
-      ],
+      blocks,
     }),
   });
   if (!response.ok || (await response.text()).trim() !== 'ok') {
@@ -88,11 +95,20 @@ export function notification(run, jobs) {
 }
 
 export function evaluateChecks(checkRuns, combinedStatus, workflowRuns) {
-  if (workflowRuns.some((run) => run.path !== selfWorkflow && run.status !== 'completed')) {
+  if (
+    workflowRuns.some(
+      (run) =>
+        run.path !== selfWorkflow && run.path !== performanceWorkflow && run.status !== 'completed'
+    )
+  ) {
     return { ready: false, count: 0 };
   }
   const relevant = checkRuns.filter(
-    (check) => !(check.app?.slug === 'github-actions' && selfCheckNames.has(check.name))
+    (check) =>
+      !(
+        check.app?.slug === 'github-actions' &&
+        (selfCheckNames.has(check.name) || check.name === performanceJobName)
+      )
   );
   if (relevant.length === 0) {
     return { ready: false, count: 0 };
@@ -236,10 +252,184 @@ export async function watchPr(event, env, request = fetch) {
   }
 }
 
+function safeText(value, fallback, maxLength) {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
+  return cleaned || fallback;
+}
+
+function safeNumber(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+    ? Math.round(value * 10) / 10
+    : null;
+}
+
+function safeCount(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.min(1000, Math.round(value))
+    : 0;
+}
+
+export function sanitizePerformanceSummary(raw) {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  if (!Array.isArray(raw.scenarios)) return null;
+  const scenarios = raw.scenarios
+    .slice(0, 8)
+    .map((item, index) => {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
+      const name = safeText(item.name, `scenario-${index + 1}`, 40).replace(
+        /[^a-zA-Z0-9_-]+/g,
+        '-'
+      );
+      const metricsRaw =
+        typeof item.metrics === 'object' && item.metrics !== null && !Array.isArray(item.metrics)
+          ? item.metrics
+          : null;
+      const metrics = metricsRaw
+        ? {
+            averageCpuPercent: safeNumber(metricsRaw.averageCpuPercent, 0, 10000),
+            averageRamMb: safeNumber(metricsRaw.averageRamMb, 0, 1_000_000),
+            averageFps: safeNumber(metricsRaw.averageFps, 0, 1000),
+            jsThreadCpuPercent: safeNumber(metricsRaw.jsThreadCpuPercent, 0, 10000),
+            jsThreadName: safeText(metricsRaw.jsThreadName, '', 32) || null,
+            highCpuPercent: safeNumber(metricsRaw.highCpuPercent, 0, 100),
+            score: safeNumber(metricsRaw.score, 0, 100),
+          }
+        : null;
+      const stats =
+        typeof item.iterationStats === 'object' &&
+        item.iterationStats !== null &&
+        !Array.isArray(item.iterationStats)
+          ? item.iterationStats
+          : {};
+      return {
+        name: name || `scenario-${index + 1}`,
+        title: safeText(item.title, name || `Scenario ${index + 1}`, 80),
+        ok: item.ok === true,
+        error:
+          typeof item.error === 'string' && item.error.trim()
+            ? item.error.replace(/\s+/g, ' ').trim().slice(0, 200)
+            : null,
+        iterationStats: {
+          total: safeCount(stats.total),
+          successful: safeCount(stats.successful),
+          averageRuntimeMs: safeNumber(stats.averageRuntimeMs, 0, 86_400_000),
+        },
+        metrics,
+      };
+    })
+    .filter(Boolean);
+  if (scenarios.length === 0) return null;
+  const coldRaw =
+    typeof raw.coldStart === 'object' && raw.coldStart !== null && !Array.isArray(raw.coldStart)
+      ? raw.coldStart
+      : null;
+  const deviceRaw =
+    typeof raw.device === 'object' && raw.device !== null && !Array.isArray(raw.device)
+      ? raw.device
+      : {};
+  return {
+    device: {
+      name: safeText(deviceRaw.name, 'Android emulator', 80),
+      api:
+        typeof deviceRaw.api === 'number' && Number.isFinite(deviceRaw.api)
+          ? Math.round(deviceRaw.api)
+          : safeText(deviceRaw.api, '', 20) || null,
+      gpu: safeText(deviceRaw.gpu, '', 60) || null,
+    },
+    coldStart:
+      coldRaw && safeNumber(coldRaw.medianMs, 0, 120_000) !== null
+        ? { medianMs: safeNumber(coldRaw.medianMs, 0, 120_000) }
+        : null,
+    scenarios,
+    ok: raw.ok === true,
+  };
+}
+
+function performanceLine(scenario) {
+  const parts = [
+    scenario.ok ? 'passed' : 'failed',
+    `${scenario.iterationStats.successful}/${scenario.iterationStats.total} iterations`,
+  ];
+  const metrics = scenario.metrics;
+  if (metrics) {
+    if (metrics.averageCpuPercent !== null) parts.push(`CPU ${metrics.averageCpuPercent}%`);
+    if (metrics.averageRamMb !== null) parts.push(`RAM ${metrics.averageRamMb} MB`);
+    if (metrics.averageFps !== null) parts.push(`FPS ${metrics.averageFps}`);
+    if (metrics.jsThreadCpuPercent !== null) {
+      parts.push(
+        `JS ${metrics.jsThreadCpuPercent}%${metrics.jsThreadName ? ` (${metrics.jsThreadName})` : ''}`
+      );
+    }
+    if (metrics.score !== null) parts.push(`score ${metrics.score}`);
+  }
+  if (scenario.iterationStats.averageRuntimeMs !== null) {
+    parts.push(`runtime ${scenario.iterationStats.averageRuntimeMs} ms`);
+  }
+  let line = `${scenario.title} · ${parts.join(' · ')}`;
+  if (!scenario.ok && scenario.error) line += ` · ${scenario.error}`;
+  return line.length > 240 ? `${line.slice(0, 237)}...` : line;
+}
+
+export function performanceNotification(run, summary) {
+  if (!run || run.path !== performanceWorkflow) return null;
+  const failed = ['failure', 'timed_out', 'startup_failure', 'action_required'].includes(
+    run.conclusion
+  );
+  if (!failed && run.conclusion !== 'success') return null;
+  const pr = run.pull_requests?.[0]?.number;
+  const sha = typeof run.head_sha === 'string' ? run.head_sha.slice(0, 7) : 'unknown';
+  const context = `${pr ? `PR #${pr}` : run.head_branch || run.event || 'run'} · ${sha} · attempt ${run.run_attempt ?? 1}`;
+  if (failed) {
+    const details = [context];
+    const failedScenarios = (summary?.scenarios ?? []).filter((scenario) => !scenario.ok);
+    if (failedScenarios.length > 0)
+      details.push(...failedScenarios.slice(0, 6).map(performanceLine));
+    else details.push('No performance summary was available; inspect the workflow logs.');
+    return { message: 'Android Performance failed', details };
+  }
+  const details = [context, 'Emulator diagnostics only · GitHub AOSP API 35 · SwiftShader'];
+  if (summary?.coldStart) details.push(`ADB cold-start median: ${summary.coldStart.medianMs} ms`);
+  if (summary && summary.scenarios.length > 0) {
+    details.push(...summary.scenarios.slice(0, 8).map(performanceLine));
+  } else {
+    details.push(
+      'Performance summary artifact is unavailable; inspect the workflow artifacts and logs.'
+    );
+  }
+  return { message: 'Android performance report', details };
+}
+
+function readPerformanceSummary(path) {
+  if (!path) return null;
+  try {
+    return sanitizePerformanceSummary(JSON.parse(readFileSync(path, 'utf8')));
+  } catch {
+    return null;
+  }
+}
+
 export async function notify(event, env, request = fetch) {
   const { SLACK_WEBHOOK_URL: webhook, GITHUB_REPOSITORY: repo } = env;
   if (!validateWebhook(webhook)) return;
   const { workflow_run: run } = event;
+  const url = `https://github.com/${repo}/actions/runs/${run?.id ?? env.GITHUB_RUN_ID}`;
+  if (run?.path === performanceWorkflow) {
+    const performance = performanceNotification(
+      run,
+      readPerformanceSummary(env.PERFORMANCE_SUMMARY_PATH)
+    );
+    if (!performance) return;
+    await postSlack(
+      webhook,
+      performance.message,
+      url,
+      'View GitHub Actions run & performance report',
+      request,
+      performance.details
+    );
+    return;
+  }
   let jobs = [];
   if (run?.conclusion === 'success') {
     const response = await githubRequest(
@@ -252,7 +442,6 @@ export async function notify(event, env, request = fetch) {
   }
   const message = run ? notification(run, jobs) : 'Slack alerts connected';
   if (!message) return;
-  const url = `https://github.com/${repo}/actions/runs/${run?.id ?? env.GITHUB_RUN_ID}`;
   await postSlack(webhook, message, url, 'View GitHub Actions run', request);
 }
 

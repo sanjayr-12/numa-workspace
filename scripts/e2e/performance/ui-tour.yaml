@@ -1,0 +1,38 @@
+appId: com.numaspace.launcher.dev
+---
+- assertVisible: 'Social workspace, 3 apps'
+- tapOn: 'Social workspace, 3 apps'
+- assertVisible: 'Aster Fixture'
+- assertVisible: 'Birch Fixture'
+- assertVisible: 'Cedar Fixture'
+- tapOn: 'Go back to home'
+- assertVisible: 'Social workspace, 3 apps'
+- swipe:
+    direction: LEFT
+- assertVisible: 'Search all apps'
+- tapOn: 'Search all apps'
+- inputText: Fixture
+- assertVisible: 'Aster Fixture'
+- tapOn: 'Clear search'
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'Juniper Fixture'
+- tapOn: 'Open options'
+- assertVisible: Settings
+- tapOn: Add apps
+- assertVisible: 'Search installed apps'
+- tapOn: 'Go back'
+- assertVisible: Settings
+- tapOn: Settings
+- assertVisible: 'White theme'
+- tapOn: 'White theme'
+- tapOn: 'Midnight theme'
+- tapOn: 'Black theme'
+- scrollUntilVisible:
+    element: 'Accent workspace icons'
+- tapOn: 'Accent workspace icons'
+- scrollUntilVisible:
+    element: 'Enable friction'
+- tapOn: Done
+- tapOn: Close
+- assertVisible: 'Social workspace, 3 apps'

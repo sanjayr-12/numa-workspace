@@ -7,8 +7,11 @@ appId: com.numaspace.launcher.dev
 - assertVisible: 'Cedar Fixture'
 - tapOn: 'Go back to home'
 - assertVisible: 'Social workspace, 3 apps'
+# On the seeded Pixel 6, a centered left swipe starts on the app list's draggable scrollbar.
 - swipe:
-    direction: LEFT
+    start: 90%, 17%
+    end: 10%, 17%
+    duration: 400
 - assertVisible: 'Search all apps'
 - tapOn: 'Search all apps'
 - inputText: Fixture

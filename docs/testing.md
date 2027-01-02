@@ -234,8 +234,9 @@ harness (including Bombadil specs and local runners), CI/E2E workflows, `jest.co
 - Only update a locked test when the source behavior or requirement intentionally changed, or
   independent evidence proves the test itself is wrong. Get explicit user approval first, then run
   `TEST_CHANGE_APPROVED=1 pnpm test:index`, commit the test and baseline together, and add the
-  `test-change-approved` PR label. `pnpm test:index` refuses existing locked changes without that
-  environment variable.
+  `test-change-approved` PR label. Adding or removing the label re-runs **Test Integrity**, so
+  approval takes effect without another commit. `pnpm test:index` refuses existing locked changes
+  without that environment variable.
 - `.husky/pre-commit` runs `node scripts/test-integrity.mjs guard` against staged content and
   blocks unauthorized locked edits or unindexed new tests.
 - The separate **Test Integrity** workflow ([`test-integrity.yml`](../.github/workflows/test-integrity.yml))

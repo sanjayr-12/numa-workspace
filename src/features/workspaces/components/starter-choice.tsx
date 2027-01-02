@@ -16,10 +16,18 @@ type StarterChoiceProps = {
   folders: string[];
   onStarter: () => void;
   onManual: () => void;
+  onImport?: () => void;
   onBack?: () => void;
 };
 
-export function StarterChoice({ ready, folders, onStarter, onManual, onBack }: StarterChoiceProps) {
+export function StarterChoice({
+  ready,
+  folders,
+  onStarter,
+  onManual,
+  onImport,
+  onBack,
+}: StarterChoiceProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [manual, setManual] = useState(false);
@@ -78,21 +86,32 @@ export function StarterChoice({ ready, folders, onStarter, onManual, onBack }: S
               <ThemedText type="small" themeColor="textSecondary">
                 {suggested ? description : 'Add your own apps and folders.'}
               </ThemedText>
-              {suggested && available ? (
-                <View style={styles.chips}>
-                  {folders.map((name) => (
-                    <ThemedText
-                      key={name}
-                      type="small"
-                      style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-                      {name}
-                    </ThemedText>
-                  ))}
-                </View>
-              ) : null}
             </Pressable>
           );
         })}
+        {onImport ? (
+          <Pressable
+            onPress={onImport}
+            accessibilityRole="button"
+            accessibilityLabel="Import layout"
+            accessibilityHint="Use a layout file shared with you."
+            style={({ pressed }) => [
+              styles.card,
+              {
+                borderColor: theme.border,
+                backgroundColor: theme.backgroundElement,
+              },
+              pressed && styles.pressed,
+            ]}>
+            <View style={styles.row}>
+              <WorkspaceIcon icon="globe" size={Grid.folderIconSize} />
+              <ThemedText style={styles.label}>Import layout</ThemedText>
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              Use a layout file shared with you.
+            </ThemedText>
+          </Pressable>
+        ) : null}
         <View style={styles.theme}>
           <ThemedText type="section">Theme</ThemedText>
           <ThemePicker />
@@ -134,8 +153,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: { width: Spacing.two, height: Spacing.two, borderRadius: Radii.pill },
-  chips: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  chip: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, borderRadius: Radii.small },
   footer: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   pressed: { opacity: 0.65 },
 });

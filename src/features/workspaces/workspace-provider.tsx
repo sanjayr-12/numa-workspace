@@ -17,6 +17,7 @@ import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/worksp
 import { isDemoMode } from '@/features/preview/environment';
 import { WorkspaceIconStyleContext } from '@/hooks/use-theme';
 
+import { isValidImportedLayout } from './layout-import';
 import { isValidSetupLayout } from './setup-draft';
 import {
   createWorkspace as buildWorkspace,
@@ -32,7 +33,7 @@ import {
   writeWorkspaces,
   type LayoutSnapshot,
 } from './repository';
-import { Settings, Workspace } from './types';
+import { Settings, Workspace, type ImportedLayout } from './types';
 
 type WorkspaceState = {
   homeApps: string[];
@@ -70,7 +71,8 @@ type Action =
   | { type: 'toggleDisableFriction' }
   | { type: 'setOnboarded'; value: boolean }
   | { type: 'setSetupComplete'; value: boolean }
-  | { type: 'replaceLayout'; layout: LayoutSnapshot };
+  | { type: 'replaceLayout'; layout: LayoutSnapshot }
+  | { type: 'importLayout'; layout: ImportedLayout };
 
 /**
  * Persists only the slices that actually changed. React may invoke a reducer more than once per
@@ -460,11 +462,53 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         setupComplete: true,
       };
     }
+    case 'importLayout': {
+      if (!isValidImportedLayout(action.layout)) {
+        return state;
+      }
+      const homeApps = [...action.layout.homeApps];
+      const workspaces = action.layout.workspaces.map((workspace) => ({
+        ...workspace,
+        appPackages: [...workspace.appPackages],
+      }));
+      const shortcutItems = action.layout.shortcutItems.map((item) => ({ ...item }));
+      if (
+        state.setupComplete &&
+        state.homeSortOrder === action.layout.homeSortOrder &&
+        state.homeWorkspaceSortOrder === action.layout.homeWorkspaceSortOrder &&
+        samePackages(state.homeApps, homeApps) &&
+        sameWorkspaces(state.workspaces, workspaces) &&
+        sameShortcutItems(state.shortcutItems, shortcutItems)
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        homeApps,
+        homeSortOrder: action.layout.homeSortOrder,
+        homeWorkspaceSortOrder: action.layout.homeWorkspaceSortOrder,
+        workspaces,
+        shortcutItems,
+        setupComplete: true,
+      };
+    }
   }
 };
 
 function samePackages(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
+function sameShortcutItems(a: readonly ShortcutItem[], b: readonly ShortcutItem[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (item, index) =>
+        item.packageName === b[index]?.packageName &&
+        item.shortcutId === b[index]?.shortcutId &&
+        item.label === b[index]?.label
+    )
+  );
 }
 
 function mergeVisibleOrder(
@@ -543,6 +587,7 @@ type WorkspaceActions = {
   completeOnboarding: () => void;
   completeManualSetup: () => void;
   applySetup: (layout: LayoutSnapshot) => void;
+  importLayout: (layout: ImportedLayout) => void;
   clearDemoLayout: () => void;
   resetDemoLayout: () => void;
 };
@@ -707,6 +752,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'replaceLayout', layout });
   }, []);
 
+  const importLayout = useCallback((layout: ImportedLayout) => {
+    dispatch({ type: 'importLayout', layout });
+  }, []);
+
   const clearDemoLayout = useCallback(() => {
     if (!isDemoMode) {
       return;
@@ -748,6 +797,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       completeOnboarding,
       completeManualSetup,
       applySetup,
+      importLayout,
       clearDemoLayout,
       resetDemoLayout,
     }),
@@ -777,6 +827,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       completeOnboarding,
       completeManualSetup,
       applySetup,
+      importLayout,
       clearDemoLayout,
       resetDemoLayout,
     ]

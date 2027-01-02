@@ -4,11 +4,13 @@ import { useCallback, useMemo } from 'react';
 import { backOrHome } from '@/features/preview/navigation';
 import { OptionsPanel, type WorkspaceOptionItem } from '@/components/options-panel';
 import { PreviewOptions } from '@/features/preview/components/preview-options';
+import { useLayoutExport } from '@/features/workspaces/use-layout-export';
 import { useWorkspaceFolders } from '@/features/workspaces/workspace-provider';
 
 export default function OptionsScreen() {
   const router = useRouter();
   const workspaces = useWorkspaceFolders();
+  const { exportLayout, canExport, error: layoutError } = useLayoutExport();
 
   const workspaceItems = useMemo<WorkspaceOptionItem[]>(
     () =>
@@ -56,6 +58,14 @@ export default function OptionsScreen() {
     router.push({ pathname: '/onboarding', params: { replay: '1' } });
   }, [router]);
 
+  const openImportLayout = useCallback(() => {
+    router.push('/layout/import');
+  }, [router]);
+
+  const handleExportLayout = useCallback(() => {
+    void exportLayout();
+  }, [exportLayout]);
+
   return (
     <OptionsPanel
       topSection={<PreviewOptions onGoHome={goHome} onPreviewFirstRun={previewFirstRun} />}
@@ -64,6 +74,10 @@ export default function OptionsScreen() {
       onCreateWorkspace={createWorkspace}
       onEditWorkspace={editWorkspace}
       onOpenSettings={openSettings}
+      onExportLayout={handleExportLayout}
+      onImportLayout={openImportLayout}
+      canExportLayout={canExport}
+      layoutError={layoutError}
       onClose={close}
     />
   );

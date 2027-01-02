@@ -31,7 +31,7 @@
     ".maestro/smoke/startup.yaml": "6704083d8976791e3dd8fbcdbf2ae35c79fcc636051922be9af1d1bb3bf3d1b6",
     "__tests__/app/home-screen.test.tsx": "fb03eee270d3eebd0149c0f610604ed1cd2183ce448a70d7f159df3c5297ebdd",
     "__tests__/app/onboarding.test.tsx": "b8886a02b3c2eaee320192677b3cce4abc6de3c0858305a12ff58ee42d7eb2c2",
-    "__tests__/app/options.test.tsx": "fb47e589088238fa330ce7c90482f43e2948f76588981f4cfa60f4a7871fb383",
+    "__tests__/app/options.test.tsx": "c4d5dea0c59fd2c8474e2d7ad5c0e5fb693890a6ad2ab4a89f18c50f40f2cf54",
     "__tests__/app/root-layout.test.ts": "73208efd6398e8b99867b8c66b5d343063b939f402a8d8e1fb7a9342d1cb10c3",
     "__tests__/app/settings.test.tsx": "29852d24d9b78c5bbd7f487bfd8839f9d24adaa3558307489c03662f0f759fec",
     "__tests__/app/starter.test.tsx": "fa652cc85b4c0007b03d1601e079bace310b103c526b265693193aec557f2953",

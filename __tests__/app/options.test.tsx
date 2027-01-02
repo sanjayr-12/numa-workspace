@@ -22,14 +22,6 @@ jest.mock('@/features/preview/components/preview-options', () => ({
   PreviewOptions: () => null,
 }));
 
-jest.mock('@/features/apps/apps-provider', () => ({
-  useApps: () => ({
-    apps: [],
-    appsByPackage: new Map(),
-    ready: true,
-  }),
-}));
-
 jest.mock('@/features/workspaces/use-layout-export', () => ({
   useLayoutExport: () => ({
     exportLayout: mockExportLayout,
@@ -49,7 +41,6 @@ jest.mock('@/features/workspaces/workspace-provider', () => ({
       createdAt: 1,
     },
   ],
-  useWorkspaceShortcutItems: () => [],
 }));
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -64,11 +55,11 @@ describe('OptionsScreen layout actions', () => {
     jest.clearAllMocks();
   });
 
-  it('wires import navigation, export, and resolved workspace app counts', async () => {
+  it('wires import navigation and export while keeping stored workspace counts', async () => {
     const screen = await render(<OptionsScreen />);
 
     expect(screen.getByText('Work')).toBeTruthy();
-    expect(screen.getByLabelText('Edit Work, 0 apps')).toBeTruthy();
+    expect(screen.getByLabelText('Edit Work, 2 apps')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Import layout'));
     expect(mockPush).toHaveBeenCalledWith('/layout/import');

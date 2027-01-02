@@ -86,18 +86,6 @@ export function StarterChoice({
               <ThemedText type="small" themeColor="textSecondary">
                 {suggested ? description : 'Add your own apps and folders.'}
               </ThemedText>
-              {suggested && available ? (
-                <View style={styles.chips}>
-                  {folders.map((name) => (
-                    <ThemedText
-                      key={name}
-                      type="small"
-                      style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-                      {name}
-                    </ThemedText>
-                  ))}
-                </View>
-              ) : null}
             </Pressable>
           );
         })}
@@ -165,8 +153,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dot: { width: Spacing.two, height: Spacing.two, borderRadius: Radii.pill },
-  chips: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
-  chip: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one, borderRadius: Radii.small },
   footer: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three },
   pressed: { opacity: 0.65 },
 });

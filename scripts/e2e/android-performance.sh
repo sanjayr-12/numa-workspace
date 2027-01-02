@@ -207,8 +207,14 @@ adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c 
   | grep -Fq "$app/" || { echo '::error::Could not select Numa Space Dev as Home.'; exit 1; }
 adb logcat -b events -b crash -c || true
 
-launch_component="$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging" | head -n 1)"
-if [[ -z "$launch_component" ]]; then
+launch_activity="$(sed -n "s/^launchable-activity: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging" | head -n 1)"
+launch_component=""
+if [[ -n "$launch_activity" ]]; then
+  case "$launch_activity" in
+    */*) launch_component="$launch_activity" ;;
+    *) launch_component="$app/$launch_activity" ;;
+  esac
+else
   echo '::warning::Could not determine launchable activity for cold-start timing.'
 fi
 
@@ -217,15 +223,19 @@ if maestro --device "$ANDROID_SERIAL" test scripts/e2e/performance/seed-home.yam
   > "$reports/cold-start-seed.log" 2>&1; then
   if [[ -n "$launch_component" ]]; then
     for _ in 1 2 3 4 5; do
-      adb shell am force-stop "$app"
+      adb shell am force-stop "$app" >/dev/null 2>&1 || true
       sleep 1
-      total=$(adb shell am start -W -n "$launch_component" 2>/dev/null \
-        | tr -d '\r' | sed -n 's/^TotalTime: \([0-9][0-9]*\)$/\1/p' | tail -n 1)
+      start_output=$(adb shell am start -W -n "$launch_component" 2>/dev/null || true)
+      total=$(printf '%s\n' "$start_output" | tr -d '\r' \
+        | sed -n 's/^TotalTime: \([0-9][0-9]*\)$/\1/p' | tail -n 1)
       if [[ "$total" =~ ^[0-9]+$ ]]; then
         cold_samples+=("$total")
       fi
       sleep 1
     done
+    if (( ${#cold_samples[@]} == 0 )); then
+      echo '::warning::No cold-start samples were collected.'
+    fi
   fi
 else
   echo '::warning::Unable to seed Home for cold-start timing.'

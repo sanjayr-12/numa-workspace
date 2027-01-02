@@ -85,7 +85,7 @@
     "__tests__/hooks/use-swipe-up.test.tsx": "cd9473cce920db5621f7c03a3875bac356de6f6b292df9cd73690f7193992207",
     "jest.config.js": "679df21d7d2b2c144322341e5b168318aa542c98b8bb4f881a4ccdfa8a1366cb",
     "scripts/dev-version.test.mjs": "84df32171038e94832539832fc2770b80f6dd764b83d60ab9313578b7c877084",
-    "scripts/e2e/android-performance.sh": "29977d3c1336930fd007a1cff29d53610dc14b303b869a4c1b71719be9ba28ce",
+    "scripts/e2e/android-performance.sh": "0dcb4da5fbcda5ae9b4ceaad3b0b6f93cdcfaf4e2a171d669e06e074d9f9257f",
     "scripts/e2e/android.sh": "5f918703490144c6bd6ba203c5572ccdb231276c565f820cd5a093f488bc3c78",
     "scripts/e2e/bombadil/actions.ts": "e1742bd1c69b55be6bc718f98af91ad23c88856a1fcc2d41580695cb15f7de59",
     "scripts/e2e/bombadil/properties.ts": "487f2507055b0d7a43f5adc6715555b73bea9ad92c34a0a13f6070f460a8334e",

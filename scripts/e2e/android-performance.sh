@@ -23,10 +23,6 @@ iterations="${PERF_ITERATIONS:-2}"
   exit 1
 }
 
-for tool in adb aapt aapt2 apksigner flashlight keytool maestro openssl; do
-  command -v "$tool" >/dev/null || { echo "Missing $tool on PATH." >&2; exit 1; }
-done
-
 reports="$RUNNER_TEMP/reports"
 mkdir -p "$reports"
 scenarios_meta="$reports/scenarios.json"
@@ -96,6 +92,11 @@ capture_failure() {
 
 (yes | sdkmanager --licenses >/dev/null 2>&1) || true
 sdkmanager "platform-tools" "emulator" "platforms;android-$api" "build-tools;35.0.0" "$image"
+
+for tool in adb aapt aapt2 apksigner flashlight keytool maestro openssl; do
+  command -v "$tool" >/dev/null || { echo "Missing $tool on PATH." >&2; exit 1; }
+done
+
 aapt dump badging "$apk" > "$RUNNER_TEMP/badging"
 grep -Fq "package: name='$app'" "$RUNNER_TEMP/badging"
 grep -Fq "native-code: 'x86_64'" "$RUNNER_TEMP/badging"

@@ -210,7 +210,7 @@ check; it runs for 2m on pull requests and nightly/manually for 5m.
   stops the server.
 - Run locally with `pnpm bombadil:web` (1m default; pass `-- --time-limit=5m` or `--output=...`).
   Set `CHROME` to a Chrome/Chromium binary when one is not on `PATH`. `pnpm test:e2e-server` covers
-  the static server and the Android performance summary rules.
+  the static server, Android performance summary rules, and runner isolation on Linux.
 - Inspect a violation with `pnpm exec bombadil browser inspect <trace>` and replay with
   `--reproduce`. Treat shared TS/JS failures as app bugs and fix the app. Only change a spec or
   property when it is genuinely wrong or behavior intentionally changed (follow the test integrity
@@ -297,8 +297,10 @@ runner and kills the emulator on exit. Its Maestro scenarios live under
 
 - **startup** clears app state before each iteration and measures fresh launch, Welcome/Continue,
   starter layout review, and the first Home render.
-- **home-recovery** seeds a Learning folder outside the measured window and runs the existing
-  `.maestro/shared/profile-home.yaml` five-round recovery flow.
+- **home-recovery** seeds a Learning folder outside the measured window, then runs all five
+  rounds of `.maestro/shared/resume-stress.yaml` on that same Home process. The local
+  `profile-home.yaml` wrapper relaunches the app, which changes the PID during sampling and
+  can make Flashlight 0.21.0 open a second reader on Android’s exclusive trace pipe.
 - **ui-tour** seeds a multi-workspace Home with eight fixture apps, then exercises folder
   open/close, Home ↔ All Apps swipes, All Apps scrolling/search, Options and app picker,
   Settings, theme switching, icon-style toggle, and Settings scrolling.
@@ -307,9 +309,10 @@ runner and kills the emulator on exit. Its Maestro scenarios live under
   outside Flashlight's measurement window.
 
 Each scenario runs `flashlight test --maxRetries 0 --iterationCount "$PERF_ITERATIONS"`. The
-runner checks Android crash/ANR logs after every scenario, continues remaining scenarios after a
-failure, captures failure screenshots/logcat/gfxinfo, and samples five `adb shell am start -W`
-cold-start times for a supplemental median. It computes summary metrics with
+runner checks Android crash/ANR logs after every scenario. On failure it stops leftover
+Maestro processes and tracing, collects screenshots/logcat/gfxinfo, and continues with the
+next scenario while keeping the failure in the report. A separate step samples five
+`adb shell am start -W` cold-start times for a supplemental median. It computes summary metrics with
 [`summarize-performance.mjs`](../scripts/e2e/summarize-performance.mjs): iteration counts, CPU,
 RAM, FPS, JS-thread CPU (`mqt_v_js`/`mqt_js`), high-CPU time, runtime, and Flashlight's heuristic
 score. The combined static web report is generated with `flashlight report -o` as

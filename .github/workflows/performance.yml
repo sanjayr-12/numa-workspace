@@ -72,8 +72,8 @@ jobs:
           echo "$RUNNER_TEMP/flashlight-bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/flashlight-bin/flashlight" -v
 
-      - name: Test performance summary rules
-        run: node --test scripts/e2e/summarize-performance.test.mjs
+      - name: Test performance runner and summary rules
+        run: node --test scripts/e2e/summarize-performance.test.mjs scripts/e2e/performance-runner.test.mjs
 
       - name: Prepare dev profile version
         run: node scripts/dev-version.cjs --write

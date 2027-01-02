@@ -8,13 +8,15 @@ import { useTheme } from '@/hooks/use-theme';
 type HomeEmptySetupProps = {
   onAddApps: () => void;
   onNewWorkspace: () => void;
+  onImportLayout: () => void;
 };
 
-export function HomeEmptySetup({ onAddApps, onNewWorkspace }: HomeEmptySetupProps) {
+export function HomeEmptySetup({ onAddApps, onNewWorkspace, onImportLayout }: HomeEmptySetupProps) {
   const theme = useTheme();
   const actions = [
     ['star', 'Add apps', 'Pin favorites', onAddApps],
     ['folder', 'New workspace', 'Group apps', onNewWorkspace],
+    ['globe', 'Import layout', 'Use a shared file', onImportLayout],
   ] as const;
   return (
     <View style={styles.row}>

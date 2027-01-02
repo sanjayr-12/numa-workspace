@@ -18,8 +18,9 @@ import { StarterAppPicker } from './starter-app-picker';
 import { StarterChoice } from './starter-choice';
 import { StarterPreview } from './starter-preview';
 import { StarterWorkspaceEditor } from './starter-workspace-editor';
+import { LayoutImportScreen } from './layout-import-screen';
 
-type Stage = 'choice' | 'preview' | 'home-apps' | 'workspace-editor' | 'workspace-apps';
+type Stage = 'choice' | 'preview' | 'home-apps' | 'workspace-editor' | 'workspace-apps' | 'import';
 
 type StarterSetupProps = {
   onDone: () => void;
@@ -137,10 +138,18 @@ export function StarterSetup({ onDone, onBack, replaying }: StarterSetupProps) {
         setStage('workspace-editor');
         return true;
       }
+      if (stage === 'import') {
+        setStage('choice');
+        return true;
+      }
       return false;
     });
     return () => subscription.remove();
   }, [cancelEditor, stage, onBack]);
+
+  if (stage === 'import') {
+    return <LayoutImportScreen onBack={() => setStage('choice')} onApplied={onDone} />;
+  }
 
   if (stage === 'choice') {
     return (
@@ -150,6 +159,7 @@ export function StarterSetup({ onDone, onBack, replaying }: StarterSetupProps) {
         onBack={onBack}
         onStarter={chooseStarter}
         onManual={chooseManual}
+        onImport={() => setStage('import')}
       />
     );
   }

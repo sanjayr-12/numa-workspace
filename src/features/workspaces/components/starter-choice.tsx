@@ -16,10 +16,18 @@ type StarterChoiceProps = {
   folders: string[];
   onStarter: () => void;
   onManual: () => void;
+  onImport?: () => void;
   onBack?: () => void;
 };
 
-export function StarterChoice({ ready, folders, onStarter, onManual, onBack }: StarterChoiceProps) {
+export function StarterChoice({
+  ready,
+  folders,
+  onStarter,
+  onManual,
+  onImport,
+  onBack,
+}: StarterChoiceProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [manual, setManual] = useState(false);
@@ -93,6 +101,29 @@ export function StarterChoice({ ready, folders, onStarter, onManual, onBack }: S
             </Pressable>
           );
         })}
+        {onImport ? (
+          <Pressable
+            onPress={onImport}
+            accessibilityRole="button"
+            accessibilityLabel="Import layout"
+            accessibilityHint="Use a layout file shared with you."
+            style={({ pressed }) => [
+              styles.card,
+              {
+                borderColor: theme.border,
+                backgroundColor: theme.backgroundElement,
+              },
+              pressed && styles.pressed,
+            ]}>
+            <View style={styles.row}>
+              <WorkspaceIcon icon="globe" size={Grid.folderIconSize} />
+              <ThemedText style={styles.label}>Import layout</ThemedText>
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              Use a layout file shared with you.
+            </ThemedText>
+          </Pressable>
+        ) : null}
         <View style={styles.theme}>
           <ThemedText type="section">Theme</ThemedText>
           <ThemePicker />

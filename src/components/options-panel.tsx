@@ -25,6 +25,10 @@ type OptionsPanelProps = {
   onOpenSettings: () => void;
   onCreateWorkspace: () => void;
   onEditWorkspace: (id: string) => void;
+  onExportLayout?: () => void;
+  onImportLayout?: () => void;
+  canExportLayout?: boolean;
+  layoutError?: string | null;
   onClose: () => void;
 };
 
@@ -68,6 +72,10 @@ export function OptionsPanel({
   onOpenSettings,
   onCreateWorkspace,
   onEditWorkspace,
+  onExportLayout,
+  onImportLayout,
+  canExportLayout = false,
+  layoutError = null,
   onClose,
 }: OptionsPanelProps) {
   const insets = useSafeAreaInsets();
@@ -99,6 +107,32 @@ export function OptionsPanel({
             description="Icons, home screen, privacy"
             onPress={onOpenSettings}
           />
+        </SettingsSection>
+
+        <SettingsSection title="LAYOUT">
+          <SettingsRow
+            label="Export layout"
+            description={
+              canExportLayout ? 'Save a file to share with someone else' : 'Nothing to export yet'
+            }
+            onPress={canExportLayout ? onExportLayout : undefined}
+            accessibilityLabel={canExportLayout ? 'Export layout' : undefined}
+            divider
+          />
+          <SettingsRow
+            label="Import layout"
+            description="Replace this layout from a shared file"
+            onPress={onImportLayout}
+            accessibilityLabel="Import layout"
+            divider={Boolean(layoutError)}
+          />
+          {layoutError ? (
+            <SettingsRow
+              label="Couldn't export layout"
+              description={layoutError}
+              accessibilityLabel="Export layout failed"
+            />
+          ) : null}
         </SettingsSection>
 
         {workspaces.length > 0 ? (

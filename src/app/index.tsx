@@ -589,6 +589,11 @@ export default function WorkspaceHomeScreen() {
     router.push('/workspace/new');
   }, [clearHomeMenu, router]);
 
+  const openImportLayout = useCallback(() => {
+    clearHomeMenu();
+    router.push('/layout/import');
+  }, [clearHomeMenu, router]);
+
   const openHomeSort = useCallback(() => {
     clearHomeMenu();
     setHomeSortVisible(true);
@@ -902,6 +907,7 @@ export default function WorkspaceHomeScreen() {
                         <HomeEmptySetup
                           onAddApps={openHomePicker}
                           onNewWorkspace={openNewWorkspace}
+                          onImportLayout={openImportLayout}
                         />
                       ) : undefined
                     }

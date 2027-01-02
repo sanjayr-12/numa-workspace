@@ -131,6 +131,7 @@ Expo Go runs the same UI against demo fixtures and enables the shared preview co
 - Workspace creation asks for a name/icon, opens the folder, allows adding an app, and lists it in Options with the app count.
 - Force-stop/reopen preserves Home apps, workspaces, and setup completion.
 - Web and Expo Go: clear survives reload; reset restores fixtures; starter review edits remain local until apply; applied layout replaces demo data and survives restart.
+- Export/import layout: from Options export the demo layout (web downloads `numa-space-layout.json`; Expo Go opens the share sheet), clear Home and workspaces, import the saved file, and verify Home apps, workspaces, per-workspace apps, shortcut metadata, and sort orders return; apply from the empty-Home **Import layout** tile and from the first-run **Choose a layout** import stage. Try an invalid file and a newer-version file (each shows an error and leaves the layout untouched), and a file containing missing packages (apps hidden, counts and preview explain the missing count). Force-stop and reopen to confirm persistence; theme and settings remain unchanged. On a rebuilt APK, exercise the system picker and share sheet directly.
 - Options copy describes a workspace as a folder shown on Home; Settings heading is `CHANGE HOME SCREEN`.
 
 ## Cleanup

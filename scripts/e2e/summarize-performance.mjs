@@ -7,6 +7,9 @@ const SCHEMA_VERSION = 1;
 const POLLING_INTERVAL_MS = 500;
 const HIGH_CPU_THRESHOLD = 90;
 const JS_THREAD_NAMES = ['mqt_v_js', 'mqt_js'];
+const RENDER_THREAD_NAME = 'RenderThread';
+const UI_THREAD_NAME = 'UI Thread';
+const LOW_FPS_THRESHOLD = 30;
 const DEFAULT_REFRESH_RATE = 60;
 const MAX_ERROR_LENGTH = 500;
 
@@ -42,6 +45,16 @@ function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+function percentile(values, fraction) {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  if (sorted.length === 1) return sorted[0];
+  const position = (sorted.length - 1) * fraction;
+  const lower = Math.floor(position);
+  const upper = Math.min(sorted.length - 1, lower + 1);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 
 function normalizeMeasure(raw) {
@@ -102,6 +115,18 @@ function averageCpuUsage(measures) {
   return average(totals);
 }
 
+function averageThreadCpu(measures, threadName) {
+  let present = false;
+  let total = 0;
+  for (const measure of measures) {
+    if (Object.hasOwn(measure.perName, threadName)) {
+      present = true;
+      total += measure.perName[threadName];
+    }
+  }
+  return present ? total / measures.length : null;
+}
+
 function averageJsThreadCpu(measures) {
   const counts = new Map(JS_THREAD_NAMES.map((name) => [name, 0]));
   for (const measure of measures) {
@@ -159,11 +184,14 @@ function summarizeResult(result) {
     };
   }
 
-  const averageFps = average(measures.map((measure) => measure.fps).filter((fps) => fps !== null));
+  const fpsValues = measures.map((measure) => measure.fps).filter((fps) => fps !== null);
+  const averageFps = average(fpsValues);
   const averageRamMb = average(
     measures.map((measure) => measure.ram).filter((ram) => ram !== null)
   );
   const averageCpuPercent = averageCpuUsage(measures);
+  const renderThreadCpuPercent = averageThreadCpu(measures, RENDER_THREAD_NAME);
+  const uiThreadCpuPercent = averageThreadCpu(measures, UI_THREAD_NAME);
   const jsThread = averageJsThreadCpu(measures);
   const highCpuMeasures = measures.filter((measure) =>
     Object.values(measure.perName).some((cpu) => cpu > HIGH_CPU_THRESHOLD)
@@ -190,6 +218,17 @@ function summarizeResult(result) {
       averageCpuPercent: round(averageCpuPercent),
       averageRamMb: round(averageRamMb),
       averageFps: round(averageFps),
+      fpsP10: round(percentile(fpsValues, 0.1)),
+      fpsP50: round(percentile(fpsValues, 0.5)),
+      fpsP90: round(percentile(fpsValues, 0.9)),
+      fpsBelow30Percent:
+        fpsValues.length > 0
+          ? round(
+              (fpsValues.filter((fps) => fps < LOW_FPS_THRESHOLD).length / fpsValues.length) * 100
+            )
+          : null,
+      renderThreadCpuPercent: round(renderThreadCpuPercent),
+      uiThreadCpuPercent: round(uiThreadCpuPercent),
       jsThreadCpuPercent: round(jsThread?.averageCpuPercent ?? null),
       jsThreadName: jsThread?.threadName ?? null,
       highCpuPercent: round((highCpuMeasures.length / measures.length) * 100),
@@ -347,8 +386,8 @@ export function formatSummaryMarkdown(summary) {
     return `${lines.join('\n')}\n`;
   }
   lines.push(
-    '| Scenario | Status | Iterations | CPU | RAM | FPS | JS thread | High CPU | Runtime | Score |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
+    '| Scenario | Status | Iterations | CPU | RenderThread | UI thread | JS thread | RAM | FPS | FPS p10/50/90 | <30 fps | High CPU | Runtime | Score |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'
   );
   for (const scenario of summary.scenarios) {
     const metrics = scenario.metrics;
@@ -356,8 +395,12 @@ export function formatSummaryMarkdown(summary) {
     const js = metrics
       ? `${displayNumber(metrics.jsThreadCpuPercent, '%')}${metrics.jsThreadName ? ` (${metrics.jsThreadName})` : ''}`
       : '—';
+    const fpsRange =
+      metrics && metrics.fpsP10 !== null && metrics.fpsP50 !== null && metrics.fpsP90 !== null
+        ? `${metrics.fpsP10}/${metrics.fpsP50}/${metrics.fpsP90}`
+        : '—';
     lines.push(
-      `| ${scenario.title} | ${scenario.status} | ${iterations} | ${displayNumber(metrics?.averageCpuPercent, '%')} | ${displayNumber(metrics?.averageRamMb, ' MB')} | ${displayNumber(metrics?.averageFps)} | ${js} | ${displayNumber(metrics?.highCpuPercent, '%')} | ${displayNumber(scenario.iterationStats.averageRuntimeMs, ' ms')} | ${displayNumber(metrics?.score)} |`
+      `| ${scenario.title} | ${scenario.status} | ${iterations} | ${displayNumber(metrics?.averageCpuPercent, '%')} | ${displayNumber(metrics?.renderThreadCpuPercent, '%')} | ${displayNumber(metrics?.uiThreadCpuPercent, '%')} | ${js} | ${displayNumber(metrics?.averageRamMb, ' MB')} | ${displayNumber(metrics?.averageFps)} | ${fpsRange} | ${displayNumber(metrics?.fpsBelow30Percent, '%')} | ${displayNumber(metrics?.highCpuPercent, '%')} | ${displayNumber(scenario.iterationStats.averageRuntimeMs, ' ms')} | ${displayNumber(metrics?.score)} |`
     );
   }
   lines.push('');

@@ -1,17 +1,25 @@
 appId: com.numaspace.launcher.dev
 ---
 - assertVisible: 'Social workspace, 3 apps'
-- tapOn: 'Sort or arrange home'
+- tapOn:
+    text: 'Sort or arrange home'
+    waitToSettleTimeoutMs: 50
 - assertVisible: 'Arrange home'
-- tapOn: 'Arrange home, drag workspaces and apps to rearrange'
+- tapOn:
+    text: 'Arrange home, drag workspaces and apps to rearrange'
+    waitToSettleTimeoutMs: 50
 - assertVisible: 'Done rearranging'
 - swipe:
     start: 50%, 70%
     end: 50%, 35%
     duration: 500
+    waitToSettleTimeoutMs: 50
 - swipe:
     start: 50%, 50%
     end: 50%, 65%
     duration: 700
-- tapOn: 'Done rearranging'
+    waitToSettleTimeoutMs: 50
+- tapOn:
+    text: 'Done rearranging'
+    waitToSettleTimeoutMs: 50
 - assertVisible: 'Social workspace, 3 apps'

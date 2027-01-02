@@ -314,9 +314,11 @@ Maestro processes and tracing, collects screenshots/logcat/gfxinfo, and continue
 next scenario while keeping the failure in the report. A separate step samples five
 `adb shell am start -W` cold-start times for a supplemental median. It computes summary metrics with
 [`summarize-performance.mjs`](../scripts/e2e/summarize-performance.mjs): iteration counts, CPU,
-RAM, FPS, JS-thread CPU (`mqt_v_js`/`mqt_js`), high-CPU time, runtime, and Flashlight's heuristic
-score. The combined static web report is generated with `flashlight report -o` as
-`report.html`/`report.js`.
+per-thread CPU (RenderThread, UI thread, JS thread), RAM, FPS average with p10/p50/p90 and the
+share of samples below 30 fps, high-CPU time, runtime, and Flashlight's heuristic score. The
+arrange flow uses short `waitToSettleTimeoutMs` values so Maestro does not spend its settle loop
+comparing changing animation bounds, keeping the measured window on the interaction. The combined
+static web report is generated with `flashlight report -o` as `report.html`/`report.js`.
 
 - **Artifacts:** `performance-summary` (`summary.json`, 14 days) and `performance-report` (raw
   scenario JSON, static HTML report, summary Markdown, emulator log, failure screenshots and

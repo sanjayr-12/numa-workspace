@@ -2,11 +2,7 @@ import { act, render, renderHook } from '@testing-library/react-native';
 
 import {
   readDemoLayout,
-  readInitialWorkspacesAndHomeApps,
-  readOnboarded,
-  readSettings,
-  readSetupComplete,
-  readShortcutItems,
+  readInitialWorkspaceState,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
@@ -15,6 +11,7 @@ import {
   writeSetupComplete,
   writeShortcutItems,
   writeWorkspaces,
+  type InitialWorkspaceState,
 } from '@/features/workspaces/repository';
 import type { Settings, Workspace } from '@/features/workspaces/types';
 import {
@@ -32,11 +29,7 @@ jest.mock('@/features/preview/environment', () => ({ isDemoMode: false }));
 jest.mock('@/features/workspaces/repository', () => ({
   createWorkspace: jest.fn(),
   readDemoLayout: jest.fn(),
-  readInitialWorkspacesAndHomeApps: jest.fn(),
-  readOnboarded: jest.fn(),
-  readSettings: jest.fn(),
-  readSetupComplete: jest.fn(),
-  readShortcutItems: jest.fn(),
+  readInitialWorkspaceState: jest.fn(),
   writeHomeApps: jest.fn(),
   writeHomeSortOrder: jest.fn(),
   writeHomeWorkspaceSortOrder: jest.fn(),
@@ -47,12 +40,8 @@ jest.mock('@/features/workspaces/repository', () => ({
   writeWorkspaces: jest.fn(),
 }));
 
-const readInitial = jest.mocked(readInitialWorkspacesAndHomeApps);
-const readSettingsMock = jest.mocked(readSettings);
-const readOnboardedMock = jest.mocked(readOnboarded);
-const readSetupCompleteMock = jest.mocked(readSetupComplete);
+const readInitialStateMock = jest.mocked(readInitialWorkspaceState);
 const readDemoLayoutMock = jest.mocked(readDemoLayout);
-const readShortcutsMock = jest.mocked(readShortcutItems);
 const writeSettingsMock = jest.mocked(writeSettings);
 const writeSetupCompleteMock = jest.mocked(writeSetupComplete);
 const writeHomeAppsMock = jest.mocked(writeHomeApps);
@@ -79,24 +68,30 @@ const workspace: Workspace = {
   createdAt: 1,
 };
 
+function makeSnapshot(overrides: Partial<InitialWorkspaceState> = {}): InitialWorkspaceState {
+  return {
+    homeApps: ['com.example.app'],
+    homeSortOrder: 'custom',
+    homeWorkspaceSortOrder: 'custom',
+    workspaces: [workspace],
+    shortcutItems: [],
+    settings,
+    needsInitialWrite: false,
+    onboarded: false,
+    setupComplete: true,
+    ...overrides,
+  };
+}
+
 describe('WorkspaceProvider', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    readInitial.mockReturnValue({
-      homeApps: ['com.example.app'],
-      homeSortOrder: 'custom',
-      homeWorkspaceSortOrder: 'custom',
-      workspaces: [workspace],
-    });
-    readSettingsMock.mockReturnValue({ settings, needsInitialWrite: false });
-    readOnboardedMock.mockReturnValue(false);
-    readSetupCompleteMock.mockReturnValue(true);
+    readInitialStateMock.mockReturnValue(makeSnapshot());
     readDemoLayoutMock.mockReturnValue({ homeApps: [], workspaces: [] });
-    readShortcutsMock.mockReturnValue([]);
   });
 
   it('writes only settings during a version migration, then persists changed slices', async () => {
-    readSettingsMock.mockReturnValue({ settings, needsInitialWrite: true });
+    readInitialStateMock.mockReturnValue(makeSnapshot({ needsInitialWrite: true }));
 
     const { result, unmount } = await renderHook(
       () => ({
@@ -171,19 +166,18 @@ describe('WorkspaceProvider', () => {
       shortcutId: 'pinned',
       label: 'Pinned',
     };
-    readInitial.mockReturnValue({
-      homeApps: [
-        'com.example.hidden',
-        'com.example.first',
-        visibleShortcutKey,
-        'com.example.second',
-        hiddenShortcutKey,
-      ],
-      homeSortOrder: 'custom',
-      homeWorkspaceSortOrder: 'custom',
-      workspaces: [workspace],
-    });
-    readShortcutsMock.mockReturnValue([shortcut]);
+    readInitialStateMock.mockReturnValue(
+      makeSnapshot({
+        homeApps: [
+          'com.example.hidden',
+          'com.example.first',
+          visibleShortcutKey,
+          'com.example.second',
+          hiddenShortcutKey,
+        ],
+        shortcutItems: [shortcut],
+      })
+    );
 
     const { result, unmount } = await renderHook(
       () => ({
@@ -240,13 +234,13 @@ describe('WorkspaceProvider', () => {
         hiddenShortcutKey,
       ],
     };
-    readInitial.mockReturnValue({
-      homeApps: [],
-      homeSortOrder: 'custom',
-      homeWorkspaceSortOrder: 'custom',
-      workspaces: [populatedWorkspace],
-    });
-    readShortcutsMock.mockReturnValue([shortcut]);
+    readInitialStateMock.mockReturnValue(
+      makeSnapshot({
+        homeApps: [],
+        workspaces: [populatedWorkspace],
+        shortcutItems: [shortcut],
+      })
+    );
 
     const { result, unmount } = await renderHook(
       () => ({
@@ -297,12 +291,13 @@ describe('WorkspaceProvider', () => {
       name: 'Personal',
       createdAt: 2,
     };
-    readInitial.mockReturnValue({
-      homeApps: [],
-      homeSortOrder: 'custom',
-      homeWorkspaceSortOrder: 'az',
-      workspaces: [workspace, secondWorkspace],
-    });
+    readInitialStateMock.mockReturnValue(
+      makeSnapshot({
+        homeApps: [],
+        homeWorkspaceSortOrder: 'az',
+        workspaces: [workspace, secondWorkspace],
+      })
+    );
 
     const { result, unmount } = await renderHook(
       () => ({
@@ -379,13 +374,9 @@ describe('WorkspaceProvider', () => {
   });
 
   it('completes manual setup without changing either layout slice', async () => {
-    readInitial.mockReturnValue({
-      homeApps: [],
-      homeSortOrder: 'custom',
-      homeWorkspaceSortOrder: 'custom',
-      workspaces: [],
-    });
-    readSetupCompleteMock.mockReturnValue(false);
+    readInitialStateMock.mockReturnValue(
+      makeSnapshot({ homeApps: [], workspaces: [], setupComplete: false })
+    );
 
     const { result, unmount } = await renderHook(
       () => ({
@@ -412,16 +403,16 @@ describe('WorkspaceProvider', () => {
   });
 
   it('applies a setup draft atomically and clears layout metadata', async () => {
-    readInitial.mockReturnValue({
-      homeApps: [],
-      homeSortOrder: 'az',
-      homeWorkspaceSortOrder: 'za',
-      workspaces: [],
-    });
-    readSetupCompleteMock.mockReturnValue(false);
-    readShortcutsMock.mockReturnValue([
-      { packageName: 'com.example.old', shortcutId: 'pinned', label: 'Pinned' },
-    ]);
+    readInitialStateMock.mockReturnValue(
+      makeSnapshot({
+        homeApps: [],
+        homeSortOrder: 'az',
+        homeWorkspaceSortOrder: 'za',
+        workspaces: [],
+        setupComplete: false,
+        shortcutItems: [{ packageName: 'com.example.old', shortcutId: 'pinned', label: 'Pinned' }],
+      })
+    );
 
     const social: Workspace = {
       id: 'starter-social',
@@ -467,13 +458,9 @@ describe('WorkspaceProvider', () => {
   });
 
   it('rejects invalid setup drafts without writing or replacing state', async () => {
-    readInitial.mockReturnValue({
-      homeApps: [],
-      homeSortOrder: 'custom',
-      homeWorkspaceSortOrder: 'custom',
-      workspaces: [],
-    });
-    readSetupCompleteMock.mockReturnValue(false);
+    readInitialStateMock.mockReturnValue(
+      makeSnapshot({ homeApps: [], workspaces: [], setupComplete: false })
+    );
 
     const { result, unmount } = await renderHook(
       () => ({

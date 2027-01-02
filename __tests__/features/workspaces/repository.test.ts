@@ -2,6 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import {
   readCachedInstalledApps,
+  readInitialWorkspaceState,
   readInitialWorkspacesAndHomeApps,
   readSettings,
   readSetupComplete,
@@ -17,6 +18,7 @@ jest.mock('expo-sqlite/kv-store', () => ({
   default: {
     getItemSync: jest.fn(),
     setItemSync: jest.fn(),
+    setItemAsync: jest.fn(),
   },
 }));
 
@@ -29,6 +31,7 @@ jest.mock('@/features/preview/fixtures', () => ({
 type StorageMock = {
   getItemSync: jest.Mock;
   setItemSync: jest.Mock;
+  setItemAsync: jest.Mock;
 };
 
 const storage = Storage as unknown as StorageMock;
@@ -41,6 +44,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   storage.getItemSync.mockImplementation(() => null);
   storage.setItemSync.mockImplementation(() => {});
+  storage.setItemAsync.mockImplementation(async () => {});
 });
 
 describe('readInitialWorkspacesAndHomeApps', () => {
@@ -329,16 +333,93 @@ describe('installed apps snapshot', () => {
     expect(readCachedInstalledApps()).toEqual([]);
   });
 
-  it('writes non-empty snapshots and never erases the cache with an empty list', () => {
+  it('writes non-empty snapshots asynchronously and never erases the cache with an empty list', () => {
     writeCachedInstalledApps([gmail, clock]);
-    expect(storage.setItemSync).toHaveBeenCalledWith(
+    expect(storage.setItemAsync).toHaveBeenCalledWith(
       'mw.installedApps.v1',
       JSON.stringify([gmail, clock])
     );
 
-    storage.setItemSync.mockClear();
+    storage.setItemAsync.mockClear();
     writeCachedInstalledApps([]);
-    expect(storage.setItemSync).not.toHaveBeenCalled();
+    expect(storage.setItemAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('readInitialWorkspaceState', () => {
+  it('reads each startup key once and parses the complete snapshot', () => {
+    mockStorage({
+      'mw.homeApps.v1': JSON.stringify(['com.example.app']),
+      'mw.homeSort.v1': 'az',
+      'mw.homeWorkspaceSort.v1': 'za',
+      'mw.workspaces.v1': JSON.stringify([
+        {
+          id: 'work',
+          name: 'Work',
+          icon: 'briefcase',
+          sortOrder: 'custom',
+          appPackages: ['com.example.app'],
+          createdAt: 1,
+        },
+      ]),
+      'mw.settingsVersion.v1': '6',
+      'mw.settings.v1': JSON.stringify({
+        theme: 'midnight',
+        showIcons: true,
+        greyscaleIcons: false,
+        iconStyle: 'accent',
+        disableFriction: false,
+      }),
+      'mw.onboarded.v1': 'true',
+      'mw.shortcutItems.v1': JSON.stringify([
+        { packageName: 'com.example.mail', shortcutId: 'compose', label: 'Compose' },
+      ]),
+      'mw.setup.v1': 'true',
+    });
+
+    const snapshot = readInitialWorkspaceState();
+
+    expect(snapshot).toEqual({
+      homeApps: ['com.example.app'],
+      homeSortOrder: 'az',
+      homeWorkspaceSortOrder: 'za',
+      workspaces: [
+        {
+          id: 'work',
+          name: 'Work',
+          icon: 'briefcase',
+          sortOrder: 'custom',
+          appPackages: ['com.example.app'],
+          createdAt: 1,
+        },
+      ],
+      shortcutItems: [{ packageName: 'com.example.mail', shortcutId: 'compose', label: 'Compose' }],
+      settings: {
+        theme: 'midnight',
+        showIcons: true,
+        greyscaleIcons: false,
+        iconStyle: 'accent',
+        disableFriction: false,
+      },
+      needsInitialWrite: false,
+      onboarded: true,
+      setupComplete: true,
+    });
+    const keys = storage.getItemSync.mock.calls.map(([key]) => key);
+    expect(keys).toHaveLength(9);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('infers setup completion from the already-read layout keys on a virgin install', () => {
+    mockStorage({});
+
+    const snapshot = readInitialWorkspaceState();
+
+    expect(snapshot.setupComplete).toBe(false);
+    expect(snapshot.settings.theme).toBe('dark');
+    const keys = storage.getItemSync.mock.calls.map(([key]) => key);
+    expect(keys.filter((key) => key === 'mw.setup.v1')).toHaveLength(1);
+    expect(keys).toHaveLength(9);
   });
 });
 

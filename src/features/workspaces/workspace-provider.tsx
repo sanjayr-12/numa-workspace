@@ -21,11 +21,7 @@ import { isValidSetupLayout } from './setup-draft';
 import {
   createWorkspace as buildWorkspace,
   readDemoLayout,
-  readInitialWorkspacesAndHomeApps,
-  readOnboarded,
-  readSettings,
-  readSetupComplete,
-  readShortcutItems,
+  readInitialWorkspaceState,
   writeHomeApps,
   writeHomeSortOrder,
   writeHomeWorkspaceSortOrder,
@@ -504,25 +500,20 @@ type InitialWorkspaceState = {
 };
 
 function createInitialState(): InitialWorkspaceState {
-  const { homeApps, homeSortOrder, homeWorkspaceSortOrder, workspaces } =
-    readInitialWorkspacesAndHomeApps();
-  const { settings, needsInitialWrite: settingsWriteNeeded } = readSettings();
-  const onboarded = readOnboarded();
-  const shortcutItems = readShortcutItems();
-  const setupComplete = readSetupComplete();
+  const snapshot = readInitialWorkspaceState();
 
   return {
     state: {
-      homeApps,
-      homeSortOrder,
-      homeWorkspaceSortOrder,
-      workspaces,
-      shortcutItems,
-      settings,
-      onboarded,
-      setupComplete,
+      homeApps: snapshot.homeApps,
+      homeSortOrder: snapshot.homeSortOrder,
+      homeWorkspaceSortOrder: snapshot.homeWorkspaceSortOrder,
+      workspaces: snapshot.workspaces,
+      shortcutItems: snapshot.shortcutItems,
+      settings: snapshot.settings,
+      onboarded: snapshot.onboarded,
+      setupComplete: snapshot.setupComplete,
     },
-    settingsWriteNeeded,
+    settingsWriteNeeded: snapshot.needsInitialWrite,
   };
 }
 

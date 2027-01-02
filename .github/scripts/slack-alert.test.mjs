@@ -289,6 +289,12 @@ function rawPerformanceSummary() {
           averageCpuPercent: 42.34,
           averageRamMb: 150.16,
           averageFps: 59.94,
+          fpsP10: 31.44,
+          fpsP50: 58,
+          fpsP90: 60,
+          fpsBelow30Percent: 12.54,
+          renderThreadCpuPercent: 25.67,
+          uiThreadCpuPercent: 6.24,
           jsThreadCpuPercent: 12.34,
           jsThreadName: 'mqt_v_js',
           highCpuPercent: 5,
@@ -330,6 +336,12 @@ test('sanitizes performance summary artifacts and caps untrusted fields', () => 
   assert.equal(summary.scenarios[0].metrics.averageCpuPercent, 42.3);
   assert.equal(summary.scenarios[0].metrics.averageRamMb, 150.2);
   assert.equal(summary.scenarios[0].metrics.averageFps, 59.9);
+  assert.equal(summary.scenarios[0].metrics.fpsP10, 31.4);
+  assert.equal(summary.scenarios[0].metrics.fpsP50, 58);
+  assert.equal(summary.scenarios[0].metrics.fpsP90, 60);
+  assert.equal(summary.scenarios[0].metrics.fpsBelow30Percent, 12.5);
+  assert.equal(summary.scenarios[0].metrics.renderThreadCpuPercent, 25.7);
+  assert.equal(summary.scenarios[0].metrics.uiThreadCpuPercent, 6.2);
   assert.equal(summary.scenarios[0].metrics.jsThreadCpuPercent, 12.3);
   assert.equal(summary.scenarios[0].metrics.score, 88.5);
   assert.equal('evil' in summary.scenarios[0].metrics, false);
@@ -360,7 +372,7 @@ test('formats performance success and failure notifications with metrics and fal
   assert.equal(success.details[2], 'ADB cold-start median: 1234.6 ms');
   assert.match(
     success.details[3],
-    /^Startup · passed · 2\/2 iterations · CPU 42\.3% · RAM 150\.2 MB · FPS 59\.9 · JS 12\.3% \(mqt_v_js\) · score 88\.5 · runtime 1500\.4 ms$/
+    /^Startup · passed · 2\/2 iterations · CPU 42\.3% · Render 25\.7% · UI 6\.2% · RAM 150\.2 MB · FPS 59\.9 · p10 31\.4 · <30 fps 12\.5% · JS 12\.3% \(mqt_v_js\) · score 88\.5 · runtime 1500\.4 ms$/
   );
 
   const failure = performanceNotification({ ...run, conclusion: 'failure' }, summary);

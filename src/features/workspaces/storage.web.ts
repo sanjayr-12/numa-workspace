@@ -18,4 +18,7 @@ export const Storage = {
       memory.set(key, value);
     }
   },
+  async setItemAsync(key: string, value: string) {
+    Storage.setItemSync(key, value);
+  },
 };

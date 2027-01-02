@@ -290,6 +290,12 @@ export function sanitizePerformanceSummary(raw) {
             averageCpuPercent: safeNumber(metricsRaw.averageCpuPercent, 0, 10000),
             averageRamMb: safeNumber(metricsRaw.averageRamMb, 0, 1_000_000),
             averageFps: safeNumber(metricsRaw.averageFps, 0, 1000),
+            fpsP10: safeNumber(metricsRaw.fpsP10, 0, 1000),
+            fpsP50: safeNumber(metricsRaw.fpsP50, 0, 1000),
+            fpsP90: safeNumber(metricsRaw.fpsP90, 0, 1000),
+            fpsBelow30Percent: safeNumber(metricsRaw.fpsBelow30Percent, 0, 100),
+            renderThreadCpuPercent: safeNumber(metricsRaw.renderThreadCpuPercent, 0, 10000),
+            uiThreadCpuPercent: safeNumber(metricsRaw.uiThreadCpuPercent, 0, 10000),
             jsThreadCpuPercent: safeNumber(metricsRaw.jsThreadCpuPercent, 0, 10000),
             jsThreadName: safeText(metricsRaw.jsThreadName, '', 32) || null,
             highCpuPercent: safeNumber(metricsRaw.highCpuPercent, 0, 100),
@@ -354,8 +360,14 @@ function performanceLine(scenario) {
   const metrics = scenario.metrics;
   if (metrics) {
     if (metrics.averageCpuPercent !== null) parts.push(`CPU ${metrics.averageCpuPercent}%`);
+    if (metrics.renderThreadCpuPercent !== null) {
+      parts.push(`Render ${metrics.renderThreadCpuPercent}%`);
+    }
+    if (metrics.uiThreadCpuPercent !== null) parts.push(`UI ${metrics.uiThreadCpuPercent}%`);
     if (metrics.averageRamMb !== null) parts.push(`RAM ${metrics.averageRamMb} MB`);
     if (metrics.averageFps !== null) parts.push(`FPS ${metrics.averageFps}`);
+    if (metrics.fpsP10 !== null) parts.push(`p10 ${metrics.fpsP10}`);
+    if (metrics.fpsBelow30Percent !== null) parts.push(`<30 fps ${metrics.fpsBelow30Percent}%`);
     if (metrics.jsThreadCpuPercent !== null) {
       parts.push(
         `JS ${metrics.jsThreadCpuPercent}%${metrics.jsThreadName ? ` (${metrics.jsThreadName})` : ''}`

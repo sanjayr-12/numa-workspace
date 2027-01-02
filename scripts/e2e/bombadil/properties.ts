@@ -41,6 +41,12 @@ export const settingsSwitchesMatchStorage = always(() => {
   for (const item of view.switches) {
     if (item.label === 'Show app icons' && item.checked !== settings.showIcons) return false;
     if (item.label === 'Greyscale icons' && item.checked !== settings.greyscaleIcons) return false;
+    if (
+      item.label === 'Accent workspace icons' &&
+      item.checked !== (settings.iconStyle === 'accent')
+    ) {
+      return false;
+    }
     if (item.label === 'Enable friction switch' && item.checked !== !settings.disableFriction) {
       return false;
     }

@@ -12,7 +12,7 @@ When setup is complete and Home has no saved apps and no workspaces, Home shows 
 
 Pressing Android Home closes pushed screens and returns to the workspace page. Returning from an app with Back preserves the open workspace folder. When Android resumes the app, the underlying Home pager realigns to the workspace page even if a swipe was interrupted before settling.
 
-Home shows the user's created workspace folders as a monochrome grid (`2` columns for up to 4 workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. The Home header shows the clock and a localized weekday/day/month date below it on the left, and the current battery percentage on the right beside the sort/Done control, with a pulsing bolt while charging. The clock keeps its clock/alarms action, while the date is a separate accessible target that opens the calendar when a calendar app is available; it does nothing gracefully when none is installed and requests no calendar permissions. The date is always visible (no Settings toggle) and refreshes on foreground, Home focus, and native date/time/timezone/locale broadcasts without polling. Tapping a workspace opens its dedicated folder screen (`/workspace/folder`) with a monochrome Back icon button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in `Options` (and via long-pressing a folder tile on Home).
+Home shows the user's created workspace folders as compact tiles in a grid (`2` columns for up to 4 workspaces, `3` columns above 4) alongside default Home apps listed normally underneath. Tiles use monochrome glyphs by default; Settings can opt into the current theme's accent. The Home header shows the clock and a localized weekday/day/month date below it on the left, and the current battery percentage on the right beside the sort/Done control, with a pulsing bolt while charging. The clock keeps its clock/alarms action, while the date is a separate accessible target that opens the calendar when a calendar app is available; it does nothing gracefully when none is installed and requests no calendar permissions. The date is always visible (no Settings toggle) and refreshes on foreground, Home focus, and native date/time/timezone/locale broadcasts without polling. Tapping a workspace opens its dedicated folder screen (`/workspace/folder`) with a monochrome Back icon button, native back support, and a `+` icon button to add apps. Editing/deleting workspaces lives in `Options` (and via long-pressing a folder tile on Home).
 
 Black is the default regardless of the phone appearance. Setup and Settings offer Black, White and Midnight. The selection applies immediately and persists independently of setup edits. The optional Home prompt is a compact single-row banner with **Set** and **×** (labelled **Not now**); each preview simulates the default role in memory without changing Android settings.
 
@@ -54,12 +54,13 @@ The phone shortcut is exempt from every gate on purpose: emergency access must n
 
 ## Settings shape
 
-| Field             | Default | Meaning                                                                                                      |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `theme`           | `dark`  | Black (`dark`), White (`light`), or Midnight (`midnight`), independent of Android appearance.                |
-| `showIcons`       | `false` | Off means apps render as names only and **no** icon is requested over the bridge.                            |
-| `greyscaleIcons`  | `true`  | Only meaningful when `showIcons` is on.                                                                      |
-| `disableFriction` | `true`  | True opens All Apps directly (default). Enabling friction is immediate; disabling it requires the challenge. |
+| Field             | Default      | Meaning                                                                                                      |
+| ----------------- | ------------ | ------------------------------------------------------------------------------------------------------------ |
+| `theme`           | `dark`       | Black (`dark`), White (`light`), or Midnight (`midnight`), independent of Android appearance.                |
+| `showIcons`       | `false`      | Off means apps render as names only and **no** icon is requested over the bridge.                            |
+| `greyscaleIcons`  | `true`       | Only meaningful when `showIcons` is on.                                                                      |
+| `iconStyle`       | `monochrome` | `monochrome` uses the primary text color for workspace glyphs; `accent` uses the theme accent.               |
+| `disableFriction` | `true`       | True opens All Apps directly (default). Enabling friction is immediate; disabling it requires the challenge. |
 
 Icons are opt-in. Do not make them the default, and do not fetch them for screens that only show names — the picker is text-only for exactly this reason. The picker keeps its confirm action (`Add N` / `Done`) in the top header so the keyboard can never cover it.
 

@@ -194,7 +194,7 @@ check; it runs for 2m on pull requests and nightly/manually for 5m.
   `specification.ts` exports them with Bombadil's defaults.
 - Invariants cover persisted JSON shape and workspace IDs; friction gate never exposing All apps
   search while locked and All apps always showing either the gate or the list; theme selection and
-  Settings switches matching storage; visible workspace counts matching storage (Options shows stored
+  Settings switches (including accent workspace icons) matching storage; visible workspace counts matching storage (Options shows stored
   counts, Home shows available-app counts); onboarding completion/replay exclusivity; visible
   interactive controls having accessible names; and Bombadil's default uncaught-error,
   unhandled-rejection, console-error, and HTTP-error checks.

@@ -29,8 +29,8 @@ export function HomePrompt({ refresh, stale, onDismiss }: HomePromptProps) {
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           style={styles.glyph}>
-          <View style={[styles.roof, { borderColor: theme.accent }]} />
-          <View style={[styles.walls, { borderColor: theme.accent }]} />
+          <View style={[styles.roof, { borderColor: theme.text }]} />
+          <View style={[styles.walls, { borderColor: theme.text }]} />
         </View>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.label}>
           Set as default Home
@@ -44,9 +44,7 @@ export function HomePrompt({ refresh, stale, onDismiss }: HomePromptProps) {
           void (stale ? openHomeSettings() : requestDefaultLauncher()).then(refresh);
         }}
         style={({ pressed }) => [styles.setButton, pressed && styles.pressed]}>
-        <ThemedText type="smallBold" themeColor="accent">
-          Set
-        </ThemedText>
+        <ThemedText type="smallBold">Set</ThemedText>
       </Pressable>
       <Pressable
         accessibilityRole="button"

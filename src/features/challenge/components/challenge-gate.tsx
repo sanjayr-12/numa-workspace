@@ -107,10 +107,10 @@ export function ChallengeGate({ onSolved }: ChallengeGateProps) {
           accessibilityState={{ disabled: !canSubmit }}
           style={({ pressed }) => [
             styles.submit,
-            { backgroundColor: canSubmit ? theme.accent : theme.backgroundElement },
+            { backgroundColor: canSubmit ? theme.text : theme.backgroundElement },
             pressed && canSubmit && styles.pressed,
           ]}>
-          <ThemedText type="smallBold" themeColor={canSubmit ? 'onAccent' : 'textTertiary'}>
+          <ThemedText type="smallBold" themeColor={canSubmit ? 'background' : 'textTertiary'}>
             Open
           </ThemedText>
         </Pressable>

@@ -186,11 +186,16 @@ export const WorkspaceGrid = memo(function WorkspaceGrid({
   }
 
   return (
-    <View ref={containerRef} style={styles.container} onLayout={handleLayout} {...panHandlers}>
+    <View
+      ref={containerRef}
+      testID="workspace-grid"
+      style={styles.container}
+      onLayout={handleLayout}
+      {...panHandlers}>
       {rows.map((row, rowIndex) => {
         const placeholders = columns - row.length;
         return (
-          <View key={`row-${rowIndex}`} style={styles.row}>
+          <View key={`row-${rowIndex}`} testID="workspace-grid-row" style={styles.row}>
             {row.map((workspace, columnIndex) => {
               const index = rowIndex * columns + columnIndex;
               const shift = getShift(index);

@@ -232,13 +232,13 @@ export default function ManageWorkspaceScreen() {
         style={({ pressed }) => [
           styles.submit,
           {
-            backgroundColor: canSave ? theme.accent : theme.backgroundElement,
+            backgroundColor: canSave ? theme.text : theme.backgroundElement,
             height: 56,
             marginBottom: insets.bottom,
           },
           pressed && canSave && styles.pressed,
         ]}>
-        <ThemedText type="smallBold" themeColor={canSave ? 'onAccent' : 'textTertiary'}>
+        <ThemedText type="smallBold" themeColor={canSave ? 'background' : 'textTertiary'}>
           Save
         </ThemedText>
       </Pressable>

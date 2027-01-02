@@ -41,6 +41,7 @@ export const Colors = {
 
 export type ThemeName = keyof typeof Colors;
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type WorkspaceIconStyle = 'monochrome' | 'accent';
 
 export const Fonts = {
   regular: 'OpenSans-Regular',

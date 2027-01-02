@@ -112,10 +112,10 @@ export function ChallengeModal({ onSolved, onClose }: ChallengeModalProps) {
               accessibilityState={{ disabled: !canSubmit }}
               style={({ pressed }) => [
                 styles.submit,
-                { backgroundColor: canSubmit ? theme.accent : theme.backgroundElement },
+                { backgroundColor: canSubmit ? theme.text : theme.backgroundElement },
                 pressed && canSubmit && styles.pressed,
               ]}>
-              <ThemedText type="smallBold" themeColor={canSubmit ? 'onAccent' : 'textTertiary'}>
+              <ThemedText type="smallBold" themeColor={canSubmit ? 'background' : 'textTertiary'}>
                 Turn off
               </ThemedText>
             </Pressable>

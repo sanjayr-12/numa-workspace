@@ -32,13 +32,14 @@ const KEY_DEMO_INITIALIZED = 'mw.demoInitialized.v1';
 // and icons only load when the user asks for them. v4 disables friction by default so All Apps
 // opens directly; enabling the gate is the opt-in. Builds before each change persisted the old
 // default for every install, so the stored value alone cannot distinguish "user chose this" from
-// "never asked".
-const SETTINGS_VERSION = 5;
+// "never asked". v6 restores monochrome workspace icons while retaining the accent style as opt-in.
+const SETTINGS_VERSION = 6;
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   showIcons: false,
   greyscaleIcons: true,
+  iconStyle: 'monochrome',
   disableFriction: true,
 };
 
@@ -189,7 +190,7 @@ export function readSettings(): { settings: Settings; needsInitialWrite: boolean
     return { settings: DEFAULT_SETTINGS, needsInitialWrite: true };
   }
 
-  // v5 adds a palette without resetting v4 icon and friction preferences.
+  // Later versions add presentation preferences without resetting earlier choices.
   const needsInitialWrite = version < SETTINGS_VERSION;
   const raw = Storage.getItemSync(KEY_SETTINGS);
   if (!raw) {
@@ -216,6 +217,7 @@ export function readSettings(): { settings: Settings; needsInitialWrite: boolean
           typeof candidate.greyscaleIcons === 'boolean'
             ? candidate.greyscaleIcons
             : DEFAULT_SETTINGS.greyscaleIcons,
+        iconStyle: candidate.iconStyle === 'accent' ? 'accent' : DEFAULT_SETTINGS.iconStyle,
         disableFriction:
           typeof candidate.disableFriction === 'boolean'
             ? candidate.disableFriction

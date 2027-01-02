@@ -58,6 +58,7 @@ const settings: Settings = {
   showIcons: false,
   theme: 'dark' as const,
   greyscaleIcons: true,
+  iconStyle: 'monochrome',
   disableFriction: true,
 };
 

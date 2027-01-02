@@ -15,6 +15,7 @@ import { shortcutItemKey, type ShortcutItem } from '@/constants/launcher-items';
 import type { SortOrder } from '@/constants/sort';
 import { DEFAULT_WORKSPACE_ICON, type WorkspaceIconId } from '@/constants/workspace-icons';
 import { isDemoMode } from '@/features/preview/environment';
+import { WorkspaceIconStyleContext } from '@/hooks/use-theme';
 
 import { isValidSetupLayout } from './setup-draft';
 import {
@@ -69,6 +70,7 @@ type Action =
   | { type: 'toggleIcons' }
   | { type: 'setTheme'; theme: Settings['theme'] }
   | { type: 'toggleGreyscale' }
+  | { type: 'toggleIconStyle' }
   | { type: 'toggleDisableFriction' }
   | { type: 'setOnboarded'; value: boolean }
   | { type: 'setSetupComplete'; value: boolean }
@@ -406,6 +408,14 @@ const reducer = (state: WorkspaceState, action: Action): WorkspaceState => {
         settings: { ...state.settings, greyscaleIcons: !state.settings.greyscaleIcons },
       };
     }
+    case 'toggleIconStyle':
+      return {
+        ...state,
+        settings: {
+          ...state.settings,
+          iconStyle: state.settings.iconStyle === 'accent' ? 'monochrome' : 'accent',
+        },
+      };
     case 'toggleDisableFriction': {
       return {
         ...state,
@@ -537,6 +547,7 @@ type WorkspaceActions = {
   toggleIcons: () => void;
   setTheme: (theme: Settings['theme']) => void;
   toggleGreyscale: () => void;
+  toggleIconStyle: () => void;
   toggleDisableFriction: () => void;
   completeOnboarding: () => void;
   completeManualSetup: () => void;
@@ -685,6 +696,10 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'toggleGreyscale' });
   }, []);
 
+  const toggleIconStyle = useCallback(() => {
+    dispatch({ type: 'toggleIconStyle' });
+  }, []);
+
   const toggleDisableFriction = useCallback(() => {
     dispatch({ type: 'toggleDisableFriction' });
   }, []);
@@ -737,6 +752,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       toggleIcons,
       setTheme,
       toggleGreyscale,
+      toggleIconStyle,
       toggleDisableFriction,
       completeOnboarding,
       completeManualSetup,
@@ -765,6 +781,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       toggleIcons,
       setTheme,
       toggleGreyscale,
+      toggleIconStyle,
       toggleDisableFriction,
       completeOnboarding,
       completeManualSetup,
@@ -794,19 +811,21 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   );
 
   return (
-    <WorkspaceActionsContext.Provider value={actions}>
-      <WorkspaceSettingsContext.Provider value={state.settings}>
-        <WorkspaceHomeContext.Provider value={home}>
-          <WorkspaceFoldersContext.Provider value={state.workspaces}>
-            <WorkspaceShortcutItemsContext.Provider value={state.shortcutItems}>
-              <WorkspaceBootstrapContext.Provider value={bootstrap}>
-                {children}
-              </WorkspaceBootstrapContext.Provider>
-            </WorkspaceShortcutItemsContext.Provider>
-          </WorkspaceFoldersContext.Provider>
-        </WorkspaceHomeContext.Provider>
-      </WorkspaceSettingsContext.Provider>
-    </WorkspaceActionsContext.Provider>
+    <WorkspaceIconStyleContext.Provider value={state.settings.iconStyle}>
+      <WorkspaceActionsContext.Provider value={actions}>
+        <WorkspaceSettingsContext.Provider value={state.settings}>
+          <WorkspaceHomeContext.Provider value={home}>
+            <WorkspaceFoldersContext.Provider value={state.workspaces}>
+              <WorkspaceShortcutItemsContext.Provider value={state.shortcutItems}>
+                <WorkspaceBootstrapContext.Provider value={bootstrap}>
+                  {children}
+                </WorkspaceBootstrapContext.Provider>
+              </WorkspaceShortcutItemsContext.Provider>
+            </WorkspaceFoldersContext.Provider>
+          </WorkspaceHomeContext.Provider>
+        </WorkspaceSettingsContext.Provider>
+      </WorkspaceActionsContext.Provider>
+    </WorkspaceIconStyleContext.Provider>
   );
 }
 

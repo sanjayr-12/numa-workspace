@@ -12,6 +12,7 @@ type SettingsSnapshot = {
   theme: 'dark' | 'light' | 'midnight';
   showIcons: boolean;
   greyscaleIcons: boolean;
+  iconStyle: 'monochrome' | 'accent';
   disableFriction: boolean;
 };
 
@@ -106,12 +107,14 @@ export const ui = extract((state: State): UiSnapshot => {
         (theme === 'dark' || theme === 'light' || theme === 'midnight') &&
         typeof candidate.showIcons === 'boolean' &&
         typeof candidate.greyscaleIcons === 'boolean' &&
+        (candidate.iconStyle === 'monochrome' || candidate.iconStyle === 'accent') &&
         typeof candidate.disableFriction === 'boolean'
       ) {
         settings = {
           theme,
           showIcons: candidate.showIcons,
           greyscaleIcons: candidate.greyscaleIcons,
+          iconStyle: candidate.iconStyle,
           disableFriction: candidate.disableFriction,
         };
       } else {

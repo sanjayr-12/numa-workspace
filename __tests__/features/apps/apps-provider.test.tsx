@@ -23,6 +23,7 @@ jest.mock('@/features/workspaces/workspace-provider', () => ({
   useWorkspaceSettings: () => ({
     showIcons: false,
     greyscaleIcons: true,
+    iconStyle: 'monochrome',
     disableFriction: true,
   }),
 }));

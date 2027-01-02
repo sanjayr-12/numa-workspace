@@ -279,12 +279,10 @@ not as a universal pass threshold. Flashlight is optional and never bundled into
 
 ## Android performance profiling (Flashlight)
 
-[Android Performance](../.github/workflows/performance.yml) runs as a standalone,
-informational, non-required workflow in parallel on every PR to `dev` and `main`. It is
-independent of Android E2E and is not part of the required PR checks or the `.maestro/`
-flow validation run by Android E2E. It also runs nightly at 22:47 UTC
+[Android Performance](../.github/workflows/performance.yml) runs independently of pull
+requests, so it never appears in PR checks and never affects the required Android E2E/Maestro
+gate or `notify-slack` PR readiness. It runs nightly at 22:47 UTC on `dev`
 and through **Actions → Android Performance → Run workflow** (`iterations`, default `3`).
-Pull requests default to two iterations per scenario; nightly and manual runs default to three.
 There are no pass/fail thresholds yet; treat the numbers as relative diagnostics for the
 GitHub Actions emulator.
 

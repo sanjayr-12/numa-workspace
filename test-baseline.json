@@ -5,7 +5,7 @@
     ".github/workflows/android-e2e.yml": "1584c5ec83d232f4d853cc036c83241575ba0f85490de9499d616e62c0ca2b18",
     ".github/workflows/bombadil.yml": "5dc34767bca94b7ea3b90b99897dd98dc38282a21d893eba30f151bd599780cc",
     ".github/workflows/ci.yml": "b14cc7656c61342fad8e3df929b1165856e1f07f50beab3a93997cea7b0baa94",
-    ".github/workflows/performance.yml": "3cf6c3e83b24b21d533c90db5d73f9ae96c71c6be76c934e6e6735537f0f8ef6",
+    ".github/workflows/performance.yml": "2d4aefe33e6a538d57b95b5a26d652de6e06624580461691bae01a326be0b21c",
     ".github/workflows/test-integrity.yml": "0364d46276f991f5ecddb8c5e45804f03ea01033c34e5871491ce9356322ac28",
     ".maestro/regression/friction.yaml": "d4960f71e10124228d1c18713012f89c066a4bb11373ac0b4fce2d0e7b750675",
     ".maestro/regression/home.yaml": "85f601aa8ac42256b93b5debeee1011ad4addbfb2c5fe81fa903791d96b6d7d1",

@@ -1,8 +1,6 @@
 name: Android Performance
 
 on:
-  pull_request:
-    branches: [dev, main]
   schedule:
     - cron: '47 22 * * *'
   workflow_dispatch:
@@ -30,7 +28,7 @@ jobs:
       APP_VARIANT: dev
       MAESTRO_CLI_NO_ANALYTICS: '1'
       MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
-      PERF_ITERATIONS: ${{ github.event_name == 'pull_request' && '2' || github.event.inputs.iterations || '3' }}
+      PERF_ITERATIONS: ${{ github.event.inputs.iterations || '3' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

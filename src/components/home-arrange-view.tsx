@@ -1,5 +1,5 @@
-import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useCallback, useState } from 'react';
+import { ScrollView, StyleSheet } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { ArrangeAppList } from '@/components/arrange-app-list';
@@ -31,29 +31,55 @@ export const HomeArrangeView = memo(function HomeArrangeView({
   onAppDragActiveChange,
   shake,
 }: HomeArrangeViewProps) {
+  const [isDraggingWorkspaces, setIsDraggingWorkspaces] = useState(false);
+  const [isDraggingApps, setIsDraggingApps] = useState(false);
+
+  const handleWorkspaceDragActiveChange = useCallback(
+    (active: boolean) => {
+      setIsDraggingWorkspaces(active);
+      onWorkspaceDragActiveChange(active);
+    },
+    [onWorkspaceDragActiveChange]
+  );
+
+  const handleAppDragActiveChange = useCallback(
+    (active: boolean) => {
+      setIsDraggingApps(active);
+      onAppDragActiveChange(active);
+    },
+    [onAppDragActiveChange]
+  );
+
   return (
-    <View style={styles.container}>
+    <ScrollView
+      testID="home-arrange-scroll"
+      style={styles.scroller}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      scrollEnabled={!isDraggingWorkspaces && !isDraggingApps}>
       <ArrangeWorkspaceGrid
         workspaces={workspaces}
         size={workspaceSize}
         onReorder={onReorderWorkspaces}
-        onDragActiveChange={onWorkspaceDragActiveChange}
+        onDragActiveChange={handleWorkspaceDragActiveChange}
         shake={shake}
       />
       <ArrangeAppList
         items={apps}
         showIcons={showIcons}
         onReorder={onReorderApps}
-        onDragActiveChange={onAppDragActiveChange}
+        onDragActiveChange={handleAppDragActiveChange}
         shake={shake}
       />
-    </View>
+    </ScrollView>
   );
 });
 
 const styles = StyleSheet.create({
-  container: {
+  scroller: {
     flex: 1,
+  },
+  content: {
     paddingTop: Spacing.one,
     paddingHorizontal: Spacing.four,
     paddingBottom: Spacing.five,

@@ -1,12 +1,12 @@
 import { memo, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { cancelAnimation, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ArrangeWorkspaceTile } from '@/components/arrange-workspace-tile';
 import type { WorkspaceTileItem } from '@/components/workspace-grid';
-import { Spacing } from '@/constants/theme';
+import { Grid, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useReorderState } from '@/hooks/use-reorder-state';
 import { clampNumber, moveId } from '@/hooks/reorder-utils';
 
@@ -27,12 +27,17 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
   onDragActiveChange,
   shake,
 }: ArrangeWorkspaceGridProps) {
+  const { width: windowWidth } = useWindowDimensions();
   const ids = useMemo(() => workspaces.map((workspace) => workspace.id), [workspaces]);
   const count = workspaces.length;
   const columns = count > 4 ? 3 : 2;
   const rowCount = Math.ceil(count / columns);
-  const width = size?.width ?? 0;
-  const height = size?.height ?? 0;
+  const measuredSize = size && size.width > 0 && size.height > 0 ? size : null;
+  const fallbackWidth = Math.max(0, Math.min(windowWidth, MaxContentWidth) - Spacing.four * 2);
+  const fallbackHeight =
+    rowCount > 0 ? rowCount * Grid.folderTileMinHeight + GAP * (rowCount - 1) : 0;
+  const width = measuredSize?.width ?? fallbackWidth;
+  const height = measuredSize?.height ?? fallbackHeight;
   const tileWidth = width > 0 ? (width - GAP * (columns - 1)) / columns : 0;
   const tileHeight = height > 0 && rowCount > 0 ? (height - GAP * (rowCount - 1)) / rowCount : 0;
 
@@ -182,7 +187,7 @@ export const ArrangeWorkspaceGrid = memo(function ArrangeWorkspaceGrid({
     ]
   );
 
-  if (!size || count === 0) {
+  if (count === 0 || width <= 0 || height <= 0) {
     return null;
   }
 
